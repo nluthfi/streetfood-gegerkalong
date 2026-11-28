@@ -60,6 +60,14 @@ try {
     }
     $koneksi->commit();
 
+    // Authorize receipt view in current session without exposing other customers' orders
+    $recentOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
+    $recentOrders[(int) $idPesanan] = (int) $idToko;
+    if (count($recentOrders) > 20) {
+        $recentOrders = array_slice($recentOrders, -20, null, true);
+    }
+    $_SESSION['recent_orders'] = $recentOrders;
+
     header('Location: order_success.php?id=' . $idPesanan . '&toko=' . $idToko);
     exit;
 } catch (Throwable $e) {
