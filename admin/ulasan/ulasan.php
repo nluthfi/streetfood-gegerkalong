@@ -2,6 +2,7 @@
 require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
+require_once '../../app/views/layout/alerts.php';
 
 $ratingFilter = filter_input(INPUT_GET, 'rating', FILTER_VALIDATE_INT);
 if ($ratingFilter === false || $ratingFilter === null || $ratingFilter < 1 || $ratingFilter > 5) {
@@ -24,8 +25,6 @@ $successMessages = [
 $errorMessages = [
     'notfound' => 'Ulasan tidak ditemukan atau sudah dihapus.',
 ];
-$successMsg = $successMessages[(string) ($_GET['success'] ?? '')] ?? '';
-$errorMsg = $errorMessages[(string) ($_GET['error'] ?? '')] ?? '';
 
 // Store dropdown options
 $stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
@@ -156,19 +155,7 @@ include '../../app/views/layout/sidebar.php';
 <main class="main-content">
     <div class="mb-4"><h2 class="fw-bold">STREET FOOD</h2></div>
 
-    <?php if ($successMsg !== ''): ?>
-    <div class="admin-alert-success" role="status">
-        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-        <span><?= e($successMsg) ?></span>
-    </div>
-    <?php endif; ?>
-
-    <?php if ($errorMsg !== ''): ?>
-    <div class="admin-alert-error" role="alert">
-        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-        <span><?= e($errorMsg) ?></span>
-    </div>
-    <?php endif; ?>
+    <?php render_admin_alerts($successMessages, $errorMessages); ?>
 
     <div class="table-container">
         <div class="table-header">

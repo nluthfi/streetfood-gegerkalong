@@ -10,6 +10,9 @@ if (!in_array($halalFilter, $allowedHalal, true)) {
     $halalFilter = '';
 }
 $keyword = trim((string) ($_GET['q'] ?? ''));
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 25;
+$offset = ($page - 1) * $perPage;
 
 $where = [];
 $params = [];
@@ -28,10 +31,34 @@ if ($keyword !== '') {
 }
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-$stmt = $koneksi->prepare("SELECT * FROM toko $whereSql ORDER BY id_toko ASC");
+$countStmt = $koneksi->prepare("SELECT COUNT(*) AS total FROM toko $whereSql");
 if ($params) {
-    $stmt->bind_param($types, ...$params);
+    $countStmt->bind_param($types, ...$params);
 }
+$countStmt->execute();
+$totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
+$totalPages = max(1, (int) ceil($totalRows / $perPage));
+
+$buildPageHref = static function (int $targetPage) use ($halalFilter, $keyword): string {
+    $args = ['page' => $targetPage];
+    if ($halalFilter !== '') {
+        $args['halal'] = $halalFilter;
+    }
+    if ($keyword !== '') {
+        $args['q'] = $keyword;
+    }
+    return 'toko.php?' . http_build_query($args);
+};
+
+if ($page > $totalPages) {
+    header('Location: ' . $buildPageHref($totalPages));
+    exit;
+}
+
+$stmt = $koneksi->prepare("SELECT * FROM toko $whereSql ORDER BY id_toko ASC LIMIT ? OFFSET ?");
+$listTypes = $types . 'ii';
+$listParams = [...$params, $perPage, $offset];
+$stmt->bind_param($listTypes, ...$listParams);
 $stmt->execute();
 $toko = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
@@ -41,28 +68,40 @@ $menuCounts = [];
 $mitraByToko = [];
 $metodeByToko = [];
 if ($toko) {
-    $menuCountResult = $koneksi->query('SELECT id_toko, COUNT(*) AS cnt FROM menu GROUP BY id_toko');
-    while ($row = $menuCountResult->fetch_assoc()) {
+    $tokoIds = array_map(static fn(array $t): int => (int) $t['id_toko'], $toko);
+    $placeholders = implode(',', array_fill(0, count($tokoIds), '?'));
+    $idTypes = str_repeat('i', count($tokoIds));
+
+    $menuCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM menu WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+    $menuCountStmt->bind_param($idTypes, ...$tokoIds);
+    $menuCountStmt->execute();
+    foreach ($menuCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $menuCounts[(int) $row['id_toko']] = (int) $row['cnt'];
     }
 
-    $mitraResult = $koneksi->query(
-        'SELECT tm.id_toko, m.nama_mitra
+    $mitraStmt = $koneksi->prepare(
+        "SELECT tm.id_toko, m.nama_mitra
          FROM toko_mitra tm
          JOIN mitra m ON tm.id_mitra = m.id_mitra
-         ORDER BY m.nama_mitra ASC'
+         WHERE tm.id_toko IN ($placeholders)
+         ORDER BY m.nama_mitra ASC"
     );
-    while ($row = $mitraResult->fetch_assoc()) {
+    $mitraStmt->bind_param($idTypes, ...$tokoIds);
+    $mitraStmt->execute();
+    foreach ($mitraStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $mitraByToko[(int) $row['id_toko']][] = $row['nama_mitra'];
     }
 
-    $metodeResult = $koneksi->query(
-        'SELECT mt.id_toko, mp.metode_pembayaran
+    $metodeStmt = $koneksi->prepare(
+        "SELECT mt.id_toko, mp.metode_pembayaran
          FROM metode_toko mt
          JOIN bayar mp ON mt.id_metode = mp.id_metode
-         ORDER BY mp.metode_pembayaran ASC'
+         WHERE mt.id_toko IN ($placeholders)
+         ORDER BY mp.metode_pembayaran ASC"
     );
-    while ($row = $metodeResult->fetch_assoc()) {
+    $metodeStmt->bind_param($idTypes, ...$tokoIds);
+    $metodeStmt->execute();
+    foreach ($metodeStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $metodeByToko[(int) $row['id_toko']][] = $row['metode_pembayaran'];
     }
 }
@@ -98,7 +137,7 @@ include '../../app/views/layout/sidebar.php';
         <div class="table-header">
             <div>
                 <h4>Data Toko</h4>
-                <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalAllToko) ?> toko terdaftar</p>
+                <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalRows) ?> toko<?= $totalAllToko !== $totalRows ? ' (' . number_format($totalAllToko) . ' total terdaftar)' : '' ?></p>
             </div>
 
             <a href="tambah_toko.php" class="btn btn-primary">
@@ -146,7 +185,7 @@ include '../../app/views/layout/sidebar.php';
                             $menuCount = $menuCounts[$tid] ?? 0;
                         ?>
                         <tr>
-                            <td><?= $idx + 1 ?></td>
+                            <td><?= $offset + $idx + 1 ?></td>
                             <td>
                                 <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $tid)) ?>" target="_blank" rel="noopener" class="review-store-link">
                                     <?= e($row['nama_toko']) ?>
@@ -196,6 +235,18 @@ include '../../app/views/layout/sidebar.php';
                 </table>
             </div>
         </div>
+
+        <?php if ($totalPages > 1): ?>
+        <nav class="mt-3" aria-label="Navigasi halaman toko">
+            <ul class="pagination flex-wrap">
+                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                <li class="page-item <?= $p === $page ? 'active' : '' ?>">
+                    <a class="page-link" href="<?= e($buildPageHref($p)) ?>"><?= $p ?></a>
+                </li>
+                <?php endfor; ?>
+            </ul>
+        </nav>
+        <?php endif; ?>
     </div>
 </main>
 
