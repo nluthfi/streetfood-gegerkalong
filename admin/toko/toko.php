@@ -1,18 +1,78 @@
-<?php include '../../app/views/layout/header.php'; ?>
-<?php include '../../app/views/layout/sidebar.php'; ?>
-<?php include '../../app/config/database.php'; ?>
-
 <?php
-$result = mysqli_query($koneksi, "
-    SELECT * FROM toko
-");
+require_once '../../app/config/security.php';
+require_admin();
+require_once '../../app/config/database.php';
+require_once '../../app/views/layout/alerts.php';
 
-$toko = [];
-while($row = mysqli_fetch_assoc($result)){
-    $toko[] = $row;
+$allowedHalal = ['tersertifikasi', 'belum tersertifikasi', 'non halal'];
+$halalFilter = trim((string) ($_GET['halal'] ?? ''));
+if (!in_array($halalFilter, $allowedHalal, true)) {
+    $halalFilter = '';
+}
+$keyword = trim((string) ($_GET['q'] ?? ''));
+
+$where = [];
+$params = [];
+$types = '';
+if ($halalFilter !== '') {
+    $where[] = 'status_halal = ?';
+    $params[] = $halalFilter;
+    $types .= 's';
+}
+if ($keyword !== '') {
+    $like = "%{$keyword}%";
+    $where[] = '(nama_toko LIKE ? OR lokasi LIKE ?)';
+    $params[] = $like;
+    $params[] = $like;
+    $types .= 'ss';
 }
 
-$i = 1;
+$whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+$stmt = $koneksi->prepare("SELECT * FROM toko $whereSql ORDER BY id_toko ASC");
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$toko = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$totalAllToko = (int) ($koneksi->query('SELECT COUNT(*) AS cnt FROM toko')->fetch_assoc()['cnt'] ?? 0);
+
+$menuCounts = [];
+$mitraByToko = [];
+$metodeByToko = [];
+if ($toko) {
+    $menuCountResult = $koneksi->query('SELECT id_toko, COUNT(*) AS cnt FROM menu GROUP BY id_toko');
+    while ($row = $menuCountResult->fetch_assoc()) {
+        $menuCounts[(int) $row['id_toko']] = (int) $row['cnt'];
+    }
+
+    $mitraResult = $koneksi->query(
+        'SELECT tm.id_toko, m.nama_mitra
+         FROM toko_mitra tm
+         JOIN mitra m ON tm.id_mitra = m.id_mitra
+         ORDER BY m.nama_mitra ASC'
+    );
+    while ($row = $mitraResult->fetch_assoc()) {
+        $mitraByToko[(int) $row['id_toko']][] = $row['nama_mitra'];
+    }
+
+    $metodeResult = $koneksi->query(
+        'SELECT mt.id_toko, mp.metode_pembayaran
+         FROM metode_toko mt
+         JOIN bayar mp ON mt.id_metode = mp.id_metode
+         ORDER BY mp.metode_pembayaran ASC'
+    );
+    while ($row = $metodeResult->fetch_assoc()) {
+        $metodeByToko[(int) $row['id_toko']][] = $row['metode_pembayaran'];
+    }
+}
+
+$halalMeta = [
+    'tersertifikasi' => ['label' => 'Tersertifikasi', 'badge' => 'bg-success'],
+    'belum tersertifikasi' => ['label' => 'Belum Tersertifikasi', 'badge' => 'bg-warning text-dark'],
+    'non halal' => ['label' => 'Non Halal', 'badge' => 'bg-danger'],
+];
+
 $successMessages = [
     'tambah' => 'Data toko berhasil ditambahkan.',
     'edit' => 'Data toko berhasil diperbarui.',
@@ -20,204 +80,198 @@ $successMessages = [
 ];
 $errorMessages = [
     'used' => 'Toko tidak dapat dihapus karena masih memiliki menu, ulasan, atau riwayat pesanan.',
+    'notfound' => 'Data toko tidak ditemukan.',
 ];
-$successMsg = $successMessages[(string) ($_GET['success'] ?? '')] ?? '';
-$errorMsg = $errorMessages[(string) ($_GET['error'] ?? '')] ?? '';
+
+include '../../app/views/layout/header.php';
+include '../../app/views/layout/sidebar.php';
 ?>
 
-<!-- MAIN CONTENT -->
 <main class="main-content">
-
     <div class="mb-4">
         <h2 class="fw-bold">STREET FOOD</h2>
     </div>
 
-    <?php if ($successMsg !== ''): ?>
-    <div class="admin-alert-success" role="status">
-        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-        <span><?= e($successMsg) ?></span>
-    </div>
-    <?php endif; ?>
-    <?php if ($errorMsg !== ''): ?>
-    <div class="admin-alert-error" role="alert">
-        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-        <span><?= e($errorMsg) ?></span>
-    </div>
-    <?php endif; ?>
+    <?php render_admin_alerts($successMessages, $errorMessages); ?>
 
     <div class="table-container">
-
-        <!-- HEADER -->
         <div class="table-header">
             <div>
                 <h4>Data Toko</h4>
-                <p>Street Food yang terdaftar</p>
+                <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalAllToko) ?> toko terdaftar</p>
             </div>
 
             <a href="tambah_toko.php" class="btn btn-primary">
-                <i class="fa-solid fa-plus"></i> Tambah Data
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
             </a>
         </div>
 
-        <!-- TABLE -->
+        <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
+            <select name="halal" class="form-select" style="max-width: 240px;" aria-label="Filter status halal">
+                <option value="">Semua Status Halal</option>
+                <?php foreach ($halalMeta as $key => $meta): ?>
+                <option value="<?= e($key) ?>"<?= $halalFilter === $key ? ' selected' : '' ?>>
+                    <?= e($meta['label']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
+            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
+            <button type="submit" class="btn btn-outline-secondary">Filter</button>
+            <?php if ($halalFilter !== '' || $keyword !== ''): ?>
+            <a href="toko.php" class="btn btn-outline-secondary">Reset</a>
+            <?php endif; ?>
+        </form>
+
         <div class="table-responsive">
             <div class="table-scroll">
-
                 <table class="custom-table">
                     <thead>
                         <tr>
                             <th>No</th>
                             <th>Nama Toko</th>
                             <th>Jam Operasional</th>
+                            <th>Status Halal</th>
+                            <th>Menu</th>
                             <th>Detail</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
 
                     <tbody>
-
-                        <?php foreach($toko as $row) { ?>
-
+                        <?php foreach ($toko as $idx => $row):
+                            $tid = (int) $row['id_toko'];
+                            $jamBuka = $row['jam_buka'] ? substr((string) $row['jam_buka'], 0, 5) : '-';
+                            $jamTutup = $row['jam_tutup'] ? substr((string) $row['jam_tutup'], 0, 5) : '-';
+                            $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
+                            $menuCount = $menuCounts[$tid] ?? 0;
+                        ?>
                         <tr>
-                            <td><?= $i++; ?></td>
-
-                            <td><?= e($row['nama_toko']); ?></td>
-
+                            <td><?= $idx + 1 ?></td>
                             <td>
-                                <?= e($row['jam_buka']); ?> - <?= e($row['jam_tutup']); ?>
+                                <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $tid)) ?>" target="_blank" rel="noopener" class="review-store-link">
+                                    <?= e($row['nama_toko']) ?>
+                                </a>
+                                <?php if (!empty($row['rating'])): ?>
+                                <span class="rating-badge ms-1">
+                                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                                    <span><?= e(number_format((float) $row['rating'], 1)) ?></span>
+                                </span>
+                                <?php endif; ?>
                             </td>
-
-                            <!-- DETAIL -->
+                            <td><?= e($jamBuka) ?> – <?= e($jamTutup) ?></td>
                             <td>
-                                <button class="btn btn-detail" data-bs-toggle="modal"
-                                    data-bs-target="#detail<?= $row['id_toko']; ?>">
-                                    <i class="fa-solid fa-circle-info"></i> Detail
+                                <span class="badge <?= e($halalInfo['badge']) ?>"><?= e($halalInfo['label']) ?></span>
+                            </td>
+                            <td>
+                                <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat menu toko ini">
+                                    <?= number_format($menuCount) ?> menu
+                                </a>
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-detail" data-bs-toggle="modal" data-bs-target="#detail<?= $tid ?>">
+                                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Detail
                                 </button>
                             </td>
-
-                            <!-- ACTION -->
                             <td>
-                                <a href="edit_toko.php?id=<?= $row['id_toko']; ?>">
-                                    <button class="btn-action edit">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
+                                <a href="edit_toko.php?id=<?= $tid ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_toko']) ?>">
+                                    <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 </a>
-
                                 <form action="hapus_toko.php" method="POST" style="display:inline"
                                     onsubmit="return confirm('Yakin ingin menghapus data ini?')">
                                     <?= csrf_field() ?>
-                                    <input type="hidden" name="id" value="<?= (int) $row['id_toko']; ?>">
-                                    <button type="submit" class="btn-action delete" aria-label="Hapus toko">
+                                    <input type="hidden" name="id" value="<?= $tid ?>">
+                                    <button type="submit" class="btn-action delete" aria-label="Hapus <?= e($row['nama_toko']) ?>">
                                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                     </button>
                                 </form>
                             </td>
                         </tr>
-
-                        <?php } ?>
-
+                        <?php endforeach; ?>
+                        <?php if (!$toko): ?>
+                        <tr>
+                            <td colspan="7" class="text-center">Tidak ada toko yang sesuai filter.</td>
+                        </tr>
+                        <?php endif; ?>
                     </tbody>
                 </table>
-
             </div>
         </div>
-
     </div>
-
 </main>
 
-<?php foreach($toko as $row) { ?>
-
-<?php
-$id = (int) $row['id_toko'];
-
-$mitraStmt = $koneksi->prepare('SELECT m.nama_mitra FROM toko_mitra tm JOIN mitra m ON tm.id_mitra = m.id_mitra WHERE tm.id_toko = ?');
-$mitraStmt->bind_param('i', $id);
-$mitraStmt->execute();
-$mitraQuery = $mitraStmt->get_result();
-
-$metodeStmt = $koneksi->prepare('SELECT mp.metode_pembayaran FROM metode_toko mt JOIN bayar mp ON mt.id_metode = mp.id_metode WHERE mt.id_toko = ?');
-$metodeStmt->bind_param('i', $id);
-$metodeStmt->execute();
-$metodeQuery = $metodeStmt->get_result();
+<?php foreach ($toko as $row):
+    $tid = (int) $row['id_toko'];
+    $mitras = $mitraByToko[$tid] ?? [];
+    $metodes = $metodeByToko[$tid] ?? [];
+    $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
 ?>
-<div class="modal fade" id="detail<?= $row['id_toko']; ?>" tabindex="-1">
+<div class="modal fade" id="detail<?= $tid ?>" tabindex="-1" aria-labelledby="tokoTitle<?= $tid ?>" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4">
             <div class="modal-header border-0">
-                <h5 class="modal-title fw-bold">Detail Toko</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title fw-bold" id="tokoTitle<?= $tid ?>">Detail Toko</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
 
             <div class="modal-body">
                 <div class="detail-item">
                     <span class="detail-label">Nama Toko</span>
-                    <span class="detail-value"><?= e($row['nama_toko']); ?></span>
+                    <span class="detail-value"><?= e($row['nama_toko']) ?></span>
                 </div>
 
+                <?php if (!empty($row['foto_outlet'])): ?>
                 <div class="detail-item text-center mb-3">
-
-                    <img src="<?= e(asset_url($row['foto_outlet'], 'pict')); ?>" alt="<?= e($row['nama_toko']); ?>" style="
-                        width:100%;
-                        max-height:220px;
-                        object-fit:cover;
-                        border-radius:16px;
-                    ">
-
+                    <img src="<?= e(asset_url($row['foto_outlet'], 'pict')) ?>" alt="<?= e($row['nama_toko']) ?>"
+                        loading="lazy"
+                        onerror="this.style.display='none'"
+                        style="width:100%;max-height:220px;object-fit:cover;border-radius:16px;">
                 </div>
-
+                <?php endif; ?>
 
                 <div class="detail-item">
                     <span class="detail-label">Lokasi</span>
-                    <span class="detail-value"><?= e($row['lokasi']); ?></span>
+                    <span class="detail-value"><?= e($row['lokasi'] ?: '-') ?></span>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Nomor Telepon</span>
-                    <span class="detail-value"><?= e($row['no_telepon']); ?></span>
+                    <span class="detail-value"><?= e($row['no_telepon'] ?: '-') ?></span>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Mitra</span>
                     <div class="d-flex gap-2 flex-wrap">
-                        <?php while($m = mysqli_fetch_assoc($mitraQuery)) { ?>
-                        <span class="custom-badge">
-                            <?= e($m['nama_mitra']); ?>
-                        </span>
-                        <?php } ?>
+                        <?php if ($mitras): ?>
+                            <?php foreach ($mitras as $mName): ?>
+                            <span class="custom-badge"><?= e($mName) ?></span>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <span class="text-muted">-</span>
+                        <?php endif; ?>
                     </div>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Metode Pembayaran</span>
                     <div class="d-flex gap-2 flex-wrap">
-
-                        <?php while($mp = mysqli_fetch_assoc($metodeQuery)) { ?>
-                        <span class="custom-badge">
-                            <?= e($mp['metode_pembayaran']); ?>
-                        </span>
-                        <?php } ?>
-
+                        <?php if ($metodes): ?>
+                            <?php foreach ($metodes as $mpName): ?>
+                            <span class="custom-badge"><?= e($mpName) ?></span>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <span class="text-muted">-</span>
+                        <?php endif; ?>
                     </div>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Status Halal</span>
-
-                    <?php if($row['status_halal'] == 'tersertifikasi') { ?>
-                    <span class="badge bg-success">Tersertifikasi</span>
-
-                    <?php } else if($row['status_halal'] == 'belum tersertifikasi') { ?>
-                    <span class="badge bg-warning">Belum Tersertifikasi</span>
-
-                    <?php } else { ?>
-                    <span class="badge bg-danger">Non Halal</span>
-                    <?php } ?>
+                    <span class="badge <?= e($halalInfo['badge']) ?>"><?= e($halalInfo['label']) ?></span>
                 </div>
             </div>
         </div>
     </div>
 </div>
-<?php } ?>
+<?php endforeach; ?>
 
 <?php include '../../app/views/layout/footer.php'; ?>

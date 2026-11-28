@@ -1,10 +1,14 @@
-<?php 
+<?php
+require_once '../../app/config/security.php';
+require_admin();
+require_once '../../app/config/database.php';
+require_once '../../app/views/layout/media.php';
+
+$mitra = mysqli_query($koneksi, 'SELECT * FROM mitra ORDER BY nama_mitra ASC');
+$metode = mysqli_query($koneksi, 'SELECT * FROM bayar ORDER BY metode_pembayaran ASC');
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
-include '../../app/config/database.php';
-
-$mitra = mysqli_query($koneksi, "SELECT * FROM mitra");
-$metode = mysqli_query($koneksi, "SELECT * FROM bayar");
 ?>
 
 <main class="main-content">
@@ -12,122 +16,81 @@ $metode = mysqli_query($koneksi, "SELECT * FROM bayar");
         <div class="form-card">
             <div class="form-title">
                 <h2>Tambah Toko</h2>
-                <p>
-                    Tambahkan data street food beserta mitra dan metode pembayaran
-                </p>
+                <p>Tambahkan data street food beserta mitra dan metode pembayaran</p>
             </div>
 
             <form action="proses_tambah.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
                 <div class="mb-3">
-                    <label class="form-label">
-                        Nama Toko
-                    </label>
-                    <input type="text" name="nama_toko" class="form-control"
-                    placeholder="Masukkan nama toko" required>
+                    <label for="nama_toko" class="form-label">Nama Toko</label>
+                    <input type="text" id="nama_toko" name="nama_toko" class="form-control"
+                        maxlength="255" placeholder="Masukkan nama toko" required>
+                </div>
+
+                <?php render_image_upload_field('foto_outlet', 'Pilih Foto Outlet', 'Preview Foto Outlet', null, 'pict', 'Preview Foto Outlet', 'fa-store', true, false); ?>
+
+                <div class="mb-3">
+                    <label for="no_telepon" class="form-label">Nomor Telepon</label>
+                    <input type="tel" id="no_telepon" name="no_telepon" class="form-control"
+                        maxlength="30" pattern="[0-9+() \-]{6,30}"
+                        placeholder="Contoh: 081234567890" required>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">
-                        Foto Outlet
-                    </label>
-                    <input type="file" name="foto_outlet" class="form-control" required>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">
-                        Nomor Telepon
-                    </label>
-                    <input type="number" name="no_telepon" class="form-control"
-                    placeholder="Masukkan nomor telepon" required>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">
-                        Lokasi
-                    </label>
-                    <textarea name="lokasi" class="form-control" rows="3"
-                    placeholder="Masukkan lokasi toko"required></textarea>
+                    <label for="lokasi" class="form-label">Lokasi</label>
+                    <textarea id="lokasi" name="lokasi" class="form-control" rows="3"
+                        maxlength="255" placeholder="Masukkan lokasi toko" required></textarea>
                 </div>
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">
-                            Jam Buka
-                        </label>
-                        <input type="time" name="jam_buka" class="form-control" required>
-
+                        <label for="jam_buka" class="form-label">Jam Buka</label>
+                        <input type="time" id="jam_buka" name="jam_buka" class="form-control" required>
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">
-                            Jam Tutup
-                        </label>
-                        <input type="time" name="jam_tutup" class="form-control" required>
+                        <label for="jam_tutup" class="form-label">Jam Tutup</label>
+                        <input type="time" id="jam_tutup" name="jam_tutup" class="form-control" required>
                     </div>
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label">
-                        Status Halal
-                    </label>
-
-                    <select name="status_halal" class="form-select" required>
-
-                        <option value="">
-                            -- Pilih Status --
-                        </option>
-                        <option value="tersertifikasi">
-                            Tersertifikasi
-                        </option>
-                        <option value="belum tersertifikasi">
-                            Belum Tersertifikasi
-                        </option>
-                        <option value="non halal">
-                            Non Halal
-                        </option>
-
+                    <label for="status_halal" class="form-label">Status Halal</label>
+                    <select id="status_halal" name="status_halal" class="form-select" required>
+                        <option value="">-- Pilih Status --</option>
+                        <option value="tersertifikasi">Tersertifikasi</option>
+                        <option value="belum tersertifikasi">Belum Tersertifikasi</option>
+                        <option value="non halal">Non Halal</option>
                     </select>
                 </div>
 
                 <div class="mb-4">
-                    <label class="section-title">
-                        Pilih Mitra :
-                    </label>
-
+                    <label class="section-title">Pilih Mitra :</label>
                     <div class="checkbox-container">
-                        <?php while($m = mysqli_fetch_assoc($mitra)){ ?>
-                            <label class="checkbox-card">
-                                <input type="checkbox" name="mitra[]" value="<?= $m['id_mitra']; ?>">
-                                <span>
-                                    <?= e($m['nama_mitra']); ?>
-                                </span>
-                            </label>
-                        <?php } ?>
+                        <?php while ($m = mysqli_fetch_assoc($mitra)): ?>
+                        <label class="checkbox-card">
+                            <input type="checkbox" name="mitra[]" value="<?= (int) $m['id_mitra'] ?>">
+                            <span><?= e($m['nama_mitra']) ?></span>
+                        </label>
+                        <?php endwhile; ?>
                     </div>
                 </div>
 
                 <div class="mb-4">
-                    <label class="section-title">
-                        Pilih Metode Pembayaran :
-                    </label>
-
+                    <label class="section-title">Pilih Metode Pembayaran :</label>
                     <div class="checkbox-container">
-                        <?php while($b = mysqli_fetch_assoc($metode)){ ?>
-                            <label class="checkbox-card">
-                                <input type="checkbox" name="metode[]" value="<?= $b['id_metode']; ?>">
-                                <span>
-                                    <?= e($b['metode_pembayaran']); ?>
-                                </span>
-                            </label>
-                        <?php } ?>
+                        <?php while ($b = mysqli_fetch_assoc($metode)): ?>
+                        <label class="checkbox-card">
+                            <input type="checkbox" name="metode[]" value="<?= (int) $b['id_metode'] ?>">
+                            <span><?= e($b['metode_pembayaran']) ?></span>
+                        </label>
+                        <?php endwhile; ?>
                     </div>
                 </div>
 
                 <div class="form-action">
-                    <button type="submit"
-                            class="form-button primary">
-                        <i class="fa-solid fa-floppy-disk"></i>
+                    <button type="submit" class="form-button primary">
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
                         Simpan
                     </button>
 

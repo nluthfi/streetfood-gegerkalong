@@ -1,192 +1,126 @@
 <?php
-include '../../app/config/security.php';
+require_once '../../app/config/security.php';
 require_admin();
-include '../../app/config/database.php';
-include '../../app/views/layout/header.php';
-include '../../app/views/layout/sidebar.php';
+require_once '../../app/config/database.php';
+require_once '../../app/views/layout/media.php';
 
-$id = query_int('id');
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+if (!$id || $id < 1) {
+    header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+    exit;
+}
 
 $stmt = $koneksi->prepare('SELECT * FROM menu WHERE id_menu = ?');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $menu = $stmt->get_result()->fetch_assoc();
+if (!$menu) {
+    header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+    exit;
+}
 
-$kategori = mysqli_query($koneksi, "SELECT * FROM kategori");
-$toko = mysqli_query($koneksi, "SELECT * FROM toko");
-
-$all_rasa = mysqli_query($koneksi, "SELECT * FROM rasa");
+$kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');
+$toko = mysqli_query($koneksi, 'SELECT * FROM toko ORDER BY nama_toko ASC');
+$all_rasa = mysqli_query($koneksi, 'SELECT * FROM rasa ORDER BY nama_rasa ASC');
 
 $rasa_menu = [];
 $stmt = $koneksi->prepare('SELECT id_rasa FROM menu_rasa WHERE id_menu = ?');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $q = $stmt->get_result();
-
-while($r = mysqli_fetch_assoc($q)){
-    $rasa_menu[] = $r['id_rasa'];
+while ($r = mysqli_fetch_assoc($q)) {
+    $rasa_menu[] = (int) $r['id_rasa'];
 }
 
+include '../../app/views/layout/header.php';
+include '../../app/views/layout/sidebar.php';
 ?>
 
 <main class="main-content">
-
-<div class="form-page">
-    <div class="form-card">
-
-        <div class="form-title">
-            <h2>Edit Menu</h2>
-            <p>Ubah data menu street food</p>
-        </div>
-
-        <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
-            <?= csrf_field() ?>
-
-            <input type="hidden" name="id_menu" value="<?= $menu['id_menu']; ?>">
-
-            <!-- NAMA -->
-            <div class="mb-3">
-                <label class="form-label">Nama Menu</label>
-
-                <input 
-                    type="text" 
-                    name="nama_menu"
-                    value="<?= e($menu['nama_menu']); ?>"
-                    class="form-control"
-                    required
-                >
+    <div class="form-page">
+        <div class="form-card">
+            <div class="form-title">
+                <h2>Edit Menu</h2>
+                <p>Ubah data menu street food</p>
             </div>
 
-            <!-- FOTO LAMA -->
-            <div class="mb-2">
-                <label class="form-label">Foto Saat Ini</label>
-                <br>
+            <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
+                <?= csrf_field() ?>
+                <input type="hidden" name="id_menu" value="<?= (int) $menu['id_menu'] ?>">
 
-                <img 
-                    src="<?= htmlspecialchars(asset_url($menu['foto_menu'], 'makanan'), ENT_QUOTES); ?>"
-                    width="120"
-                    style="border-radius:10px;"
-                >
-            </div>
+                <div class="mb-3">
+                    <label for="nama_menu" class="form-label">Nama Menu</label>
+                    <input type="text" id="nama_menu" name="nama_menu"
+                        maxlength="255" value="<?= e($menu['nama_menu']) ?>"
+                        class="form-control" required>
+                </div>
 
-            <!-- FOTO BARU -->
-            <div class="mb-3">
-                <label class="form-label">Ganti Foto (opsional)</label>
+                <?php render_image_upload_field('foto_menu', 'Ganti Foto Menu (opsional)', 'Foto Menu Saat Ini', $menu['foto_menu'] ?? '', 'makanan', (string) $menu['nama_menu'], 'fa-utensils', false, false); ?>
 
-                <input 
-                    type="file" 
-                    name="foto_menu"
-                    class="form-control"
-                >
-            </div>
+                <div class="mb-3">
+                    <label for="deskripsi" class="form-label">Deskripsi</label>
+                    <textarea id="deskripsi" name="deskripsi" class="form-control"
+                        maxlength="5000" rows="3" required><?= e(trim((string) ($menu['deskripsi'] ?? ''))) ?></textarea>
+                </div>
 
-            <!-- DESKRIPSI -->
-            <div class="mb-3">
-                <label class="form-label">Deskripsi</label>
+                <div class="mb-3">
+                    <label for="harga" class="form-label">Harga (Rp)</label>
+                    <input type="number" id="harga" name="harga"
+                        min="100" max="10000000"
+                        value="<?= (int) $menu['harga'] ?>"
+                        class="form-control" required>
+                </div>
 
-                <textarea 
-                    name="deskripsi"
-                    class="form-control"
-                    rows="3"
-                    required
-                ><?= e($menu['deskripsi']); ?></textarea>
-            </div>
-
-            <!-- HARGA -->
-            <div class="mb-3">
-                <label class="form-label">Harga</label>
-
-                <input 
-                    type="number"
-                    name="harga"
-                    value="<?= $menu['harga']; ?>"
-                    class="form-control"
-                    required
-                >
-            </div>
-
-            <!-- RASA -->
-            <div class="mb-3">
-                <label class="form-label">Rasa</label>
-
-                <?php while($r = mysqli_fetch_assoc($all_rasa)){ ?>
-
-                    <div class="form-check">
-                        <input
-                            class="form-check-input"
-                            type="checkbox"
-                            name="rasa[]"
-                            value="<?= $r['id_rasa']; ?>"
-                            <?= in_array($r['id_rasa'], $rasa_menu) ? 'checked' : ''; ?>
-                        >
-
-                        <label class="form-check-label">
-                            <?= e($r['nama_rasa']); ?>
+                <div class="mb-3">
+                    <label class="form-label">Rasa</label>
+                    <div class="checkbox-container">
+                        <?php while ($r = mysqli_fetch_assoc($all_rasa)): ?>
+                        <label class="checkbox-card">
+                            <input type="checkbox" name="rasa[]" value="<?= (int) $r['id_rasa'] ?>"
+                                <?= in_array((int) $r['id_rasa'], $rasa_menu, true) ? 'checked' : '' ?>>
+                            <span><?= e(ucfirst($r['nama_rasa'])) ?></span>
                         </label>
+                        <?php endwhile; ?>
                     </div>
+                </div>
 
-                <?php } ?>
-            </div>
-
-            <!-- KATEGORI -->
-            <div class="mb-3">
-                <label class="form-label">Kategori</label>
-
-                <select name="id_kategori" class="form-select" required>
-
-                    <?php while($k = mysqli_fetch_assoc($kategori)) { ?>
-
-                        <option 
-                            value="<?= $k['id_kategori']; ?>"
-                            <?= $k['id_kategori'] == $menu['id_kategori'] ? 'selected' : ''; ?>
-                        >
-                            <?= e($k['kategori_makanan']); ?>
+                <div class="mb-3">
+                    <label for="id_kategori" class="form-label">Kategori</label>
+                    <select id="id_kategori" name="id_kategori" class="form-select" required>
+                        <?php while ($k = mysqli_fetch_assoc($kategori)): ?>
+                        <option value="<?= (int) $k['id_kategori'] ?>"
+                            <?= (int) $k['id_kategori'] === (int) $menu['id_kategori'] ? 'selected' : '' ?>>
+                            <?= e($k['kategori_makanan']) ?>
                         </option>
+                        <?php endwhile; ?>
+                    </select>
+                </div>
 
-                    <?php } ?>
-
-                </select>
-            </div>
-
-            <!-- TOKO -->
-            <div class="mb-3">
-                <label class="form-label">Toko</label>
-
-                <select name="id_toko" class="form-select" required>
-
-                    <?php while($t = mysqli_fetch_assoc($toko)) { ?>
-
-                        <option 
-                            value="<?= $t['id_toko']; ?>"
-                            <?= $t['id_toko'] == $menu['id_toko'] ? 'selected' : ''; ?>
-                        >
-                            <?= e($t['nama_toko']); ?>
+                <div class="mb-4">
+                    <label for="id_toko" class="form-label">Toko</label>
+                    <select id="id_toko" name="id_toko" class="form-select" required>
+                        <?php while ($t = mysqli_fetch_assoc($toko)): ?>
+                        <option value="<?= (int) $t['id_toko'] ?>"
+                            <?= (int) $t['id_toko'] === (int) $menu['id_toko'] ? 'selected' : '' ?>>
+                            <?= e($t['nama_toko']) ?>
                         </option>
+                        <?php endwhile; ?>
+                    </select>
+                </div>
 
-                    <?php } ?>
+                <div class="form-action">
+                    <button type="submit" class="form-button primary">
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                        Update
+                    </button>
 
-                </select>
-            </div>
-
-            <!-- BUTTON -->
-            <div class="form-action">
-
-                <button type="submit" class="form-button primary">
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    Update
-                </button>
-
-                <a href="menu.php" class="form-button secondary text-decoration-none">
-                    Kembali
-                </a>
-
-            </div>
-
-        </form>
-
+                    <a href="menu.php" class="form-button secondary text-decoration-none">
+                        Kembali
+                    </a>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
-
 </main>
 
 <?php include '../../app/views/layout/footer.php'; ?>

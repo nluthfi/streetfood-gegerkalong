@@ -8,12 +8,10 @@ $uploaded = null;
 try {
     $nama = post_text('nama_toko', 255);
     $lokasi = post_text('lokasi', 255);
-    $jamBuka = post_text('jam_buka', 8);
-    $jamTutup = post_text('jam_tutup', 8);
+    $jamBuka = validate_time(post_text('jam_buka', 8));
+    $jamTutup = validate_time(post_text('jam_tutup', 8));
     $status = validate_halal(post_text('status_halal', 40));
     $telepon = validate_phone(post_text('no_telepon', 30));
-    validate_time($jamBuka);
-    validate_time($jamTutup);
     $mitra = post_int_list('mitra');
     $metode = post_int_list('metode');
     $uploaded = upload_image($_FILES['foto_outlet'] ?? [], '../../public/assets/images/pict');

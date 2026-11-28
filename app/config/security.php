@@ -158,10 +158,10 @@ function validate_halal(string $status): string
 
 function validate_time(string $time): string
 {
-    if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time)) {
+    if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $time)) {
         throw new InvalidArgumentException('Jam operasional tidak valid.');
     }
-    return $time;
+    return substr($time, 0, 5);
 }
 
 function validate_phone(string $phone): string
