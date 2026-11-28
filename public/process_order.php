@@ -12,20 +12,8 @@ try {
     $nama = post_text('nama', 100);
     $telepon = validate_phone(post_text('telepon', 30));
     $catatan = post_text('catatan', 500, false);
-    $cart = json_decode((string) ($_POST['cart'] ?? ''), true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($cart) || !$cart || count($cart) > 50) {
-        throw new InvalidArgumentException('Keranjang tidak valid.');
-    }
-
-    $ids = [];
-    foreach ($cart as $id => $item) {
-        $menuId = filter_var($id, FILTER_VALIDATE_INT);
-        $qty = is_array($item) ? filter_var($item['qty'] ?? null, FILTER_VALIDATE_INT) : false;
-        if (!$menuId || $qty === false || $qty < 1 || $qty > 99) {
-            throw new InvalidArgumentException('Isi keranjang tidak valid.');
-        }
-        $ids[] = $menuId;
-    }
+    $cartQty = parse_cart_payload((string) ($_POST['cart'] ?? ''));
+    $ids = array_keys($cartQty);
 
     $ph = implode(',', array_fill(0, count($ids), '?'));
     $types = str_repeat('i', count($ids)) . 'i';
@@ -41,7 +29,7 @@ try {
 
     $total = 0;
     foreach ($rows as $r) {
-        $total += (int) $r['harga'] * (int) $cart[$r['id_menu']]['qty'];
+        $total += (int) $r['harga'] * $cartQty[(int) $r['id_menu']];
     }
 
     $koneksi->begin_transaction();
@@ -53,7 +41,7 @@ try {
 
     $detail = $koneksi->prepare('INSERT INTO detail_pesanan (id_pesanan, id_menu, nama_menu, harga_satuan, jumlah, subtotal) VALUES (?, ?, ?, ?, ?, ?)');
     foreach ($rows as $r) {
-        $qty = (int) $cart[$r['id_menu']]['qty'];
+        $qty = $cartQty[(int) $r['id_menu']];
         $sub = (int) $r['harga'] * $qty;
         $detail->bind_param('iisiii', $idPesanan, $r['id_menu'], $r['nama_menu'], $r['harga'], $qty, $sub);
         $detail->execute();
@@ -74,7 +62,13 @@ try {
     if ($koneksi->in_transaction) {
         $koneksi->rollback();
     }
+    $message = $e instanceof InvalidArgumentException
+        ? $e->getMessage()
+        : 'Pesanan gagal diproses. Silakan coba lagi.';
+    if (!($e instanceof InvalidArgumentException)) {
+        error_log('Order processing failed: ' . $e->getMessage());
+    }
     $backUrl = ($rawIdToko && $rawIdToko > 0) ? 'page_menu.php?id_toko=' . (int) $rawIdToko : 'index.php';
     $backLabel = ($rawIdToko && $rawIdToko > 0) ? 'Kembali ke Toko' : 'Daftar Toko';
-    render_public_error('Pesanan Gagal Diproses', $e->getMessage(), $backUrl, $backLabel);
+    render_public_error('Pesanan Gagal Diproses', $message, $backUrl, $backLabel);
 }

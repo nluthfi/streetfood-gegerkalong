@@ -232,3 +232,38 @@ function post_int_list(string $key): array
     $ids = array_filter(array_map('intval', $raw), static fn(int $id): bool => $id > 0);
     return array_values(array_unique($ids));
 }
+
+/**
+ * Decodes and validates a JSON cart payload into [menuId => qty].
+ */
+function parse_cart_payload(string $rawCart): array
+{
+    try {
+        $cart = json_decode($rawCart, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        throw new InvalidArgumentException('Keranjang tidak valid.');
+    }
+
+    if (!is_array($cart) || $cart === [] || count($cart) > 50) {
+        throw new InvalidArgumentException('Keranjang tidak valid.');
+    }
+
+    $normalized = [];
+    foreach ($cart as $id => $item) {
+        $menuId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $qty = is_array($item)
+            ? filter_var($item['qty'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]])
+            : false;
+        if ($menuId === false || $qty === false) {
+            throw new InvalidArgumentException('Isi keranjang tidak valid.');
+        }
+        // Merge duplicate key representations (e.g. "01" and "1") safely within qty limit
+        $combinedQty = ($normalized[$menuId] ?? 0) + $qty;
+        if ($combinedQty > 99) {
+            throw new InvalidArgumentException('Isi keranjang tidak valid.');
+        }
+        $normalized[$menuId] = $combinedQty;
+    }
+
+    return $normalized;
+}
