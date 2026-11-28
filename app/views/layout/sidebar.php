@@ -9,6 +9,7 @@ $navItems = [
     ['url' => 'admin/ulasan/ulasan.php', 'match' => '/admin/ulasan/', 'icon' => 'fa-star', 'label' => 'Ulasan'],
     ['url' => 'admin/toko/toko.php', 'match' => '/admin/toko/', 'icon' => 'fa-store', 'label' => 'Toko'],
     ['url' => 'admin/menu/menu.php', 'match' => '/admin/menu/', 'icon' => 'fa-clipboard-list', 'label' => 'Menu'],
+    ['url' => 'admin/auth/ubah_password.php', 'match' => '/admin/auth/ubah_password.php', 'icon' => 'fa-key', 'label' => 'Ubah Password'],
 ];
 ?>
 <header class="admin-topbar">

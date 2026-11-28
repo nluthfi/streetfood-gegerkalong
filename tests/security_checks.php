@@ -92,4 +92,13 @@ clear_rate_limit('login_test', $rlDir);
 check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'clear_rate_limit resets bucket');
 @rmdir($rlDir);
 
+// Password change validation
+$sampleHash = password_hash('oldSecret123', PASSWORD_DEFAULT);
+check_true(validate_password_change('wrong', 'newSecret123', 'newSecret123', $sampleHash) === 'current', 'rejects wrong current password');
+check_true(validate_password_change('oldSecret123', 'short', 'short', $sampleHash) === 'length', 'rejects short new password');
+check_true(validate_password_change('oldSecret123', str_repeat('a', 73), str_repeat('a', 73), $sampleHash) === 'length', 'rejects >72 byte password');
+check_true(validate_password_change('oldSecret123', 'newSecret123', 'different123', $sampleHash) === 'mismatch', 'rejects confirmation mismatch');
+check_true(validate_password_change('oldSecret123', 'oldSecret123', 'oldSecret123', $sampleHash) === 'same', 'rejects reusing current password');
+check_true(validate_password_change('oldSecret123', 'newSecret123', 'newSecret123', $sampleHash) === null, 'accepts valid password change');
+
 echo "All security and validation checks passed.\n";

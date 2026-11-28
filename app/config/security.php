@@ -172,6 +172,31 @@ function validate_phone(string $phone): string
     return $phone;
 }
 
+/**
+ * Validates admin password change rules and returns an error key or null when valid.
+ */
+function validate_password_change(
+    string $currentPassword,
+    string $newPassword,
+    string $confirmPassword,
+    string $storedHash
+): ?string {
+    if ($currentPassword === '' || !password_verify($currentPassword, $storedHash)) {
+        return 'current';
+    }
+    if (mb_strlen($newPassword, 'UTF-8') < 8 || strlen($newPassword) > 72) {
+        return 'length';
+    }
+    if (!hash_equals($newPassword, $confirmPassword)) {
+        return 'mismatch';
+    }
+    if (hash_equals($currentPassword, $newPassword)) {
+        return 'same';
+    }
+
+    return null;
+}
+
 function rate_limit_path(string $bucket, ?string $dir = null): string
 {
     // shortcut: rate limit state stored in local temp files per REMOTE_ADDR, move to Redis/DB table when multi-node
