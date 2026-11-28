@@ -19,15 +19,9 @@ if (!$toko) {
     exit;
 }
 
-$now_time = date('H:i:s');
 $jam_buka = $toko['jam_buka'] ? substr($toko['jam_buka'], 0, 5) : null;
 $jam_tutup = $toko['jam_tutup'] ? substr($toko['jam_tutup'], 0, 5) : null;
-$is_buka = false;
-if ($jam_buka && $jam_tutup) {
-    $is_buka = $jam_buka <= $jam_tutup
-        ? ($now_time >= $toko['jam_buka'] && $now_time <= $toko['jam_tutup'])
-        : ($now_time >= $toko['jam_buka'] || $now_time <= $toko['jam_tutup']);
-}
+$is_buka = is_store_open($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null);
 
 // Ambil data mitra
 $mitras = [];
@@ -208,9 +202,11 @@ $totalMenuCount = count($menus);
             <div class="hero-info">
                 <div class="hero-name">
                     <?= e($toko['nama_toko']) ?>
+                    <?php if ($is_buka !== null): ?>
                     <span class="status-pill <?= $is_buka ? 'status-buka' : 'status-tutup' ?>">
                         <?= $is_buka ? '● Buka' : '● Tutup' ?>
                     </span>
+                    <?php endif; ?>
                     <?php if ($toko['status_halal'] === 'tersertifikasi'): ?>
                     <span class="halal-tag"><i class="fas fa-leaf" aria-hidden="true"></i> Halal</span>
                     <?php endif; ?>

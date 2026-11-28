@@ -66,4 +66,13 @@ check_true(e('<script>') === '&lt;script&gt;', 'e escapes HTML');
 check_true(asset_url('https://cdn.example.com/a.jpg', 'makanan') === 'https://cdn.example.com/a.jpg', 'asset_url keeps remote URL');
 check_true(asset_url('foto menu.jpg', 'makanan') === '/public/assets/images/makanan/foto%20menu.jpg', 'asset_url encodes local filename');
 
+// Store open/close logic (regular, overnight, 24h, unknown)
+check_true(is_store_open(null, '21:00:00', '12:00') === null, 'is_store_open null when missing');
+check_true(is_store_open('00:00:00', '00:00:00', '14:30') === true, 'is_store_open 24h 00:00-00:00');
+check_true(is_store_open('08:00:00', '08:00:00', '03:15') === true, 'is_store_open 24h 08:00-08:00');
+check_true(is_store_open('08:00:00', '21:00:00', '21:00') === true, 'is_store_open inclusive closing minute');
+check_true(is_store_open('08:00:00', '21:00:00', '21:01') === false, 'is_store_open closed after closing');
+check_true(is_store_open('18:00:00', '02:00:00', '01:30') === true, 'is_store_open overnight open after midnight');
+check_true(is_store_open('18:00:00', '02:00:00', '10:00') === false, 'is_store_open overnight closed daytime');
+
 echo "All security and validation checks passed.\n";
