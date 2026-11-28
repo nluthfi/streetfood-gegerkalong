@@ -484,6 +484,7 @@ $totalMenuCount = count($menus);
                 <button type="button" class="cart-close" aria-label="Tutup keranjang" onclick="closeCart()"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
         </div>
+        <div class="cart-sync-notice" id="cartSyncNotice" role="status" hidden></div>
         <div class="cart-items" id="cartItemsList"></div>
         <div class="cart-footer">
             <div class="cart-summary">
@@ -609,6 +610,8 @@ $totalMenuCount = count($menus);
         cart = {};
         persistCart();
         ids.forEach(id => renderQtyControl(id));
+        const notice = document.getElementById('cartSyncNotice');
+        if (notice) notice.hidden = true;
         updateCartFloat();
         renderCartDrawer();
     }
@@ -863,10 +866,52 @@ $totalMenuCount = count($menus);
             : 'Sembunyikan ulasan';
     }
 
+    function reconcileCartWithLiveMenu() {
+        const liveMap = new Map();
+        menuItems.forEach(el => {
+            if (el.dataset.id) {
+                liveMap.set(el.dataset.id, {
+                    nama: String(el.dataset.nama || ''),
+                    harga: parseInt(el.dataset.harga || '0', 10) || 0,
+                    foto: String(el.dataset.foto || '')
+                });
+            }
+        });
+
+        let removed = 0;
+        let updated = 0;
+        const nextCart = {};
+        Object.entries(cart).forEach(([id, item]) => {
+            const live = liveMap.get(id);
+            if (!live) {
+                removed++;
+                return;
+            }
+            if (item.harga !== live.harga || item.nama !== live.nama) {
+                updated++;
+            }
+            nextCart[id] = { nama: live.nama, harga: live.harga, foto: live.foto, qty: item.qty };
+        });
+
+        if (removed > 0 || updated > 0) {
+            cart = nextCart;
+            persistCart();
+            const notice = document.getElementById('cartSyncNotice');
+            if (notice) {
+                const parts = [];
+                if (updated > 0) parts.push(updated + ' menu diperbarui harga/namanya');
+                if (removed > 0) parts.push(removed + ' menu sudah tidak tersedia');
+                notice.textContent = 'Keranjang disinkronkan dengan data toko terbaru (' + parts.join(', ') + ').';
+                notice.hidden = false;
+            }
+        }
+    }
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeCart();
     });
 
+    reconcileCartWithLiveMenu();
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));
     applyMenuFilters(false);
