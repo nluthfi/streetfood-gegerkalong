@@ -198,11 +198,11 @@ $totalMenuCount = count($menus);
         <!-- HERO BANNER -->
         <div class="store-hero">
             <?php $heroFoto = fotoUrl($toko['foto_outlet'] ?? '', 'assets/images/pict/'); ?>
+            <div class="hero-banner-placeholder" id="heroBannerFallback"<?= $heroFoto ? ' hidden' : '' ?>>🍜</div>
             <?php if ($heroFoto): ?>
             <img src="<?= e($heroFoto) ?>" class="hero-banner"
-                alt="<?= e($toko['nama_toko']) ?>">
-            <?php else: ?>
-            <div class="hero-banner-placeholder">🍜</div>
+                alt="<?= e($toko['nama_toko']) ?>"
+                onerror="this.hidden=true;document.getElementById('heroBannerFallback').hidden=false">
             <?php endif; ?>
             <div class="hero-overlay"></div>
             <div class="hero-info">
@@ -452,7 +452,7 @@ $totalMenuCount = count($menus);
                     </div>
                     <div class="review-date"><?= e(date('d M Y', strtotime($rv['tanggal_review']))) ?></div>
                 </div>
-                <div class="review-text"><?= e($rv['komentar']) ?></div>
+                <div class="review-text"><?= nl2br(e($rv['komentar'])) ?></div>
             </div>
             <?php endforeach; ?>
             <?php if (count($reviews) > 5): ?>

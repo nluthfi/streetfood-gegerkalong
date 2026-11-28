@@ -27,6 +27,10 @@ html {
     overflow-x: hidden;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     font-family: "Plus Jakarta Sans", sans-serif;
     background: var(--bg);
@@ -281,6 +285,34 @@ body {
 .results-count span {
     color: var(--text);
     font-weight: 700;
+}
+
+.results-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-reset-sm {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(240, 165, 0, 0.35);
+    background: rgba(240, 165, 0, 0.1);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .15s ease;
+}
+
+.btn-reset-sm:hover {
+    background: rgba(240, 165, 0, 0.2);
+    border-color: var(--accent);
 }
 
 .sort-select {

@@ -15,11 +15,14 @@ while ($row = $result->fetch_assoc()) {
     $all_toko_ids[] = $row['id_toko'];
 }
 
-// ambil mitra, pembayaran, harga termurah, kategori rasa
+// ambil mitra, pembayaran, harga termurah, kategori rasa, kategori menu
 $mitra_map = [];
 $bayar_map = [];
+$harga_map = [];
+$rasa_map = [];
+$kategori_map = [];
 if ($all_toko_ids) {
-    $ids_str = implode(',', $all_toko_ids);
+    $ids_str = implode(',', array_map('intval', $all_toko_ids));
     $r_mitra = $koneksi->query(
         "SELECT tm.id_toko, mi.id_mitra, mi.nama_mitra, mi.logo 
          FROM toko_mitra tm 
@@ -50,7 +53,6 @@ if ($all_toko_ids) {
          WHERE id_toko IN ($ids_str) GROUP BY id_toko"
     );
 
-    $harga_map = [];
     while ($rh = $r_harga->fetch_assoc()) {
         $harga_map[$rh['id_toko']] = $rh['min_harga'];
     }
@@ -65,40 +67,28 @@ if ($all_toko_ids) {
         WHERE m.id_toko IN ($ids_str)
     ");
 
-    $rasa_map = [];
     while ($rr = $r_rasa->fetch_assoc()) {
         $rasa_map[$rr['id_toko']][] = $rr['nama_rasa'];
     }
+
+    // ambil kategori menu per toko
+    $r_kat = $koneksi->query(
+        "SELECT DISTINCT id_toko, id_kategori
+         FROM menu
+         WHERE id_toko IN ($ids_str) AND id_kategori IS NOT NULL"
+    );
+    while ($rk = $r_kat->fetch_assoc()) {
+        $kategori_map[$rk['id_toko']][] = (int) $rk['id_kategori'];
+    }
 }
 
-// Data mitra dan pembayaran buat filter
+// Data mitra, pembayaran, dan kategori buat filter
 $all_mitra = $koneksi->query(
     "SELECT * FROM mitra 
     ORDER BY nama_mitra"
 );
 $all_bayar  = $koneksi->query("SELECT * FROM bayar ORDER BY metode_pembayaran");
-
-$toko_json = [];
-foreach ($rows as $row) {
-    $mitras = $mitra_map[$row['id_toko']] ?? [];
-    $bayars = $bayar_map[$row['id_toko']] ?? [];
-    $foto = $row['foto_outlet'] ? (strpos($row['foto_outlet'],'http')===0 ? $row['foto_outlet'] : 'assets/images/pict/'.$row['foto_outlet']) : '';
-    $toko_json[] = [
-        'id'         => $row['id_toko'],
-        'nama'       => $row['nama_toko'],
-        'lokasi'     => $row['lokasi'] ?? '',
-        'jam_buka'   => $row['jam_buka']  ? substr($row['jam_buka'], 0, 5)  : null,
-        'jam_tutup'  => $row['jam_tutup'] ? substr($row['jam_tutup'], 0, 5) : null,
-        'halal'      => $row['status_halal'] ?? '',
-        'rating'     => $row['rating'] ? (float)$row['rating'] : null,
-        'foto'       => $foto,
-        'min_harga'  => isset($harga_map[$row['id_toko']]) ? (int)$harga_map[$row['id_toko']] : 0,
-        'mitra_ids'  => array_column($mitras, 'id_mitra'),
-        'mitra_names'=> array_column($mitras, 'nama_mitra'),
-        'bayar_ids'  => array_column($bayars, 'id_metode'),
-        'bayar_names'=> array_column($bayars, 'metode_pembayaran'),
-    ];
-}
+$all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kategori ORDER BY kategori_makanan ASC");
 ?>
 
 <!DOCTYPE html>
@@ -123,8 +113,11 @@ foreach ($rows as $row) {
             <div class="logo-text">STREET FOOD<small>Gegerkalong</small></div>
         </a>
         <div class="search-box">
-            <i class="fas fa-search"></i>
-            <input type="text" id="searchInput" placeholder="Cari toko atau menu...">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="text" id="searchInput" class="has-clear" placeholder="Cari toko atau menu..." aria-label="Cari toko atau menu">
+            <button type="button" id="searchClear" class="search-clear" aria-label="Hapus pencarian">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
         </div>
         <div class="topbar-right">
             <button class="btn-filter" id="btnFilter" type="button" onclick="openFilter()">
@@ -145,18 +138,18 @@ foreach ($rows as $row) {
 
     <!-- FILTER CHIPS BAR -->
     <div class="filter-chips-bar" id="filterChipsBar">
-        <button class="fchip active" id="chip-all" onclick="toggleChip('all')">Semua</button>
-        <button class="fchip" id="chip-buka" onclick="toggleChip('buka')"><i class="fas fa-clock"></i>Buka
+        <button type="button" class="fchip active" id="chip-all" onclick="toggleChip('all')">Semua</button>
+        <button type="button" class="fchip" id="chip-buka" onclick="toggleChip('buka')"><i class="fas fa-clock" aria-hidden="true"></i>Buka
             Sekarang</button>
-        <button class="fchip" id="chip-halal" onclick="toggleChip('halal')"><i class="fas fa-leaf"></i>Halal</button>
-        <button class="fchip" id="chip-rating" onclick="toggleChip('rating')"><i class="fas fa-star"></i>Rating
+        <button type="button" class="fchip" id="chip-halal" onclick="toggleChip('halal')"><i class="fas fa-leaf" aria-hidden="true"></i>Halal</button>
+        <button type="button" class="fchip" id="chip-rating" onclick="toggleChip('rating')"><i class="fas fa-star" aria-hidden="true"></i>Rating
             Tinggi</button>
         <div style="width:1px;background:var(--border);margin:6px 4px 16px;flex-shrink:0"></div>
-        <button class="fchip" id="chip-rasa-pedas" onclick="toggleRasaChip('pedas')">Pedas</button>
-        <button class="fchip" id="chip-rasa-manis" onclick="toggleRasaChip('manis')">Manis</button>
-        <button class="fchip" id="chip-rasa-asin" onclick="toggleRasaChip('asin')">Asin</button>
-        <button class="fchip" id="chip-rasa-berkuah" onclick="toggleRasaChip('berkuah')">Berkuah</button>
-        <button class="fchip" id="chip-rasa-asam" onclick="toggleRasaChip('asam')">Asam</button>
+        <button type="button" class="fchip" id="chip-rasa-pedas" onclick="toggleRasaChip('pedas')">Pedas</button>
+        <button type="button" class="fchip" id="chip-rasa-manis" onclick="toggleRasaChip('manis')">Manis</button>
+        <button type="button" class="fchip" id="chip-rasa-asin" onclick="toggleRasaChip('asin')">Asin</button>
+        <button type="button" class="fchip" id="chip-rasa-berkuah" onclick="toggleRasaChip('berkuah')">Berkuah</button>
+        <button type="button" class="fchip" id="chip-rasa-asam" onclick="toggleRasaChip('asam')">Asam</button>
     </div>
 
     <!-- Informasi -->
@@ -183,20 +176,26 @@ foreach ($rows as $row) {
     <!-- CONTENT -->
     <div class="content-wrap">
         <div class="results-bar">
-            <div class="results-count">Menampilkan <span id="countVisible"><?= count($rows) ?></span> toko</div>
-            <select class="sort-select" id="sortSelect" onchange="applyFilters()">
-                <option value="">Urutkan</option>
-                <option value="rating_desc">Rating Tertinggi</option>
-                <option value="rating_asc">Rating Terendah</option>
-                <option value="nama_az">Nama A–Z</option>
-                <option value="nama_za">Nama Z–A</option>
-                <option value="harga_asc">Harga Terendah</option>
-            </select>
+            <div class="results-count">Menampilkan <span id="countVisible"><?= count($rows) ?></span> dari <?= count($rows) ?> toko</div>
+            <div class="results-bar-actions">
+                <button type="button" class="btn-reset-sm" id="btnQuickReset" onclick="resetFilter()" hidden>
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    <span>Reset Filter</span>
+                </button>
+                <select class="sort-select" id="sortSelect" aria-label="Urutkan toko" onchange="applyFilters()">
+                    <option value="">Urutkan</option>
+                    <option value="rating_desc">Rating Tertinggi</option>
+                    <option value="rating_asc">Rating Terendah</option>
+                    <option value="nama_az">Nama A–Z</option>
+                    <option value="nama_za">Nama Z–A</option>
+                    <option value="harga_asc">Harga Terendah</option>
+                </select>
+            </div>
         </div>
 
         <!-- Daftar Toko -->
         <div class="stores-grid" id="storesGrid">
-            <?php foreach ($rows as $row):
+            <?php foreach ($rows as $idx => $row):
                 $foto = $row['foto_outlet'] ? (strpos($row['foto_outlet'],'http')===0 ? $row['foto_outlet'] : 'assets/images/pict/'.$row['foto_outlet']) : '';
                 $mitras = $mitra_map[$row['id_toko']] ?? [];
                 $jam_buka_str  = $row['jam_buka']  ? substr($row['jam_buka'], 0, 5)  : null;
@@ -205,16 +204,18 @@ foreach ($rows as $row) {
                 $min_harga = isset($harga_map[$row['id_toko']]) ? $harga_map[$row['id_toko']] : 0;
             ?>
 
-            <a class="store-card" href="page_menu.php?id_toko=<?= $row['id_toko'] ?>" data-id="<?= $row['id_toko'] ?>"
-                data-title="<?= htmlspecialchars(mb_strtolower($row['nama_toko'], 'UTF-8'), ENT_QUOTES) ?>"
-                data-nama="<?= htmlspecialchars(strtolower($row['nama_toko'].' '.($row['lokasi']??'').' '.($row['menu_search_text']??'')),ENT_QUOTES) ?>"
-                data-halal="<?= htmlspecialchars($row['status_halal']??'') ?>"
-                data-jam-buka="<?= htmlspecialchars($row['jam_buka']??'') ?>"
-                data-jam-tutup="<?= htmlspecialchars($row['jam_tutup']??'') ?>"
-                data-rating="<?= (float)$row['rating'] ?>" data-min-harga="<?= $min_harga ?>"
-                data-mitra-ids="<?= htmlspecialchars(implode(',', array_column($mitras,'id_mitra'))) ?>"
-                data-bayar-ids="<?= htmlspecialchars(implode(',', array_column($bayar_map[$row['id_toko']] ?? [], 'id_metode'))) ?>"
-                data-rasa="<?= htmlspecialchars(implode(',', $rasa_map[$row['id_toko']] ?? [])) ?>">
+            <a class="store-card" href="page_menu.php?id_toko=<?= (int) $row['id_toko'] ?>" data-id="<?= (int) $row['id_toko'] ?>"
+                data-order="<?= $idx ?>"
+                data-title="<?= e(mb_strtolower($row['nama_toko'], 'UTF-8')) ?>"
+                data-nama="<?= e(mb_strtolower($row['nama_toko'].' '.($row['lokasi']??'').' '.($row['menu_search_text']??''), 'UTF-8')) ?>"
+                data-halal="<?= e($row['status_halal']??'') ?>"
+                data-jam-buka="<?= e($row['jam_buka']??'') ?>"
+                data-jam-tutup="<?= e($row['jam_tutup']??'') ?>"
+                data-rating="<?= (float)$row['rating'] ?>" data-min-harga="<?= (int) $min_harga ?>"
+                data-kategori-ids="<?= e(implode(',', $kategori_map[$row['id_toko']] ?? [])) ?>"
+                data-mitra-ids="<?= e(implode(',', array_column($mitras,'id_mitra'))) ?>"
+                data-bayar-ids="<?= e(implode(',', array_column($bayar_map[$row['id_toko']] ?? [], 'id_metode'))) ?>"
+                data-rasa="<?= e(implode(',', $rasa_map[$row['id_toko']] ?? [])) ?>">
                 
                 <!-- Foto Toko -->
                 <div class="card-img">
@@ -278,12 +279,12 @@ foreach ($rows as $row) {
 
     <!-- FILTER PANEL -->
     <div class="overlay" id="overlay" onclick="closeFilter()"></div>
-    <div class="filter-panel" id="filterPanel">
+    <div class="filter-panel" id="filterPanel" role="dialog" aria-modal="true" aria-label="Filter daftar toko">
         <div class="filter-header">
-            <h3><i class="fas fa-sliders-h" style="margin-right:8px;color:var(--accent)"></i>Filter</h3>
+            <h3><i class="fas fa-sliders-h" style="margin-right:8px;color:var(--accent)" aria-hidden="true"></i>Filter</h3>
             <div class="filter-header-right">
-                <button class="filter-reset" onclick="resetFilter()"><i class="fas fa-rotate-left"></i> Reset</button>
-                <button class="close-btn" onclick="closeFilter()"><i class="fas fa-times"></i></button>
+                <button type="button" class="filter-reset" onclick="resetFilter()"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reset</button>
+                <button type="button" class="close-btn" aria-label="Tutup filter" onclick="closeFilter()"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
         </div>
         <div class="filter-body">
@@ -292,12 +293,12 @@ foreach ($rows as $row) {
             <div class="filter-section">
                 <h4>Harga Menu (mulai dari)</h4>
                 <div class="chip-group" id="hargaChips">
-                    <button class="chip-opt active" data-harga="0" onclick="setHarga(this,0)">Semua</button>
-                    <button class="chip-opt" data-harga="1" onclick="setHarga(this,1)">&lt; Rp 5.000</button>
-                    <button class="chip-opt" data-harga="5000" onclick="setHarga(this,5000)">Rp 5.000–10.000</button>
-                    <button class="chip-opt" data-harga="10000" onclick="setHarga(this,10000)">Rp 10.000–15.000</button>
-                    <button class="chip-opt" data-harga="15000" onclick="setHarga(this,15000)">Rp 15.000–20.000</button>
-                    <button class="chip-opt" data-harga="20000" onclick="setHarga(this,20000)">&gt; Rp 20.000</button>
+                    <button type="button" class="chip-opt active" data-harga="0" onclick="setHarga(this,0)">Semua</button>
+                    <button type="button" class="chip-opt" data-harga="1" onclick="setHarga(this,1)">&lt; Rp 5.000</button>
+                    <button type="button" class="chip-opt" data-harga="5000" onclick="setHarga(this,5000)">Rp 5.000–10.000</button>
+                    <button type="button" class="chip-opt" data-harga="10000" onclick="setHarga(this,10000)">Rp 10.000–15.000</button>
+                    <button type="button" class="chip-opt" data-harga="15000" onclick="setHarga(this,15000)">Rp 15.000–20.000</button>
+                    <button type="button" class="chip-opt" data-harga="20000" onclick="setHarga(this,20000)">&gt; Rp 20.000</button>
                 </div>
             </div>
 
@@ -305,13 +306,13 @@ foreach ($rows as $row) {
             <div class="filter-section">
                 <h4>Jam Operasional</h4>
                 <div class="chip-group" id="jamChips">
-                    <button class="chip-opt active" data-jam="" onclick="setJam(this,'')">Semua</button>
-                    <button class="chip-opt" data-jam="now" onclick="setJam(this,'now')">Buka Sekarang</button>
-                    <button class="chip-opt" data-jam="07-10" onclick="setJam(this,'07-10')">07:00–10:00</button>
-                    <button class="chip-opt" data-jam="10-14" onclick="setJam(this,'10-14')">10:00–14:00</button>
-                    <button class="chip-opt" data-jam="14-17" onclick="setJam(this,'14-17')">14:00–17:00</button>
-                    <button class="chip-opt" data-jam="17-21" onclick="setJam(this,'17-21')">17:00–21:00</button>
-                    <button class="chip-opt" data-jam="21-24" onclick="setJam(this,'21-24')">21:00–24:00</button>
+                    <button type="button" class="chip-opt active" data-jam="" onclick="setJam(this,'')">Semua</button>
+                    <button type="button" class="chip-opt" data-jam="now" onclick="setJam(this,'now')">Buka Sekarang</button>
+                    <button type="button" class="chip-opt" data-jam="07-10" onclick="setJam(this,'07-10')">07:00–10:00</button>
+                    <button type="button" class="chip-opt" data-jam="10-14" onclick="setJam(this,'10-14')">10:00–14:00</button>
+                    <button type="button" class="chip-opt" data-jam="14-17" onclick="setJam(this,'14-17')">14:00–17:00</button>
+                    <button type="button" class="chip-opt" data-jam="17-21" onclick="setJam(this,'17-21')">17:00–21:00</button>
+                    <button type="button" class="chip-opt" data-jam="21-24" onclick="setJam(this,'21-24')">21:00–24:00</button>
                 </div>
             </div>
 
@@ -319,25 +320,38 @@ foreach ($rows as $row) {
             <div class="filter-section">
                 <h4>Status Halal</h4>
                 <div class="chip-group" id="halalChips">
-                    <button class="chip-opt active" data-halal="" onclick="setHalal(this,'')">Semua</button>
-                    <button class="chip-opt" data-halal="tersertifikasi"
+                    <button type="button" class="chip-opt active" data-halal="" onclick="setHalal(this,'')">Semua</button>
+                    <button type="button" class="chip-opt" data-halal="tersertifikasi"
                         onclick="setHalal(this,'tersertifikasi')">Tersertifikasi</button>
-                    <button class="chip-opt" data-halal="belum tersertifikasi"
+                    <button type="button" class="chip-opt" data-halal="belum tersertifikasi"
                         onclick="setHalal(this,'belum tersertifikasi')">Belum Sertifikasi</button>
-                    <button class="chip-opt" data-halal="non halal" onclick="setHalal(this,'non halal')">Non
+                    <button type="button" class="chip-opt" data-halal="non halal" onclick="setHalal(this,'non halal')">Non
                         Halal</button>
                 </div>
             </div>
+
+            <!-- KATEGORI MAKANAN -->
+            <?php if ($all_kategori && $all_kategori->num_rows > 0): ?>
+            <div class="filter-section">
+                <h4>Kategori Makanan</h4>
+                <div class="chip-group" id="kategoriChips">
+                    <?php while ($kat = $all_kategori->fetch_assoc()): ?>
+                    <button type="button" class="chip-opt cb-kategori" data-val="<?= (int) $kat['id_kategori'] ?>"
+                        onclick="toggleKategori(this)"><?= e($kat['kategori_makanan']) ?></button>
+                    <?php endwhile; ?>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <!-- KATEGORI RASA -->
             <div class="filter-section">
                 <h4>Kategori Rasa</h4>
                 <div class="chip-group" id="rasaChips">
-                    <button class="chip-opt cb-rasa" data-val="pedas" onclick="toggleRasaPanel(this)">Pedas</button>
-                    <button class="chip-opt cb-rasa" data-val="manis" onclick="toggleRasaPanel(this)">Manis</button>
-                    <button class="chip-opt cb-rasa" data-val="asin" onclick="toggleRasaPanel(this)">Asin</button>
-                    <button class="chip-opt cb-rasa" data-val="berkuah" onclick="toggleRasaPanel(this)">Berkuah</button>
-                    <button class="chip-opt cb-rasa" data-val="asam" onclick="toggleRasaPanel(this)">Asam</button>
+                    <button type="button" class="chip-opt cb-rasa" data-val="pedas" onclick="toggleRasaPanel(this)">Pedas</button>
+                    <button type="button" class="chip-opt cb-rasa" data-val="manis" onclick="toggleRasaPanel(this)">Manis</button>
+                    <button type="button" class="chip-opt cb-rasa" data-val="asin" onclick="toggleRasaPanel(this)">Asin</button>
+                    <button type="button" class="chip-opt cb-rasa" data-val="berkuah" onclick="toggleRasaPanel(this)">Berkuah</button>
+                    <button type="button" class="chip-opt cb-rasa" data-val="asam" onclick="toggleRasaPanel(this)">Asam</button>
                 </div>
             </div>
 
@@ -347,8 +361,8 @@ foreach ($rows as $row) {
                 <div class="checkbox-group">
                     <?php $all_mitra->data_seek(0); while ($m = $all_mitra->fetch_assoc()): ?>
                     <label class="checkbox-item">
-                        <input type="checkbox" class="cb-mitra" value="<?= $m['id_mitra'] ?>">
-                        <?= htmlspecialchars($m['nama_mitra']) ?>
+                        <input type="checkbox" class="cb-mitra" value="<?= (int) $m['id_mitra'] ?>">
+                        <?= e($m['nama_mitra']) ?>
                     </label>
                     <?php endwhile; ?>
                 </div>
@@ -359,16 +373,16 @@ foreach ($rows as $row) {
                 <h4>Metode Pembayaran</h4>
                 <div class="chip-group" id="bayarChips">
                     <?php $all_bayar->data_seek(0); while ($b = $all_bayar->fetch_assoc()): ?>
-                    <button class="chip-opt cb-bayar" data-val="<?= $b['id_metode'] ?>"
-                        onclick="toggleBayar(this)"><?= htmlspecialchars($b['metode_pembayaran']) ?></button>
+                    <button type="button" class="chip-opt cb-bayar" data-val="<?= (int) $b['id_metode'] ?>"
+                        onclick="toggleBayar(this)"><?= e($b['metode_pembayaran']) ?></button>
                     <?php endwhile; ?>
                 </div>
             </div>
 
         </div>
         <div class="filter-footer">
-            <button class="btn-cancel" onclick="closeFilter()">Batal</button>
-            <button class="btn-apply" onclick="applyFilters();closeFilter()">Terapkan</button>
+            <button type="button" class="btn-cancel" onclick="closeFilter()">Batal</button>
+            <button type="button" class="btn-apply" onclick="applyFilters();closeFilter()">Terapkan</button>
         </div>
     </div>
 
@@ -379,6 +393,7 @@ foreach ($rows as $row) {
         harga: 0,
         jam: '',
         halal: '',
+        kategori: [],
         mitra: [],
         bayar: [],
         rasa: [],
@@ -461,6 +476,10 @@ foreach ($rows as $row) {
         state.halal = val;
     }
 
+    function toggleKategori(btn) {
+        btn.classList.toggle('active');
+    }
+
     function toggleBayar(btn) {
         btn.classList.toggle('active');
     }
@@ -497,7 +516,6 @@ foreach ($rows as $row) {
         document.getElementById('chip-all').classList.toggle('active', !anyQuick && !anyRasa);
     }
 
-    // 
     function toggleChip(id) {
         if (id === 'all') {
             state.quickBuka = false;
@@ -529,16 +547,90 @@ foreach ($rows as $row) {
         applyFilters();
     }
 
+    function syncStoreUrl() {
+        const params = new URLSearchParams();
+        if (state.search.trim()) params.set('q', state.search.trim());
+        if (state.quickBuka) params.set('buka', '1');
+        if (state.quickHalal) params.set('halal_quick', '1');
+        if (state.quickRating) params.set('rating', '1');
+        if (state.harga > 0) params.set('harga', String(state.harga));
+        if (state.jam) params.set('jam', state.jam);
+        if (state.halal) params.set('halal', state.halal);
+        if (state.kategori.length) params.set('kat', state.kategori.join(','));
+        if (state.rasa.length) params.set('rasa', state.rasa.join(','));
+        if (state.mitra.length) params.set('mitra', state.mitra.join(','));
+        if (state.bayar.length) params.set('bayar', state.bayar.join(','));
+        if (state.sort) params.set('sort', state.sort);
+
+        const qs = params.toString();
+        const nextUrl = window.location.pathname + (qs ? '?' + qs : '');
+        window.history.replaceState(null, '', nextUrl);
+    }
+
+    function hydrateFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+
+        const q = params.get('q') || '';
+        const searchEl = document.getElementById('searchInput');
+        if (searchEl && q) searchEl.value = q;
+
+        const sort = params.get('sort') || '';
+        const sortEl = document.getElementById('sortSelect');
+        if (sortEl && [...sortEl.options].some(o => o.value === sort)) {
+            sortEl.value = sort;
+        }
+
+        state.quickBuka = params.get('buka') === '1';
+        state.quickHalal = params.get('halal_quick') === '1';
+        state.quickRating = params.get('rating') === '1';
+        document.getElementById('chip-buka')?.classList.toggle('active', state.quickBuka);
+        document.getElementById('chip-halal')?.classList.toggle('active', state.quickHalal);
+        document.getElementById('chip-rating')?.classList.toggle('active', state.quickRating);
+
+        const hargaVal = parseInt(params.get('harga') || '0', 10) || 0;
+        const hargaBtn = document.querySelector('#hargaChips .chip-opt[data-harga="' + hargaVal + '"]');
+        if (hargaBtn) setHarga(hargaBtn, hargaVal);
+
+        const jamVal = params.get('jam') || '';
+        const jamBtn = document.querySelector('#jamChips .chip-opt[data-jam="' + jamVal + '"]');
+        if (jamBtn) setJam(jamBtn, jamVal);
+
+        const halalVal = params.get('halal') || '';
+        const halalBtn = document.querySelector('#halalChips .chip-opt[data-halal="' + halalVal + '"]');
+        if (halalBtn) setHalal(halalBtn, halalVal);
+
+        const katSet = new Set((params.get('kat') || '').split(',').filter(Boolean));
+        document.querySelectorAll('.cb-kategori').forEach(b => {
+            b.classList.toggle('active', katSet.has(b.dataset.val));
+        });
+
+        const rasaSet = new Set((params.get('rasa') || '').split(',').filter(Boolean));
+        document.querySelectorAll('.cb-rasa').forEach(b => {
+            b.classList.toggle('active', rasaSet.has(b.dataset.val));
+        });
+        syncRasaChipsBar();
+
+        const mitraSet = new Set((params.get('mitra') || '').split(',').filter(Boolean));
+        document.querySelectorAll('.cb-mitra').forEach(cb => {
+            cb.checked = mitraSet.has(cb.value);
+        });
+
+        const bayarSet = new Set((params.get('bayar') || '').split(',').filter(Boolean));
+        document.querySelectorAll('.cb-bayar').forEach(b => {
+            b.classList.toggle('active', bayarSet.has(b.dataset.val));
+        });
+    }
+
     // ── MAIN FILTER + SORT ────────────────────────────────────────
-    function applyFilters() {
-        state.search = document.getElementById('searchInput').value.toLowerCase();
+    function applyFilters(syncUrl = true) {
+        const rawSearch = document.getElementById('searchInput').value;
+        state.search = rawSearch.trim().toLowerCase();
         state.sort = document.getElementById('sortSelect').value;
 
-        // collect bayar
+        // collect filter selections
+        state.kategori = [...document.querySelectorAll('.cb-kategori.active')].map(b => b.dataset.val);
         state.bayar = [...document.querySelectorAll('.cb-bayar.active')].map(b => b.dataset.val);
-        // collect mitra
         state.mitra = [...document.querySelectorAll('.cb-mitra:checked')].map(b => b.value);
-        // collect rasa
         state.rasa = [...document.querySelectorAll('.cb-rasa.active')].map(b => b.dataset.val);
 
         const cards = [...allCards()];
@@ -551,10 +643,11 @@ foreach ($rows as $row) {
             const jamBuka = card.dataset.jamBuka || '';
             const jamTutup = card.dataset.jamTutup || '';
             const rating = parseFloat(card.dataset.rating) || 0;
-            const minHarga = parseInt(card.dataset.minHarga) || 0;
-            const mitraIds = card.dataset.mitraIds ? card.dataset.mitraIds.split(',') : [];
-            const bayarIds = card.dataset.bayarIds ? card.dataset.bayarIds.split(',') : [];
-            const rasaList = card.dataset.rasa ? card.dataset.rasa.split(',') : [];
+            const minHarga = parseInt(card.dataset.minHarga, 10) || 0;
+            const kategoriIds = card.dataset.kategoriIds ? card.dataset.kategoriIds.split(',').filter(Boolean) : [];
+            const mitraIds = card.dataset.mitraIds ? card.dataset.mitraIds.split(',').filter(Boolean) : [];
+            const bayarIds = card.dataset.bayarIds ? card.dataset.bayarIds.split(',').filter(Boolean) : [];
+            const rasaList = card.dataset.rasa ? card.dataset.rasa.split(',').filter(Boolean) : [];
 
             // Search
             if (state.search && !nama.includes(state.search)) show = false;
@@ -614,6 +707,11 @@ foreach ($rows as $row) {
                 }
             }
 
+            // Kategori makanan
+            if (show && state.kategori.length > 0) {
+                if (!state.kategori.some(id => kategoriIds.includes(id))) show = false;
+            }
+
             // Mitra
             if (show && state.mitra.length > 0) {
                 if (!state.mitra.some(id => mitraIds.includes(id))) show = false;
@@ -633,38 +731,53 @@ foreach ($rows as $row) {
             else card.classList.add('hidden');
         });
 
-        // Sort visible
-        if (state.sort) {
-            const grid = document.getElementById('storesGrid');
-            visible.sort((a, b) => {
-                if (state.sort === 'rating_desc') return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a
-                    .dataset.rating) || 0);
-                if (state.sort === 'rating_asc') return (parseFloat(a.dataset.rating) || 0) - (parseFloat(b
-                    .dataset.rating) || 0);
-                if (state.sort === 'nama_az') return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');
-                if (state.sort === 'nama_za') return (b.dataset.title || b.dataset.nama).localeCompare(a.dataset.title || a.dataset.nama, 'id');
-                if (state.sort === 'harga_asc') return (parseInt(a.dataset.minHarga) || 0) - (parseInt(b.dataset
-                    .minHarga) || 0);
-                return 0;
-            });
-            visible.forEach(c => {
-                c.classList.remove('hidden');
-                grid.appendChild(c);
-            });
-        } else {
-            visible.forEach(c => c.classList.remove('hidden'));
-        }
+        // Sort visible (restore original order when sort is cleared)
+        const grid = document.getElementById('storesGrid');
+        visible.sort((a, b) => {
+            if (state.sort === 'rating_desc') {
+                return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
+            }
+            if (state.sort === 'rating_asc') {
+                return (parseFloat(a.dataset.rating) || 0) - (parseFloat(b.dataset.rating) || 0);
+            }
+            if (state.sort === 'nama_az') {
+                return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');
+            }
+            if (state.sort === 'nama_za') {
+                return (b.dataset.title || b.dataset.nama).localeCompare(a.dataset.title || a.dataset.nama, 'id');
+            }
+            if (state.sort === 'harga_asc') {
+                const pa = parseInt(a.dataset.minHarga, 10) || 0;
+                const pb = parseInt(b.dataset.minHarga, 10) || 0;
+                return (pa > 0 ? pa : Number.MAX_SAFE_INTEGER) - (pb > 0 ? pb : Number.MAX_SAFE_INTEGER);
+            }
+            return (parseInt(a.dataset.order, 10) || 0) - (parseInt(b.dataset.order, 10) || 0);
+        });
+        visible.forEach(c => {
+            c.classList.remove('hidden');
+            grid.appendChild(c);
+        });
 
-        // Update count
+        // Update count, clear button, and empty state
         document.getElementById('countVisible').textContent = visible.length;
         const empty = document.getElementById('emptyState');
         empty.classList.toggle('hidden', visible.length > 0);
+        document.getElementById('searchClear')?.classList.toggle('show', rawSearch.trim() !== '');
 
-        // Filter dot
-        const hasFilter = state.harga || state.jam || state.halal || state.mitra.length || state.bayar.length || state
-            .rasa.length;
-        document.getElementById('filterDot').classList.toggle('show', !!hasFilter);
-        document.getElementById('btnFilter').classList.toggle('active', !!hasFilter);
+        // Filter dot & quick reset button
+        const hasPanelFilter = Boolean(
+            state.harga || state.jam || state.halal || state.kategori.length ||
+            state.mitra.length || state.bayar.length || state.rasa.length
+        );
+        const hasAnyFilter = Boolean(
+            state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || hasPanelFilter
+        );
+        document.getElementById('filterDot').classList.toggle('show', hasPanelFilter);
+        document.getElementById('btnFilter').classList.toggle('active', hasPanelFilter);
+        const quickReset = document.getElementById('btnQuickReset');
+        if (quickReset) quickReset.hidden = !hasAnyFilter;
+
+        if (syncUrl) syncStoreUrl();
     }
 
     // buka/tutup panel filter
@@ -679,38 +792,56 @@ foreach ($rows as $row) {
     }
 
     function resetFilter() {
+        state.search = '';
         state.harga = 0;
         state.jam = '';
         state.halal = '';
+        state.kategori = [];
         state.mitra = [];
         state.bayar = [];
         state.rasa = [];
         state.quickBuka = false;
         state.quickHalal = false;
         state.quickRating = false;
+        state.sort = '';
+        const searchEl = document.getElementById('searchInput');
+        if (searchEl) searchEl.value = '';
+        const sortEl = document.getElementById('sortSelect');
+        if (sortEl) sortEl.value = '';
         document.querySelectorAll('#hargaChips .chip-opt').forEach((b, i) => b.classList.toggle('active', i === 0));
         document.querySelectorAll('#jamChips .chip-opt').forEach((b, i) => b.classList.toggle('active', i === 0));
         document.querySelectorAll('#halalChips .chip-opt').forEach((b, i) => b.classList.toggle('active', i === 0));
+        document.querySelectorAll('.cb-kategori').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.cb-mitra').forEach(b => b.checked = false);
         document.querySelectorAll('.cb-bayar').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.cb-rasa').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.fchip').forEach(b => b.classList.remove('active'));
         document.getElementById('chip-all')?.classList.add('active');
-        applyFilters();
+        applyFilters(true);
     }
 
-    // delay search
+    // delay search & clear button
     let searchTimer;
-    document.getElementById('searchInput').addEventListener('input', () => {
+    const searchInputEl = document.getElementById('searchInput');
+    const searchClearEl = document.getElementById('searchClear');
+    searchInputEl.addEventListener('input', () => {
+        searchClearEl?.classList.toggle('show', searchInputEl.value.trim() !== '');
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(applyFilters, 300);
+        searchTimer = setTimeout(() => applyFilters(true), 220);
+    });
+    searchClearEl?.addEventListener('click', () => {
+        clearTimeout(searchTimer);
+        searchInputEl.value = '';
+        searchInputEl.focus();
+        applyFilters(true);
     });
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeFilter();
     });
 
-    applyFilters();
+    hydrateFromUrl();
+    applyFilters(false);
     </script>
 </body>
 
