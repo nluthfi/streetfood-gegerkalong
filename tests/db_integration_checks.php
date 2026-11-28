@@ -34,6 +34,7 @@ $db = new mysqli($host, $user, $pass, $dbName);
 $db->set_charset('utf8mb4');
 
 $db->begin_transaction();
+$inTransaction = true;
 
 try {
     // 1. Pick a store with at least one menu and another store's menu for cross-store isolation checks
@@ -129,8 +130,9 @@ try {
     $stored = (string) ($checkPw->get_result()->fetch_assoc()['password'] ?? '');
     db_check_true(password_verify('temporaryPass99', $stored), 'updated admin password hash verifies');
 } finally {
-    if ($db->in_transaction) {
+    if ($inTransaction) {
         $db->rollback();
+        $inTransaction = false;
     }
     $db->close();
 }

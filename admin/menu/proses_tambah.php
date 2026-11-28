@@ -5,6 +5,7 @@ verify_csrf();
 require '../../app/config/database.php';
 
 $uploaded = null;
+$inTransaction = false;
 try {
     $nama = post_text('nama_menu', 255);
     $deskripsi = post_text('deskripsi', 5000);
@@ -20,6 +21,7 @@ try {
     $uploaded = upload_image($_FILES['foto_menu'] ?? [], '../../public/assets/images/makanan');
 
     mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
     $stmt = $koneksi->prepare('INSERT INTO menu (nama_menu, foto_menu, deskripsi, harga, id_kategori, id_toko) VALUES (?, ?, ?, ?, ?, ?)');
     $stmt->bind_param('sssiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko);
     $stmt->execute();
@@ -27,9 +29,10 @@ try {
 
     sync_relation_ids($koneksi, 'menu_rasa', 'id_menu', 'id_rasa', $idMenu, $rasa);
     mysqli_commit($koneksi);
+    $inTransaction = false;
     header('Location: ' . app_url('admin/menu/menu.php?success=tambah'));
 } catch (Throwable $error) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         mysqli_rollback($koneksi);
     }
     remove_local_upload('../../public/assets/images/makanan', $uploaded);

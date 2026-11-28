@@ -6,6 +6,7 @@ require_once '../app/config/database.php';
 require_once '../app/views/layout/public_error.php';
 
 $rawIdToko = filter_input(INPUT_POST, 'id_toko', FILTER_VALIDATE_INT);
+$inTransaction = false;
 
 try {
     $idToko = post_int('id_toko');
@@ -33,6 +34,7 @@ try {
     }
 
     $koneksi->begin_transaction();
+    $inTransaction = true;
     $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?)');
     $status = 'baru';
     $stmt->bind_param('isssis', $idToko, $nama, $telepon, $catatan, $total, $status);
@@ -47,6 +49,7 @@ try {
         $detail->execute();
     }
     $koneksi->commit();
+    $inTransaction = false;
 
     // Authorize receipt view in current session without exposing other customers' orders
     $recentOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
@@ -59,7 +62,7 @@ try {
     header('Location: order_success.php?id=' . $idPesanan . '&toko=' . $idToko);
     exit;
 } catch (Throwable $e) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         $koneksi->rollback();
     }
     $message = $e instanceof InvalidArgumentException

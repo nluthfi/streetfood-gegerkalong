@@ -5,6 +5,7 @@ verify_csrf();
 require '../../app/config/database.php';
 
 $uploaded = null;
+$inTransaction = false;
 try {
     $id = post_int('id_toko');
     $nama = post_text('nama_toko', 255);
@@ -28,6 +29,7 @@ try {
     $uploaded = optional_upload_image('foto_outlet', '../../public/assets/images/pict');
 
     mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
     if ($uploaded) {
         $stmt = $koneksi->prepare('UPDATE toko SET nama_toko = ?, no_telepon = ?, lokasi = ?, jam_buka = ?, jam_tutup = ?, status_halal = ?, foto_outlet = ? WHERE id_toko = ?');
         $stmt->bind_param('sssssssi', $nama, $telepon, $lokasi, $jamBuka, $jamTutup, $status, $uploaded, $id);
@@ -40,13 +42,14 @@ try {
     sync_relation_ids($koneksi, 'toko_mitra', 'id_toko', 'id_mitra', $id, $mitra, true);
     sync_relation_ids($koneksi, 'metode_toko', 'id_toko', 'id_metode', $id, $metode, true);
     mysqli_commit($koneksi);
+    $inTransaction = false;
 
     if ($uploaded) {
         remove_local_upload('../../public/assets/images/pict', $old['foto_outlet']);
     }
     header('Location: ' . app_url('admin/toko/toko.php?success=edit'));
 } catch (Throwable $error) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         mysqli_rollback($koneksi);
     }
     remove_local_upload('../../public/assets/images/pict', $uploaded);

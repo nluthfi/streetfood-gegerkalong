@@ -4,6 +4,7 @@ require_admin();
 verify_csrf();
 require '../../app/config/database.php';
 
+$inTransaction = false;
 try {
     $id = post_int('id');
     $stmt = $koneksi->prepare('SELECT foto_outlet FROM toko WHERE id_toko = ?');
@@ -25,6 +26,7 @@ try {
     }
 
     mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
     $stmt = $koneksi->prepare('DELETE FROM toko_mitra WHERE id_toko = ?');
     $stmt->bind_param('i', $id);
     $stmt->execute();
@@ -35,11 +37,12 @@ try {
     $stmt->bind_param('i', $id);
     $stmt->execute();
     mysqli_commit($koneksi);
+    $inTransaction = false;
 
     remove_local_upload('../../public/assets/images/pict', $toko['foto_outlet']);
     header('Location: ' . app_url('admin/toko/toko.php?success=hapus'));
 } catch (Throwable $error) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         mysqli_rollback($koneksi);
     }
     admin_error($error, 'Toko gagal dihapus.');

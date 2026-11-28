@@ -5,6 +5,7 @@ verify_csrf();
 require '../../app/config/database.php';
 
 $uploaded = null;
+$inTransaction = false;
 try {
     $id = post_int('id_menu');
     $nama = post_text('nama_menu', 255);
@@ -29,6 +30,7 @@ try {
     $uploaded = optional_upload_image('foto_menu', '../../public/assets/images/makanan');
 
     mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
     if ($uploaded) {
         $stmt = $koneksi->prepare('UPDATE menu SET nama_menu = ?, foto_menu = ?, deskripsi = ?, harga = ?, id_kategori = ?, id_toko = ? WHERE id_menu = ?');
         $stmt->bind_param('sssiiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko, $id);
@@ -40,13 +42,14 @@ try {
 
     sync_relation_ids($koneksi, 'menu_rasa', 'id_menu', 'id_rasa', $id, $rasa, true);
     mysqli_commit($koneksi);
+    $inTransaction = false;
 
     if ($uploaded) {
         remove_local_upload('../../public/assets/images/makanan', $old['foto_menu']);
     }
     header('Location: ' . app_url('admin/menu/menu.php?success=edit'));
 } catch (Throwable $error) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         mysqli_rollback($koneksi);
     }
     remove_local_upload('../../public/assets/images/makanan', $uploaded);
