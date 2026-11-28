@@ -97,8 +97,9 @@ Beberapa perlindungan yang diterapkan pada repositori ini:
 - **Upload Gambar Tervalidasi**: Pemeriksaan ukuran maksimal 2 MB, MIME type via `finfo`, serta validasi `getimagesize` (`jpg`, `png`, `webp`).
 - **Pembatasan Akses Direktori**: Apache vhost memblokir akses langsung ke `app/`, `database/`, `docker/`, dan `.git`.
 
-Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi secara lokal:
+Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi serta integrasi database secara lokal:
 ```bash
 find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
 php tests/security_checks.php
+DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php tests/db_integration_checks.php
 ```

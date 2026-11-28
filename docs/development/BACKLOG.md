@@ -3,18 +3,19 @@
 Daftar tugas terprioritas hasil audit codebase (`ponytail-audit`). Jalankan dari atas ke bawah per run.
 
 ## P0 — Bug, Keamanan & Konsistensi Data
-- [ ] **Samakan logika buka-tutup 24 jam (`jam_buka === jam_tutup`)** di `public/page_menu.php` dan `public/index.php` (JS `isTokoOpen`) — saat ini jika jam buka dan jam tutup sama (mis. `00:00`–`00:00`), `page_menu.php` menganggap toko tutup hampir sepanjang hari.
-- [ ] **Perkuat rate limiting login & lookup** di `app/config/security.php` — saat ini rate limit hanya berbasis `$_SESSION`, sehingga mudah di-bypass dengan membuang cookie sesi. Pertimbangkan penyimpanan file-lock / tabel DB ringan berbasis IP/username untuk endpoint sensitif (`admin/auth/proses_login.php`, `public/cek_pesanan.php`, `public/submit_review.php`).
-- [ ] **Validasi kepemilikan `id_toko` & `id_menu` saat update/delete** dan tambahkan uji integrasi DB untuk alur checkout → `process_order.php` → `cek_pesanan.php` (termasuk rollback transaksi).
+- [x] **Samakan logika buka-tutup 24 jam (`jam_buka === jam_tutup`)** di `public/page_menu.php` (`is_store_open()` di `app/config/app.php`) dan `public/index.php` (`isTokoOpen` & filter jam panel).
+- [x] **Perkuat rate limiting login & lookup** di `app/config/security.php` — rate limit kini persisten per `REMOTE_ADDR` dengan sinkronisasi `flock` pada direktori sementara sistem.
+- [x] **Validasi kepemilikan `id_toko` & `id_menu` + uji integrasi DB** (`tests/db_integration_checks.php`) serta perbaikan bug `$koneksi->in_transaction` agar rollback transaksi benar-benar dieksekusi.
 
 ## P1 — Ekosistem UMKM, Pelanggan & Mitra
-- [ ] **Fitur ganti password admin & manajemen akun** di panel admin (`admin/auth/`) agar akun default `admin1` mudah diamankan langsung dari UI tanpa query SQL manual.
+- [x] **Fitur ganti password admin** (`admin/auth/ubah_password.php`, `admin/auth/proses_ubah_password.php`) agar akun `admin1` mudah diamankan dari UI.
 - [ ] **Portal / peran Pemilik Toko (UMKM)** untuk mengelola menu dan status pesanan tokonya sendiri (multi-tenant `users.role` + `users.id_toko`), sesuai visi platform ekosistem UMKM.
 - [ ] **Tracking & konfirmasi Mitra Pengiriman** pada tabel `pesanan` (pilih mitra pengiriman saat checkout atau penetapan mitra oleh toko/admin).
-- [ ] **Validasi silang harga & ketersediaan menu real-time di keranjang `localStorage`** saat pengguna kembali membuka `page_menu.php` (sinkronkan harga/nama terbaru dari server).
+- [x] **Validasi silang harga & ketersediaan menu real-time di keranjang `localStorage`** saat pengguna membuka `page_menu.php` (`reconcileCartWithLiveMenu()`).
+- [ ] **Ubah `admin/auth/` menjadi manajemen akun multi-user** (daftar/tambah/nonaktifkan user admin dan toko) setelah peran `users.role` diterapkan.
 
 ## P2 — Performa, Kualitas Kode & DevEx
-- [ ] **Gabungkan `render_admin_alerts` ke `admin/pesanan/pesanan.php` & `admin/ulasan/ulasan.php`** agar banner sukses/error konsisten dengan modul admin lain.
-- [ ] **Paginasi di `admin/toko/toko.php` dan `admin/pesanan/pesanan.php`** (saat ini `pesanan.php` dibatasi `LIMIT 200` tanpa navigasi halaman berikutnya).
-- [ ] **Perbaiki `public/sitemap.xml`** atau generate dinamis agar halaman toko (`page_menu.php?id_toko=...`) dan `cek_pesanan.php` terindeks rapi.
-- [ ] **Uji integrasi HTTP/DB otomatis** dalam pipeline CI / script Docker agar regresi runtime SQL dan form POST langsung terdeteksi.
+- [x] **Gabungkan `render_admin_alerts` ke `admin/pesanan/pesanan.php` & `admin/ulasan/ulasan.php`**.
+- [x] **Paginasi di `admin/toko/toko.php` dan `admin/pesanan/pesanan.php`** (25 item per halaman, query relasi `toko.php` di-scope ke ID halaman aktif).
+- [x] **Perbaiki `sitemap.xml` menjadi dinamis** (`public/sitemap.php` + rewrite `public/.htaccess`) agar seluruh toko dan `cek_pesanan.php` terindeks.
+- [ ] **Uji integrasi HTTP end-to-end & workflow CI** (GitHub Actions menjalankan `php -l`, `security_checks.php`, dan `db_integration_checks.php` di container MySQL).

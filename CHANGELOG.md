@@ -1,8 +1,15 @@
 # Changelog
 
 ## Unreleased (`dev`)
+- **Security:** Rate limiting (`is_rate_limited`, `record_rate_attempt`, `clear_rate_limit`) kini disimpan per `REMOTE_ADDR` dengan `flock` di file sementara agar tidak bisa di-bypass dengan menghapus cookie sesi.
+- **Security:** Tambahkan fitur ganti password admin terautentikasi (`admin/auth/ubah_password.php`, `admin/auth/proses_ubah_password.php`) lengkap dengan validasi password lama, batas panjang 8–72 karakter, rate limit, dan regenerasi ID sesi.
 - **Security:** Tutup celah IDOR kebocoran data pemesan di `public/order_success.php` dengan verifikasi `$_SESSION['recent_orders']` dari `public/process_order.php` (fallback redirect ke `public/cek_pesanan.php`).
+- **Fixed:** Perbaiki rollback transaksi MySQLi di 6 endpoint (`public/process_order.php`, `admin/menu/proses_*.php`, `admin/toko/proses_*.php`, `admin/toko/hapus_toko.php`) dengan melacak `$inTransaction` secara eksplisit (menggantikan properti non-eksisten `$koneksi->in_transaction`).
+- **Fixed:** Samakan logika toko buka 24 jam (`jam_buka === jam_tutup`) via `is_store_open()` di `app/config/app.php`, `public/page_menu.php`, dan `public/index.php`.
+- **Fixed:** Sinkronkan keranjang `localStorage` di `public/page_menu.php` terhadap harga/nama/ketersediaan menu live dari server beserta notifikasi di drawer keranjang.
 - **Fixed:** Satukan parsing payload keranjang ke `parse_cart_payload()` di `app/config/security.php` untuk `public/checkout.php` dan `public/process_order.php`, serta cegah bocornya pesan error internal `Throwable` ke pengguna publik.
 - **Fixed:** Validasi eksistensi ID relasi (`mitra`, `bayar`, `rasa`, `kategori`, `toko`) lewat `assert_existing_ids()` dan rapikan sinkronisasi relasi `admin/toko` & `admin/menu` lewat `sync_relation_ids()`.
 - **Fixed:** Pertahankan `domain` dan `samesite` saat menghapus cookie sesi di `admin/auth/logout.php`, tambahkan cek `notfound` di `admin/kategori/proses_edit.php`, dan hapus partial mati `app/views/layout/logout.php`.
-- **Tests & Docs:** Tambahkan `tests/security_checks.php`, perbarui `README.md`, serta inisialisasi `docs/development/BACKLOG.md`, `docs/development/DECISIONS.md`, dan laporan eksekusi.
+- **Refactor:** Gunakan `render_admin_alerts()` di `admin/pesanan/pesanan.php` & `admin/ulasan/ulasan.php`, serta tambahkan paginasi 25 baris/halaman pada `admin/toko/toko.php` dan `admin/pesanan/pesanan.php`.
+- **Feat:** Sajikan `sitemap.xml` dinamis dari daftar toko melalui `public/sitemap.php` dan `public/.htaccess`.
+- **Tests & Docs:** Tambahkan `tests/security_checks.php` dan `tests/db_integration_checks.php`, perbarui `README.md`, serta kelola dokumentasi di `docs/development/`.
