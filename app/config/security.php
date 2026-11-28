@@ -267,3 +267,70 @@ function parse_cart_payload(string $rawCart): array
 
     return $normalized;
 }
+
+/**
+ * Verifies all positive integer IDs exist in an allowlisted lookup table.
+ */
+function assert_existing_ids(mysqli $db, string $table, string $column, array $ids, string $label): void
+{
+    $allowed = [
+        'mitra' => 'id_mitra',
+        'bayar' => 'id_metode',
+        'rasa' => 'id_rasa',
+        'kategori' => 'id_kategori',
+        'toko' => 'id_toko',
+    ];
+    if (($allowed[$table] ?? null) !== $column) {
+        throw new InvalidArgumentException('Tabel referensi tidak valid.');
+    }
+    if ($ids === []) {
+        return;
+    }
+
+    $uniqueIds = array_values(array_unique(array_map('intval', $ids)));
+    $placeholders = implode(',', array_fill(0, count($uniqueIds), '?'));
+    $stmt = $db->prepare("SELECT COUNT(DISTINCT `$column`) AS cnt FROM `$table` WHERE `$column` IN ($placeholders)");
+    $stmt->bind_param(str_repeat('i', count($uniqueIds)), ...$uniqueIds);
+    $stmt->execute();
+    $cnt = (int) ($stmt->get_result()->fetch_assoc()['cnt'] ?? 0);
+    if ($cnt !== count($uniqueIds)) {
+        throw new InvalidArgumentException($label . ' tidak ditemukan.');
+    }
+}
+
+/**
+ * Replaces or inserts many-to-many integer relation rows for an allowlisted junction table.
+ */
+function sync_relation_ids(
+    mysqli $db,
+    string $junctionTable,
+    string $ownerCol,
+    string $relCol,
+    int $ownerId,
+    array $relIds,
+    bool $replace = false
+): void {
+    $allowed = [
+        'toko_mitra' => ['id_toko', 'id_mitra'],
+        'metode_toko' => ['id_toko', 'id_metode'],
+        'menu_rasa' => ['id_menu', 'id_rasa'],
+    ];
+    if (($allowed[$junctionTable] ?? null) !== [$ownerCol, $relCol]) {
+        throw new InvalidArgumentException('Tabel relasi tidak valid.');
+    }
+
+    if ($replace) {
+        $del = $db->prepare("DELETE FROM `$junctionTable` WHERE `$ownerCol` = ?");
+        $del->bind_param('i', $ownerId);
+        $del->execute();
+    }
+    if ($relIds === []) {
+        return;
+    }
+
+    $ins = $db->prepare("INSERT INTO `$junctionTable` (`$ownerCol`, `$relCol`) VALUES (?, ?)");
+    foreach ($relIds as $relId) {
+        $ins->bind_param('ii', $ownerId, $relId);
+        $ins->execute();
+    }
+}

@@ -14,6 +14,8 @@ try {
     $telepon = validate_phone(post_text('no_telepon', 30));
     $mitra = post_int_list('mitra');
     $metode = post_int_list('metode');
+    assert_existing_ids($koneksi, 'mitra', 'id_mitra', $mitra, 'Mitra');
+    assert_existing_ids($koneksi, 'bayar', 'id_metode', $metode, 'Metode pembayaran');
     $uploaded = upload_image($_FILES['foto_outlet'] ?? [], '../../public/assets/images/pict');
 
     mysqli_begin_transaction($koneksi);
@@ -22,16 +24,8 @@ try {
     $stmt->execute();
     $idToko = $koneksi->insert_id;
 
-    $relation = $koneksi->prepare('INSERT INTO toko_mitra (id_toko, id_mitra) VALUES (?, ?)');
-    foreach ($mitra as $idMitra) {
-        $relation->bind_param('ii', $idToko, $idMitra);
-        $relation->execute();
-    }
-    $relation = $koneksi->prepare('INSERT INTO metode_toko (id_toko, id_metode) VALUES (?, ?)');
-    foreach ($metode as $idMetode) {
-        $relation->bind_param('ii', $idToko, $idMetode);
-        $relation->execute();
-    }
+    sync_relation_ids($koneksi, 'toko_mitra', 'id_toko', 'id_mitra', $idToko, $mitra);
+    sync_relation_ids($koneksi, 'metode_toko', 'id_toko', 'id_metode', $idToko, $metode);
     mysqli_commit($koneksi);
     header('Location: ' . app_url('admin/toko/toko.php?success=tambah'));
 } catch (Throwable $error) {

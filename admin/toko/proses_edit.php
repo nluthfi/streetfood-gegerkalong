@@ -15,6 +15,8 @@ try {
     $status = validate_halal(post_text('status_halal', 40));
     $mitra = post_int_list('mitra');
     $metode = post_int_list('metode');
+    assert_existing_ids($koneksi, 'mitra', 'id_mitra', $mitra, 'Mitra');
+    assert_existing_ids($koneksi, 'bayar', 'id_metode', $metode, 'Metode pembayaran');
 
     $stmt = $koneksi->prepare('SELECT foto_outlet FROM toko WHERE id_toko = ?');
     $stmt->bind_param('i', $id);
@@ -23,10 +25,7 @@ try {
     if (!$old) {
         throw new InvalidArgumentException('Toko tidak ditemukan.');
     }
-    $hasUpload = isset($_FILES['foto_outlet']) && ($_FILES['foto_outlet']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-    if ($hasUpload) {
-        $uploaded = upload_image($_FILES['foto_outlet'], '../../public/assets/images/pict');
-    }
+    $uploaded = optional_upload_image('foto_outlet', '../../public/assets/images/pict');
 
     mysqli_begin_transaction($koneksi);
     if ($uploaded) {
@@ -38,22 +37,8 @@ try {
     }
     $stmt->execute();
 
-    $stmt = $koneksi->prepare('DELETE FROM toko_mitra WHERE id_toko = ?');
-    $stmt->bind_param('i', $id);
-    $stmt->execute();
-    $relation = $koneksi->prepare('INSERT INTO toko_mitra (id_toko, id_mitra) VALUES (?, ?)');
-    foreach ($mitra as $idMitra) {
-        $relation->bind_param('ii', $id, $idMitra);
-        $relation->execute();
-    }
-    $stmt = $koneksi->prepare('DELETE FROM metode_toko WHERE id_toko = ?');
-    $stmt->bind_param('i', $id);
-    $stmt->execute();
-    $relation = $koneksi->prepare('INSERT INTO metode_toko (id_toko, id_metode) VALUES (?, ?)');
-    foreach ($metode as $idMetode) {
-        $relation->bind_param('ii', $id, $idMetode);
-        $relation->execute();
-    }
+    sync_relation_ids($koneksi, 'toko_mitra', 'id_toko', 'id_mitra', $id, $mitra, true);
+    sync_relation_ids($koneksi, 'metode_toko', 'id_toko', 'id_metode', $id, $metode, true);
     mysqli_commit($koneksi);
 
     if ($uploaded) {
