@@ -75,4 +75,21 @@ check_true(is_store_open('08:00:00', '21:00:00', '21:01') === false, 'is_store_o
 check_true(is_store_open('18:00:00', '02:00:00', '01:30') === true, 'is_store_open overnight open after midnight');
 check_true(is_store_open('18:00:00', '02:00:00', '10:00') === false, 'is_store_open overnight closed daytime');
 
+// IP-scoped file-backed rate limiting survives session resets
+$rlDir = sys_get_temp_dir() . '/sf_rl_test_' . bin2hex(random_bytes(4));
+$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit initially open');
+record_rate_attempt('login_test', 60, $rlDir);
+record_rate_attempt('login_test', 60, $rlDir);
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit still open below max');
+record_rate_attempt('login_test', 60, $rlDir);
+$_SESSION = [];
+check_true(is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit persists across session clear');
+$_SERVER['REMOTE_ADDR'] = '203.0.113.11';
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit isolated per client IP');
+$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+clear_rate_limit('login_test', $rlDir);
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'clear_rate_limit resets bucket');
+@rmdir($rlDir);
+
 echo "All security and validation checks passed.\n";

@@ -172,48 +172,104 @@ function validate_phone(string $phone): string
     return $phone;
 }
 
-/**
- * Checks whether a session-scoped rate-limit bucket has reached maxAttempts within windowSeconds.
- */
-function is_rate_limited(string $bucket, int $maxAttempts, int $windowSeconds): bool
+function rate_limit_path(string $bucket, ?string $dir = null): string
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        start_secure_session();
+    // shortcut: rate limit state stored in local temp files per REMOTE_ADDR, move to Redis/DB table when multi-node
+    $baseDir = $dir ?? (rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'streetfood_rate_limits');
+    if (!is_dir($baseDir)) {
+        @mkdir($baseDir, 0700, true);
     }
 
-    $now = time();
-    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
-    if (!is_array($entry) || ($now - (int) ($entry['start'] ?? 0)) > $windowSeconds) {
-        $_SESSION['rate_limits'][$bucket] = ['count' => 0, 'start' => $now];
-        return false;
-    }
-
-    return (int) ($entry['count'] ?? 0) >= $maxAttempts;
+    $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'));
+    $key = hash('sha256', $bucket . '|' . ($ip !== '' ? $ip : 'unknown'));
+    return rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $key . '.json';
 }
 
-/**
- * Records an attempt in a session-scoped rate-limit bucket.
- */
-function record_rate_attempt(string $bucket, int $windowSeconds): void
+function rate_limit_entry_active(?array $entry, int $now, int $windowSeconds): bool
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        start_secure_session();
-    }
+    return is_array($entry) && ($now - (int) ($entry['start'] ?? 0)) <= $windowSeconds;
+}
 
-    $now = time();
-    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
-    if (!is_array($entry) || ($now - (int) ($entry['start'] ?? 0)) > $windowSeconds) {
+function rate_limit_increment(?array $entry, int $now, int $windowSeconds): array
+{
+    if (!rate_limit_entry_active($entry, $now, $windowSeconds)) {
         $entry = ['count' => 0, 'start' => $now];
     }
     $entry['count'] = (int) ($entry['count'] ?? 0) + 1;
-    $_SESSION['rate_limits'][$bucket] = $entry;
+    return $entry;
 }
 
 /**
- * Clears a session-scoped rate-limit bucket after a successful action.
+ * Checks whether an IP-scoped rate-limit bucket has reached maxAttempts within windowSeconds.
  */
-function clear_rate_limit(string $bucket): void
+function is_rate_limited(string $bucket, int $maxAttempts, int $windowSeconds, ?string $dir = null): bool
 {
+    $now = time();
+    $path = rate_limit_path($bucket, $dir);
+    if (is_file($path)) {
+        $fp = @fopen($path, 'rb');
+        if ($fp !== false) {
+            if (flock($fp, LOCK_SH)) {
+                $raw = stream_get_contents($fp);
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                $entry = is_string($raw) ? json_decode($raw, true) : null;
+                return rate_limit_entry_active(is_array($entry) ? $entry : null, $now, $windowSeconds)
+                    && (int) ($entry['count'] ?? 0) >= $maxAttempts;
+            }
+            fclose($fp);
+        }
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $entry = $_SESSION['rate_limits'][$bucket] ?? null;
+        return rate_limit_entry_active(is_array($entry) ? $entry : null, $now, $windowSeconds)
+            && (int) ($entry['count'] ?? 0) >= $maxAttempts;
+    }
+
+    return false;
+}
+
+/**
+ * Records an attempt in an IP-scoped rate-limit bucket using flock synchronization.
+ */
+function record_rate_attempt(string $bucket, int $windowSeconds, ?string $dir = null): void
+{
+    $now = time();
+    $path = rate_limit_path($bucket, $dir);
+    $fp = @fopen($path, 'c+b');
+    if ($fp !== false && flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $entry = is_string($raw) ? json_decode($raw, true) : null;
+        $updated = rate_limit_increment(is_array($entry) ? $entry : null, $now, $windowSeconds);
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, json_encode($updated));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        return;
+    }
+    if ($fp !== false) {
+        fclose($fp);
+    }
+
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        start_secure_session();
+    }
+    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
+    $_SESSION['rate_limits'][$bucket] = rate_limit_increment(is_array($entry) ? $entry : null, $now, $windowSeconds);
+}
+
+/**
+ * Clears an IP-scoped rate-limit bucket after a successful action.
+ */
+function clear_rate_limit(string $bucket, ?string $dir = null): void
+{
+    $path = rate_limit_path($bucket, $dir);
+    if (is_file($path)) {
+        @unlink($path);
+    }
     if (session_status() === PHP_SESSION_ACTIVE) {
         unset($_SESSION['rate_limits'][$bucket]);
     }
