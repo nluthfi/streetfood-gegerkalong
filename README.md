@@ -97,7 +97,8 @@ Beberapa perlindungan yang diterapkan pada repositori ini:
 - **Upload Gambar Tervalidasi**: Pemeriksaan ukuran maksimal 2 MB, MIME type via `finfo`, serta validasi `getimagesize` (`jpg`, `png`, `webp`).
 - **Pembatasan Akses Direktori**: Apache vhost memblokir akses langsung ke `app/`, `database/`, `docker/`, dan `.git`.
 
-Untuk memeriksa sintaks seluruh file PHP secara lokal:
+Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi secara lokal:
 ```bash
-find admin app public index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+php tests/security_checks.php
 ```

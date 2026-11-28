@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../app/config/security.php';
+
+function check_true(bool $condition, string $label): void
+{
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: {$label}\n");
+        exit(1);
+    }
+}
+
+function check_invalid(callable $fn, string $label): void
+{
+    try {
+        $fn();
+    } catch (InvalidArgumentException) {
+        return;
+    }
+
+    fwrite(STDERR, "FAIL (expected InvalidArgumentException): {$label}\n");
+    exit(1);
+}
+
+// Cart payload validation
+$parsed = parse_cart_payload('{"2":{"qty":1},"10":{"qty":4}}');
+check_true($parsed === [2 => 1, 10 => 4], 'parse_cart_payload valid map');
+
+foreach (['', '{bad', '[]', '{}', '{"0":{"qty":1}}', '{"01":{"qty":1}}', '{"1":{"qty":0}}', '{"1":{"qty":100}}', '{"1":"bad"}'] as $bad) {
+    check_invalid(static fn(): array => parse_cart_payload($bad), "parse_cart_payload rejects {$bad}");
+}
+
+$tooMany = [];
+for ($i = 1; $i <= 51; $i++) {
+    $tooMany[(string) $i] = ['qty' => 1];
+}
+check_invalid(
+    static fn(): array => parse_cart_payload(json_encode($tooMany, JSON_THROW_ON_ERROR)),
+    'parse_cart_payload rejects > 50 items'
+);
+
+// Domain validators
+check_true(validate_price(100) === 100 && validate_price(10000000) === 10000000, 'validate_price bounds');
+check_invalid(static fn(): int => validate_price(99), 'validate_price rejects < 100');
+check_invalid(static fn(): int => validate_price(10000001), 'validate_price rejects > 10M');
+
+check_true(validate_halal('tersertifikasi') === 'tersertifikasi', 'validate_halal valid');
+check_invalid(static fn(): string => validate_halal('halal'), 'validate_halal rejects unknown');
+
+check_true(validate_time('09:30:45') === '09:30', 'validate_time truncates seconds');
+check_invalid(static fn(): string => validate_time('24:00'), 'validate_time rejects 24:00');
+
+check_true(validate_phone('+62 812-3456-7890') === '+62 812-3456-7890', 'validate_phone valid');
+check_invalid(static fn(): string => validate_phone('123'), 'validate_phone rejects short');
+
+// POST list normalization
+$_POST['ids'] = ['3', '0', '-2', '3', '7', 'abc'];
+check_true(post_int_list('ids') === [3, 7], 'post_int_list filters and deduplicates');
+$_POST['ids'] = 'not-an-array';
+check_true(post_int_list('ids') === [], 'post_int_list handles scalar');
+
+// Escaping & asset helpers
+check_true(e('<script>') === '&lt;script&gt;', 'e escapes HTML');
+check_true(asset_url('https://cdn.example.com/a.jpg', 'makanan') === 'https://cdn.example.com/a.jpg', 'asset_url keeps remote URL');
+check_true(asset_url('foto menu.jpg', 'makanan') === '/public/assets/images/makanan/foto%20menu.jpg', 'asset_url encodes local filename');
+
+echo "All security and validation checks passed.\n";
