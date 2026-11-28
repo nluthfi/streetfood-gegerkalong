@@ -25,12 +25,16 @@ try {
 
     $returnStatus = post_text('return_status', 20, false);
     $returnQ = post_text('return_q', 100, false);
+    $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
     $query = ['success' => 'status'];
     if (in_array($returnStatus, $allowedStatuses, true)) {
         $query['status'] = $returnStatus;
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;
+    }
+    if ($returnPage !== false && $returnPage !== null && $returnPage >= 2) {
+        $query['page'] = $returnPage;
     }
 
     header('Location: pesanan.php?' . http_build_query($query));

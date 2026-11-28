@@ -5,6 +5,7 @@ verify_csrf();
 require '../../app/config/database.php';
 
 $uploaded = null;
+$inTransaction = false;
 try {
     $nama = post_text('nama_toko', 255);
     $lokasi = post_text('lokasi', 255);
@@ -14,28 +15,24 @@ try {
     $telepon = validate_phone(post_text('no_telepon', 30));
     $mitra = post_int_list('mitra');
     $metode = post_int_list('metode');
+    assert_existing_ids($koneksi, 'mitra', 'id_mitra', $mitra, 'Mitra');
+    assert_existing_ids($koneksi, 'bayar', 'id_metode', $metode, 'Metode pembayaran');
     $uploaded = upload_image($_FILES['foto_outlet'] ?? [], '../../public/assets/images/pict');
 
     mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
     $stmt = $koneksi->prepare('INSERT INTO toko (nama_toko, foto_outlet, lokasi, jam_buka, jam_tutup, status_halal, no_telepon, rating) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)');
     $stmt->bind_param('sssssss', $nama, $uploaded, $lokasi, $jamBuka, $jamTutup, $status, $telepon);
     $stmt->execute();
     $idToko = $koneksi->insert_id;
 
-    $relation = $koneksi->prepare('INSERT INTO toko_mitra (id_toko, id_mitra) VALUES (?, ?)');
-    foreach ($mitra as $idMitra) {
-        $relation->bind_param('ii', $idToko, $idMitra);
-        $relation->execute();
-    }
-    $relation = $koneksi->prepare('INSERT INTO metode_toko (id_toko, id_metode) VALUES (?, ?)');
-    foreach ($metode as $idMetode) {
-        $relation->bind_param('ii', $idToko, $idMetode);
-        $relation->execute();
-    }
+    sync_relation_ids($koneksi, 'toko_mitra', 'id_toko', 'id_mitra', $idToko, $mitra);
+    sync_relation_ids($koneksi, 'metode_toko', 'id_toko', 'id_metode', $idToko, $metode);
     mysqli_commit($koneksi);
+    $inTransaction = false;
     header('Location: ' . app_url('admin/toko/toko.php?success=tambah'));
 } catch (Throwable $error) {
-    if ($koneksi->in_transaction) {
+    if ($inTransaction) {
         mysqli_rollback($koneksi);
     }
     remove_local_upload('../../public/assets/images/pict', $uploaded);

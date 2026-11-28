@@ -12,20 +12,8 @@ if (!$idToko || $idToko < 1 || $rawCart === '') {
 }
 
 try {
-    $cart = json_decode($rawCart, true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($cart) || count($cart) === 0 || count($cart) > 50) {
-        throw new InvalidArgumentException('Keranjang tidak valid.');
-    }
-
-    $ids = [];
-    foreach ($cart as $id => $item) {
-        $menuId = filter_var($id, FILTER_VALIDATE_INT);
-        $qty = is_array($item) ? filter_var($item['qty'] ?? null, FILTER_VALIDATE_INT) : false;
-        if (!$menuId || $qty === false || $qty < 1 || $qty > 99) {
-            throw new InvalidArgumentException('Isi keranjang tidak valid.');
-        }
-        $ids[] = $menuId;
-    }
+    $cartQty = parse_cart_payload($rawCart);
+    $ids = array_keys($cartQty);
 
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
     $types = str_repeat('i', count($ids)) . 'i';
@@ -54,7 +42,7 @@ try {
     $jamTutup = !empty($found[0]['jam_tutup']) ? substr((string) $found[0]['jam_tutup'], 0, 5) : '';
 
     foreach ($found as $row) {
-        $qty = (int) $cart[$row['id_menu']]['qty'];
+        $qty = $cartQty[(int) $row['id_menu']];
         $subtotal = (int) $row['harga'] * $qty;
         $row['qty'] = $qty;
         $row['subtotal'] = $subtotal;
@@ -73,10 +61,20 @@ try {
     $payStmt->bind_param('i', $idToko);
     $payStmt->execute();
     $paymentMethods = $payStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $normalizedCartJson = json_encode(
+        array_map(static fn(int $qty): array => ['qty' => $qty], $cartQty),
+        JSON_THROW_ON_ERROR
+    );
 } catch (Throwable $e) {
+    $message = $e instanceof InvalidArgumentException
+        ? $e->getMessage()
+        : 'Checkout tidak dapat diproses saat ini.';
+    if (!($e instanceof InvalidArgumentException)) {
+        error_log('Checkout failed: ' . $e->getMessage());
+    }
     render_public_error(
         'Checkout Tidak Valid',
-        $e->getMessage(),
+        $message,
         'page_menu.php?id_toko=' . (int) $idToko,
         'Kembali ke Toko'
     );
@@ -172,7 +170,7 @@ try {
         <form class="checkout-form" action="process_order.php" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="id_toko" value="<?= (int) $idToko ?>">
-            <input type="hidden" name="cart" value="<?= e($rawCart) ?>">
+            <input type="hidden" name="cart" value="<?= e($normalizedCartJson) ?>">
             <label for="nama">Nama</label>
             <input id="nama" name="nama" maxlength="100" placeholder="Nama lengkap pemesan..." required>
             <label for="telepon">Nomor Telepon</label>

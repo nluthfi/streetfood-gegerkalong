@@ -1,7 +1,8 @@
 <?php
-include '../../app/views/layout/header.php';
-include '../../app/views/layout/sidebar.php';
-include '../../app/config/database.php';
+require_once '../../app/config/security.php';
+require_admin();
+require_once '../../app/config/database.php';
+require_once '../../app/views/layout/alerts.php';
 
 $allowedStatuses = ['baru', 'diproses', 'selesai', 'dibatalkan'];
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
@@ -9,7 +10,9 @@ if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
 }
 $keyword = trim((string) ($_GET['q'] ?? ''));
-$success = ($_GET['success'] ?? '') === 'status';
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 25;
+$offset = ($page - 1) * $perPage;
 
 $statusCounts = [
     'all' => 0,
@@ -55,16 +58,45 @@ if ($keyword !== '') {
 }
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+$countSql = "SELECT COUNT(*) AS total
+             FROM pesanan p
+             JOIN toko t ON t.id_toko = p.id_toko
+             $whereSql";
+$countStmt = $koneksi->prepare($countSql);
+if ($params) {
+    $countStmt->bind_param($types, ...$params);
+}
+$countStmt->execute();
+$totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
+$totalPages = max(1, (int) ceil($totalRows / $perPage));
+
+$buildPageHref = static function (int $targetPage) use ($statusFilter, $keyword): string {
+    $args = ['page' => $targetPage];
+    if ($statusFilter !== '') {
+        $args['status'] = $statusFilter;
+    }
+    if ($keyword !== '') {
+        $args['q'] = $keyword;
+    }
+    return 'pesanan.php?' . http_build_query($args);
+};
+
+if ($page > $totalPages) {
+    header('Location: ' . $buildPageHref($totalPages));
+    exit;
+}
+
 $sql = "SELECT p.*, t.nama_toko
         FROM pesanan p
         JOIN toko t ON t.id_toko = p.id_toko
         $whereSql
         ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
-        LIMIT 200";
+        LIMIT ? OFFSET ?";
 $stmt = $koneksi->prepare($sql);
-if ($params) {
-    $stmt->bind_param($types, ...$params);
-}
+$listTypes = $types . 'ii';
+$listParams = [...$params, $perPage, $offset];
+$stmt->bind_param($listTypes, ...$listParams);
 $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
@@ -93,22 +125,23 @@ $statusLabels = [
     'selesai' => 'Selesai',
     'dibatalkan' => 'Dibatalkan',
 ];
+$successMessages = [
+    'status' => 'Status pesanan berhasil diperbarui.',
+];
+
+include '../../app/views/layout/header.php';
+include '../../app/views/layout/sidebar.php';
 ?>
 <main class="main-content">
     <div class="mb-4"><h2 class="fw-bold">STREET FOOD</h2></div>
 
-    <?php if ($success): ?>
-    <div class="admin-alert-success" role="status">
-        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-        <span>Status pesanan berhasil diperbarui.</span>
-    </div>
-    <?php endif; ?>
+    <?php render_admin_alerts($successMessages); ?>
 
     <div class="table-container">
         <div class="table-header">
             <div>
                 <h4>Pesanan</h4>
-                <p>Menampilkan <?= number_format(count($orders)) ?> pesanan (maksimal 200 terbaru)</p>
+                <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
             </div>
         </div>
 
@@ -179,6 +212,7 @@ $statusLabels = [
                                         <input type="hidden" name="id" value="<?= $oid ?>">
                                         <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+                                        <input type="hidden" name="return_page" value="<?= $page ?>">
                                         <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">
                                             <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
                                             <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
@@ -204,6 +238,18 @@ $statusLabels = [
                 </table>
             </div>
         </div>
+
+        <?php if ($totalPages > 1): ?>
+        <nav class="mt-3" aria-label="Navigasi halaman pesanan">
+            <ul class="pagination flex-wrap">
+                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                <li class="page-item <?= $p === $page ? 'active' : '' ?>">
+                    <a class="page-link" href="<?= e($buildPageHref($p)) ?>"><?= $p ?></a>
+                </li>
+                <?php endfor; ?>
+            </ul>
+        </nav>
+        <?php endif; ?>
     </div>
 </main>
 

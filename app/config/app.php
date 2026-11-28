@@ -43,6 +43,26 @@ function asset_url(string $path, string $directory): string
     return app_url('public/assets/images/' . trim($directory, '/') . '/' . rawurlencode($path));
 }
 
+function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = null): ?bool
+{
+    if (!$jamBuka || !$jamTutup) {
+        return null;
+    }
+
+    $buka = substr($jamBuka, 0, 5);
+    $tutup = substr($jamTutup, 0, 5);
+    $now = $nowHm !== null ? substr($nowHm, 0, 5) : date('H:i');
+
+    if ($buka === $tutup) {
+        return true;
+    }
+    if ($tutup < $buka) {
+        return $now >= $buka || $now <= $tutup;
+    }
+
+    return $now >= $buka && $now <= $tutup;
+}
+
 function require_admin(): void
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {

@@ -1,11 +1,18 @@
 <?php
-require_once '../app/config/app.php';
+require_once '../app/config/security.php';
+start_secure_session();
 require_once '../app/config/database.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $toko = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
 if (!$id || !$toko) {
     header('Location: index.php');
+    exit;
+}
+
+$recentOrders = $_SESSION['recent_orders'] ?? [];
+if (!is_array($recentOrders) || (int) ($recentOrders[$id] ?? 0) !== $toko) {
+    header('Location: cek_pesanan.php?id=' . (int) $id);
     exit;
 }
 

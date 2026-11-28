@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../app/config/security.php';
+
+function check_true(bool $condition, string $label): void
+{
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: {$label}\n");
+        exit(1);
+    }
+}
+
+function check_invalid(callable $fn, string $label): void
+{
+    try {
+        $fn();
+    } catch (InvalidArgumentException) {
+        return;
+    }
+
+    fwrite(STDERR, "FAIL (expected InvalidArgumentException): {$label}\n");
+    exit(1);
+}
+
+// Cart payload validation
+$parsed = parse_cart_payload('{"2":{"qty":1},"10":{"qty":4}}');
+check_true($parsed === [2 => 1, 10 => 4], 'parse_cart_payload valid map');
+
+foreach (['', '{bad', '[]', '{}', '{"0":{"qty":1}}', '{"01":{"qty":1}}', '{"1":{"qty":0}}', '{"1":{"qty":100}}', '{"1":"bad"}'] as $bad) {
+    check_invalid(static fn(): array => parse_cart_payload($bad), "parse_cart_payload rejects {$bad}");
+}
+
+$tooMany = [];
+for ($i = 1; $i <= 51; $i++) {
+    $tooMany[(string) $i] = ['qty' => 1];
+}
+check_invalid(
+    static fn(): array => parse_cart_payload(json_encode($tooMany, JSON_THROW_ON_ERROR)),
+    'parse_cart_payload rejects > 50 items'
+);
+
+// Domain validators
+check_true(validate_price(100) === 100 && validate_price(10000000) === 10000000, 'validate_price bounds');
+check_invalid(static fn(): int => validate_price(99), 'validate_price rejects < 100');
+check_invalid(static fn(): int => validate_price(10000001), 'validate_price rejects > 10M');
+
+check_true(validate_halal('tersertifikasi') === 'tersertifikasi', 'validate_halal valid');
+check_invalid(static fn(): string => validate_halal('halal'), 'validate_halal rejects unknown');
+
+check_true(validate_time('09:30:45') === '09:30', 'validate_time truncates seconds');
+check_invalid(static fn(): string => validate_time('24:00'), 'validate_time rejects 24:00');
+
+check_true(validate_phone('+62 812-3456-7890') === '+62 812-3456-7890', 'validate_phone valid');
+check_invalid(static fn(): string => validate_phone('123'), 'validate_phone rejects short');
+
+// POST list normalization
+$_POST['ids'] = ['3', '0', '-2', '3', '7', 'abc'];
+check_true(post_int_list('ids') === [3, 7], 'post_int_list filters and deduplicates');
+$_POST['ids'] = 'not-an-array';
+check_true(post_int_list('ids') === [], 'post_int_list handles scalar');
+
+// Escaping & asset helpers
+check_true(e('<script>') === '&lt;script&gt;', 'e escapes HTML');
+check_true(asset_url('https://cdn.example.com/a.jpg', 'makanan') === 'https://cdn.example.com/a.jpg', 'asset_url keeps remote URL');
+check_true(asset_url('foto menu.jpg', 'makanan') === '/public/assets/images/makanan/foto%20menu.jpg', 'asset_url encodes local filename');
+
+// Store open/close logic (regular, overnight, 24h, unknown)
+check_true(is_store_open(null, '21:00:00', '12:00') === null, 'is_store_open null when missing');
+check_true(is_store_open('00:00:00', '00:00:00', '14:30') === true, 'is_store_open 24h 00:00-00:00');
+check_true(is_store_open('08:00:00', '08:00:00', '03:15') === true, 'is_store_open 24h 08:00-08:00');
+check_true(is_store_open('08:00:00', '21:00:00', '21:00') === true, 'is_store_open inclusive closing minute');
+check_true(is_store_open('08:00:00', '21:00:00', '21:01') === false, 'is_store_open closed after closing');
+check_true(is_store_open('18:00:00', '02:00:00', '01:30') === true, 'is_store_open overnight open after midnight');
+check_true(is_store_open('18:00:00', '02:00:00', '10:00') === false, 'is_store_open overnight closed daytime');
+
+// IP-scoped file-backed rate limiting survives session resets
+$rlDir = sys_get_temp_dir() . '/sf_rl_test_' . bin2hex(random_bytes(4));
+$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit initially open');
+record_rate_attempt('login_test', 60, $rlDir);
+record_rate_attempt('login_test', 60, $rlDir);
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit still open below max');
+record_rate_attempt('login_test', 60, $rlDir);
+$_SESSION = [];
+check_true(is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit persists across session clear');
+$_SERVER['REMOTE_ADDR'] = '203.0.113.11';
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'rate limit isolated per client IP');
+$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+clear_rate_limit('login_test', $rlDir);
+check_true(!is_rate_limited('login_test', 3, 60, $rlDir), 'clear_rate_limit resets bucket');
+@rmdir($rlDir);
+
+// Password change validation
+$sampleHash = password_hash('oldSecret123', PASSWORD_DEFAULT);
+check_true(validate_password_change('wrong', 'newSecret123', 'newSecret123', $sampleHash) === 'current', 'rejects wrong current password');
+check_true(validate_password_change('oldSecret123', 'short', 'short', $sampleHash) === 'length', 'rejects short new password');
+check_true(validate_password_change('oldSecret123', str_repeat('a', 73), str_repeat('a', 73), $sampleHash) === 'length', 'rejects >72 byte password');
+check_true(validate_password_change('oldSecret123', 'newSecret123', 'different123', $sampleHash) === 'mismatch', 'rejects confirmation mismatch');
+check_true(validate_password_change('oldSecret123', 'oldSecret123', 'oldSecret123', $sampleHash) === 'same', 'rejects reusing current password');
+check_true(validate_password_change('oldSecret123', 'newSecret123', 'newSecret123', $sampleHash) === null, 'accepts valid password change');
+
+echo "All security and validation checks passed.\n";

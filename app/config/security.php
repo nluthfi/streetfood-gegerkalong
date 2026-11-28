@@ -173,47 +173,128 @@ function validate_phone(string $phone): string
 }
 
 /**
- * Checks whether a session-scoped rate-limit bucket has reached maxAttempts within windowSeconds.
+ * Validates admin password change rules and returns an error key or null when valid.
  */
-function is_rate_limited(string $bucket, int $maxAttempts, int $windowSeconds): bool
-{
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        start_secure_session();
+function validate_password_change(
+    string $currentPassword,
+    string $newPassword,
+    string $confirmPassword,
+    string $storedHash
+): ?string {
+    if ($currentPassword === '' || !password_verify($currentPassword, $storedHash)) {
+        return 'current';
+    }
+    if (mb_strlen($newPassword, 'UTF-8') < 8 || strlen($newPassword) > 72) {
+        return 'length';
+    }
+    if (!hash_equals($newPassword, $confirmPassword)) {
+        return 'mismatch';
+    }
+    if (hash_equals($currentPassword, $newPassword)) {
+        return 'same';
     }
 
-    $now = time();
-    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
-    if (!is_array($entry) || ($now - (int) ($entry['start'] ?? 0)) > $windowSeconds) {
-        $_SESSION['rate_limits'][$bucket] = ['count' => 0, 'start' => $now];
-        return false;
-    }
-
-    return (int) ($entry['count'] ?? 0) >= $maxAttempts;
+    return null;
 }
 
-/**
- * Records an attempt in a session-scoped rate-limit bucket.
- */
-function record_rate_attempt(string $bucket, int $windowSeconds): void
+function rate_limit_path(string $bucket, ?string $dir = null): string
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        start_secure_session();
+    // shortcut: rate limit state stored in local temp files per REMOTE_ADDR, move to Redis/DB table when multi-node
+    $baseDir = $dir ?? (rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'streetfood_rate_limits');
+    if (!is_dir($baseDir)) {
+        @mkdir($baseDir, 0700, true);
     }
 
-    $now = time();
-    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
-    if (!is_array($entry) || ($now - (int) ($entry['start'] ?? 0)) > $windowSeconds) {
+    $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'));
+    $key = hash('sha256', $bucket . '|' . ($ip !== '' ? $ip : 'unknown'));
+    return rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $key . '.json';
+}
+
+function rate_limit_entry_active(?array $entry, int $now, int $windowSeconds): bool
+{
+    return is_array($entry) && ($now - (int) ($entry['start'] ?? 0)) <= $windowSeconds;
+}
+
+function rate_limit_increment(?array $entry, int $now, int $windowSeconds): array
+{
+    if (!rate_limit_entry_active($entry, $now, $windowSeconds)) {
         $entry = ['count' => 0, 'start' => $now];
     }
     $entry['count'] = (int) ($entry['count'] ?? 0) + 1;
-    $_SESSION['rate_limits'][$bucket] = $entry;
+    return $entry;
 }
 
 /**
- * Clears a session-scoped rate-limit bucket after a successful action.
+ * Checks whether an IP-scoped rate-limit bucket has reached maxAttempts within windowSeconds.
  */
-function clear_rate_limit(string $bucket): void
+function is_rate_limited(string $bucket, int $maxAttempts, int $windowSeconds, ?string $dir = null): bool
 {
+    $now = time();
+    $path = rate_limit_path($bucket, $dir);
+    if (is_file($path)) {
+        $fp = @fopen($path, 'rb');
+        if ($fp !== false) {
+            if (flock($fp, LOCK_SH)) {
+                $raw = stream_get_contents($fp);
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                $entry = is_string($raw) ? json_decode($raw, true) : null;
+                return rate_limit_entry_active(is_array($entry) ? $entry : null, $now, $windowSeconds)
+                    && (int) ($entry['count'] ?? 0) >= $maxAttempts;
+            }
+            fclose($fp);
+        }
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $entry = $_SESSION['rate_limits'][$bucket] ?? null;
+        return rate_limit_entry_active(is_array($entry) ? $entry : null, $now, $windowSeconds)
+            && (int) ($entry['count'] ?? 0) >= $maxAttempts;
+    }
+
+    return false;
+}
+
+/**
+ * Records an attempt in an IP-scoped rate-limit bucket using flock synchronization.
+ */
+function record_rate_attempt(string $bucket, int $windowSeconds, ?string $dir = null): void
+{
+    $now = time();
+    $path = rate_limit_path($bucket, $dir);
+    $fp = @fopen($path, 'c+b');
+    if ($fp !== false && flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $entry = is_string($raw) ? json_decode($raw, true) : null;
+        $updated = rate_limit_increment(is_array($entry) ? $entry : null, $now, $windowSeconds);
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, json_encode($updated));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        return;
+    }
+    if ($fp !== false) {
+        fclose($fp);
+    }
+
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        start_secure_session();
+    }
+    $entry = $_SESSION['rate_limits'][$bucket] ?? null;
+    $_SESSION['rate_limits'][$bucket] = rate_limit_increment(is_array($entry) ? $entry : null, $now, $windowSeconds);
+}
+
+/**
+ * Clears an IP-scoped rate-limit bucket after a successful action.
+ */
+function clear_rate_limit(string $bucket, ?string $dir = null): void
+{
+    $path = rate_limit_path($bucket, $dir);
+    if (is_file($path)) {
+        @unlink($path);
+    }
     if (session_status() === PHP_SESSION_ACTIVE) {
         unset($_SESSION['rate_limits'][$bucket]);
     }
@@ -231,4 +312,106 @@ function post_int_list(string $key): array
 
     $ids = array_filter(array_map('intval', $raw), static fn(int $id): bool => $id > 0);
     return array_values(array_unique($ids));
+}
+
+/**
+ * Decodes and validates a JSON cart payload into [menuId => qty].
+ */
+function parse_cart_payload(string $rawCart): array
+{
+    try {
+        $cart = json_decode($rawCart, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        throw new InvalidArgumentException('Keranjang tidak valid.');
+    }
+
+    if (!is_array($cart) || $cart === [] || count($cart) > 50) {
+        throw new InvalidArgumentException('Keranjang tidak valid.');
+    }
+
+    $normalized = [];
+    foreach ($cart as $id => $item) {
+        $menuId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $qty = is_array($item)
+            ? filter_var($item['qty'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]])
+            : false;
+        if ($menuId === false || $qty === false) {
+            throw new InvalidArgumentException('Isi keranjang tidak valid.');
+        }
+        // Merge duplicate key representations (e.g. "01" and "1") safely within qty limit
+        $combinedQty = ($normalized[$menuId] ?? 0) + $qty;
+        if ($combinedQty > 99) {
+            throw new InvalidArgumentException('Isi keranjang tidak valid.');
+        }
+        $normalized[$menuId] = $combinedQty;
+    }
+
+    return $normalized;
+}
+
+/**
+ * Verifies all positive integer IDs exist in an allowlisted lookup table.
+ */
+function assert_existing_ids(mysqli $db, string $table, string $column, array $ids, string $label): void
+{
+    $allowed = [
+        'mitra' => 'id_mitra',
+        'bayar' => 'id_metode',
+        'rasa' => 'id_rasa',
+        'kategori' => 'id_kategori',
+        'toko' => 'id_toko',
+    ];
+    if (($allowed[$table] ?? null) !== $column) {
+        throw new InvalidArgumentException('Tabel referensi tidak valid.');
+    }
+    if ($ids === []) {
+        return;
+    }
+
+    $uniqueIds = array_values(array_unique(array_map('intval', $ids)));
+    $placeholders = implode(',', array_fill(0, count($uniqueIds), '?'));
+    $stmt = $db->prepare("SELECT COUNT(DISTINCT `$column`) AS cnt FROM `$table` WHERE `$column` IN ($placeholders)");
+    $stmt->bind_param(str_repeat('i', count($uniqueIds)), ...$uniqueIds);
+    $stmt->execute();
+    $cnt = (int) ($stmt->get_result()->fetch_assoc()['cnt'] ?? 0);
+    if ($cnt !== count($uniqueIds)) {
+        throw new InvalidArgumentException($label . ' tidak ditemukan.');
+    }
+}
+
+/**
+ * Replaces or inserts many-to-many integer relation rows for an allowlisted junction table.
+ */
+function sync_relation_ids(
+    mysqli $db,
+    string $junctionTable,
+    string $ownerCol,
+    string $relCol,
+    int $ownerId,
+    array $relIds,
+    bool $replace = false
+): void {
+    $allowed = [
+        'toko_mitra' => ['id_toko', 'id_mitra'],
+        'metode_toko' => ['id_toko', 'id_metode'],
+        'menu_rasa' => ['id_menu', 'id_rasa'],
+    ];
+    if (($allowed[$junctionTable] ?? null) !== [$ownerCol, $relCol]) {
+        throw new InvalidArgumentException('Tabel relasi tidak valid.');
+    }
+
+    if ($replace) {
+        $del = $db->prepare("DELETE FROM `$junctionTable` WHERE `$ownerCol` = ?");
+        $del->bind_param('i', $ownerId);
+        $del->execute();
+    }
+    if ($relIds === []) {
+        return;
+    }
+
+    $ins = $db->prepare("INSERT INTO `$junctionTable` (`$ownerCol`, `$relCol`) VALUES (?, ?)");
+    foreach ($relIds as $relId) {
+        $ins->bind_param('ii', $ownerId, $relId);
+        $ins->execute();
+    }
 }

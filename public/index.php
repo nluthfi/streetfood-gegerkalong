@@ -425,7 +425,8 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         const bMins = timeToMin(bukaSec.substring(0, 5));
         const tMins = timeToMin(tutupSec.substring(0, 5));
         const now = nowMin();
-        if (tMins <= bMins) {
+        if (bMins === tMins) return true;
+        if (tMins < bMins) {
             return now >= bMins || now <= tMins;
         }
         return now >= bMins && now <= tMins;
@@ -679,7 +680,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                         const tMin = timeToMin(jamTutup.substring(0, 5));
                         if (bMin === null || tMin === null) {
                             show = false;
-                        } else if (tMin <= bMin) {
+                        } else if (bMin === tMin) {
+                            // 24-hour store overlaps every time window
+                        } else if (tMin < bMin) {
                             // overnight store (e.g. 18:00 - 02:00) overlaps [bMin, 1440] or [0, tMin]
                             if (bMin > r[1] && tMin < r[0]) show = false;
                         } else if (tMin < r[0] || bMin > r[1]) {

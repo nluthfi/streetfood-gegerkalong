@@ -1,0 +1,66 @@
+<?php
+require_once '../../app/views/layout/header.php';
+require_once '../../app/views/layout/sidebar.php';
+require_once '../../app/views/layout/alerts.php';
+
+$successMessages = [
+    'updated' => 'Password akun berhasil diperbarui.',
+];
+$errorMessages = [
+    'current' => 'Password saat ini tidak sesuai.',
+    'length' => 'Password baru harus 8 sampai 72 karakter.',
+    'mismatch' => 'Konfirmasi password baru tidak cocok.',
+    'same' => 'Password baru harus berbeda dari password saat ini.',
+    'rate' => 'Terlalu banyak percobaan gagal. Silakan tunggu 15 menit lagi.',
+    'notfound' => 'Akun admin tidak ditemukan.',
+];
+?>
+
+<main class="main-content">
+    <div class="form-page">
+        <div class="form-card">
+            <div class="form-title">
+                <h2>Ubah Password</h2>
+                <p>Perbarui password akun <strong><?= e($_SESSION['username'] ?? 'admin') ?></strong></p>
+            </div>
+
+            <?php render_admin_alerts($successMessages, $errorMessages); ?>
+
+            <form action="proses_ubah_password.php" method="POST">
+                <?= csrf_field() ?>
+
+                <div class="mb-3">
+                    <label for="current_password" class="form-label">Password Saat Ini</label>
+                    <input type="password" id="current_password" name="current_password" class="form-control"
+                        autocomplete="current-password" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="new_password" class="form-label">Password Baru</label>
+                    <input type="password" id="new_password" name="new_password" class="form-control"
+                        autocomplete="new-password" minlength="8" maxlength="72" required>
+                    <div class="form-text">Minimal 8 karakter (maksimal 72 byte).</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="confirm_password" class="form-label">Konfirmasi Password Baru</label>
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-control"
+                        autocomplete="new-password" minlength="8" maxlength="72" required>
+                </div>
+
+                <div class="form-action">
+                    <button type="submit" class="form-button primary">
+                        <i class="fa-solid fa-key" aria-hidden="true"></i>
+                        Simpan Password
+                    </button>
+
+                    <a href="<?= app_url('admin/dashboard.php') ?>" class="form-button secondary text-decoration-none">
+                        Kembali
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<?php include '../../app/views/layout/footer.php'; ?>
