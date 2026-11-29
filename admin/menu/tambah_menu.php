@@ -4,13 +4,24 @@ require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
 
+$storeScopeId = current_user_store_id();
 $preselectedToko = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
 if ($preselectedToko === false || $preselectedToko === null || $preselectedToko < 1) {
     $preselectedToko = 0;
 }
+if ($storeScopeId !== null) {
+    $preselectedToko = $storeScopeId;
+}
 
 $kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');
-$toko = mysqli_query($koneksi, 'SELECT * FROM toko ORDER BY nama_toko ASC');
+if ($storeScopeId !== null) {
+    $tokoStmt = $koneksi->prepare('SELECT id_toko, nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
+    $tokoStmt->bind_param('i', $storeScopeId);
+    $tokoStmt->execute();
+    $toko = $tokoStmt->get_result();
+} else {
+    $toko = mysqli_query($koneksi, 'SELECT * FROM toko ORDER BY nama_toko ASC');
+}
 $all_rasa = mysqli_query($koneksi, 'SELECT * FROM rasa ORDER BY nama_rasa ASC');
 
 include '../../app/views/layout/header.php';
@@ -75,7 +86,9 @@ include '../../app/views/layout/sidebar.php';
                 <div class="mb-4">
                     <label for="id_toko" class="form-label">Toko</label>
                     <select id="id_toko" name="id_toko" class="form-select" required>
+                        <?php if ($storeScopeId === null): ?>
                         <option value="">-- Pilih Toko --</option>
+                        <?php endif; ?>
                         <?php while ($t = mysqli_fetch_assoc($toko)):
                             $tid = (int) $t['id_toko'];
                         ?>

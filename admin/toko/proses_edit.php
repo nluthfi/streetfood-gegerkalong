@@ -8,6 +8,10 @@ $uploaded = null;
 $inTransaction = false;
 try {
     $id = post_int('id_toko');
+    if (!can_access_store($id)) {
+        http_response_code(403);
+        exit('Akses ditolak.');
+    }
     $nama = post_text('nama_toko', 255);
     $telepon = validate_phone(post_text('no_telepon', 30));
     $lokasi = post_text('lokasi', 255);
@@ -47,7 +51,10 @@ try {
     if ($uploaded) {
         remove_local_upload('../../public/assets/images/pict', $old['foto_outlet']);
     }
-    header('Location: ' . app_url('admin/toko/toko.php?success=edit'));
+    $redirect = current_user_store_id() !== null
+        ? app_url('admin/toko/edit_toko.php?id=' . $id . '&success=edit')
+        : app_url('admin/toko/toko.php?success=edit');
+    header('Location: ' . $redirect);
 } catch (Throwable $error) {
     if ($inTransaction) {
         mysqli_rollback($koneksi);

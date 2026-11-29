@@ -9,9 +9,13 @@ $perPage = 50;
 $offset = ($page - 1) * $perPage;
 $keyword = trim((string) ($_GET['q'] ?? ''));
 
+$storeScopeId = current_user_store_id();
 $tokoFilter = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
 if ($tokoFilter === false || $tokoFilter === null || $tokoFilter < 1) {
     $tokoFilter = 0;
+}
+if ($storeScopeId !== null) {
+    $tokoFilter = $storeScopeId;
 }
 
 $kategoriFilter = filter_input(INPUT_GET, 'kategori', FILTER_VALIDATE_INT);
@@ -19,7 +23,9 @@ if ($kategoriFilter === false || $kategoriFilter === null || $kategoriFilter < 1
     $kategoriFilter = 0;
 }
 
-$stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
+$stores = $storeScopeId === null
+    ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
+    : [];
 $categories = $koneksi->query('SELECT id_kategori, kategori_makanan FROM kategori ORDER BY kategori_makanan ASC')->fetch_all(MYSQLI_ASSOC);
 
 $where = [];
@@ -59,9 +65,9 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $keyword): string {
+$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $keyword, $storeScopeId): string {
     $args = ['page' => $targetPage];
-    if ($tokoFilter > 0) {
+    if ($storeScopeId === null && $tokoFilter > 0) {
         $args['toko'] = $tokoFilter;
     }
     if ($kategoriFilter > 0) {
@@ -122,7 +128,7 @@ $errorMessages = [
     'notfound' => 'Data menu tidak ditemukan.',
 ];
 
-$addMenuHref = 'tambah_menu.php' . ($tokoFilter > 0 ? '?toko=' . $tokoFilter : '');
+$addMenuHref = 'tambah_menu.php' . ($storeScopeId === null && $tokoFilter > 0 ? '?toko=' . $tokoFilter : '');
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -144,6 +150,7 @@ include '../../app/views/layout/sidebar.php';
         </div>
 
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
+            <?php if ($storeScopeId === null): ?>
             <select name="toko" class="form-select" style="max-width: 240px;" aria-label="Filter berdasarkan toko">
                 <option value="0">Semua Toko</option>
                 <?php foreach ($stores as $store):
@@ -154,6 +161,7 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
+            <?php endif; ?>
             <select name="kategori" class="form-select" style="max-width: 210px;" aria-label="Filter berdasarkan kategori">
                 <option value="0">Semua Kategori</option>
                 <?php foreach ($categories as $cat):
@@ -166,7 +174,7 @@ include '../../app/views/layout/sidebar.php';
             </select>
             <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama menu, deskripsi, atau toko...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if ($tokoFilter > 0 || $kategoriFilter > 0 || $keyword !== ''): ?>
+            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $keyword !== ''): ?>
             <a href="menu.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>

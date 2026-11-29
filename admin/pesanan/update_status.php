@@ -7,16 +7,21 @@ require '../../app/config/database.php';
 try {
     $id = post_int('id');
     $status = post_text('status', 20);
-    $allowedStatuses = ['baru', 'diproses', 'selesai', 'dibatalkan'];
+    $allowedStatuses = ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
     if (!in_array($status, $allowedStatuses, true)) {
         throw new InvalidArgumentException('Status tidak valid.');
     }
 
-    $check = $koneksi->prepare('SELECT id_pesanan FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+    $check = $koneksi->prepare('SELECT id_pesanan, id_toko FROM pesanan WHERE id_pesanan = ? LIMIT 1');
     $check->bind_param('i', $id);
     $check->execute();
-    if (!$check->get_result()->fetch_assoc()) {
+    $existing = $check->get_result()->fetch_assoc();
+    if (!$existing) {
         throw new InvalidArgumentException('Pesanan tidak ditemukan.');
+    }
+    if (!can_access_store((int) $existing['id_toko'])) {
+        http_response_code(403);
+        exit('Akses ditolak.');
     }
 
     $stmt = $koneksi->prepare('UPDATE pesanan SET status = ? WHERE id_pesanan = ?');

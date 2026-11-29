@@ -4,7 +4,8 @@ require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
 
-$allowedStatuses = ['baru', 'diproses', 'selesai', 'dibatalkan'];
+$storeScopeId = current_user_store_id();
+$allowedStatuses = ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
 if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
@@ -18,10 +19,18 @@ $statusCounts = [
     'all' => 0,
     'baru' => 0,
     'diproses' => 0,
+    'dikirim' => 0,
     'selesai' => 0,
     'dibatalkan' => 0,
 ];
-$countResult = $koneksi->query('SELECT status, COUNT(*) AS cnt FROM pesanan GROUP BY status');
+if ($storeScopeId !== null) {
+    $countStatusStmt = $koneksi->prepare('SELECT status, COUNT(*) AS cnt FROM pesanan WHERE id_toko = ? GROUP BY status');
+    $countStatusStmt->bind_param('i', $storeScopeId);
+    $countStatusStmt->execute();
+    $countResult = $countStatusStmt->get_result();
+} else {
+    $countResult = $koneksi->query('SELECT status, COUNT(*) AS cnt FROM pesanan GROUP BY status');
+}
 while ($row = $countResult->fetch_assoc()) {
     if (isset($statusCounts[$row['status']])) {
         $statusCounts[$row['status']] = (int) $row['cnt'];
@@ -32,6 +41,11 @@ while ($row = $countResult->fetch_assoc()) {
 $where = [];
 $params = [];
 $types = '';
+if ($storeScopeId !== null) {
+    $where[] = 'p.id_toko = ?';
+    $params[] = $storeScopeId;
+    $types .= 'i';
+}
 if ($statusFilter !== '') {
     $where[] = 'p.status = ?';
     $params[] = $statusFilter;
@@ -122,6 +136,7 @@ $statusLabels = [
     '' => 'Semua',
     'baru' => 'Baru',
     'diproses' => 'Diproses',
+    'dikirim' => 'Dikirim',
     'selesai' => 'Selesai',
     'dibatalkan' => 'Dibatalkan',
 ];
@@ -216,6 +231,7 @@ include '../../app/views/layout/sidebar.php';
                                         <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">
                                             <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
                                             <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
+                                            <option value="dikirim" <?= $order['status'] === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
                                             <option value="selesai" <?= $order['status'] === 'selesai' ? 'selected' : '' ?>>Selesai</option>
                                             <option value="dibatalkan" <?= $order['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
                                         </select>

@@ -4,58 +4,119 @@ require_admin();
 
 include '../app/views/layout/header.php';
 include '../app/views/layout/sidebar.php';
+include '../app/views/layout/alerts.php';
 include '../app/config/database.php';
 
-$stats = $koneksi->query("
-    SELECT
-        (SELECT COUNT(*) FROM mitra) AS total_mitra,
-        (SELECT COUNT(*) FROM toko) AS total_toko,
-        (SELECT COUNT(*) FROM menu) AS total_menu,
-        (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
-        (SELECT COUNT(*) FROM review) AS total_ulasan
-")->fetch_assoc();
+$storeScopeId = current_user_store_id();
+$storeName = '';
 
-$orderStats = $koneksi->query("
-    SELECT
-        COUNT(*) AS total_pesanan,
-        COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
-        COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
-        COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan
-    FROM pesanan
-")->fetch_assoc();
+if ($storeScopeId !== null) {
+    $storeStmt = $koneksi->prepare('SELECT nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
+    $storeStmt->bind_param('i', $storeScopeId);
+    $storeStmt->execute();
+    $storeName = (string) ($storeStmt->get_result()->fetch_assoc()['nama_toko'] ?? 'Toko Saya');
 
-$recentOrders = $koneksi->query("
-    SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
-    FROM pesanan p
-    JOIN toko t ON t.id_toko = p.id_toko
-    ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
-    LIMIT 8
-")->fetch_all(MYSQLI_ASSOC);
+    $statsStmt = $koneksi->prepare("
+        SELECT
+            0 AS total_mitra,
+            1 AS total_toko,
+            (SELECT COUNT(*) FROM menu WHERE id_toko = ?) AS total_menu,
+            0 AS total_pembayaran,
+            (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan
+    ");
+    $statsStmt->bind_param('ii', $storeScopeId, $storeScopeId);
+    $statsStmt->execute();
+    $stats = $statsStmt->get_result()->fetch_assoc();
+
+    $orderStmt = $koneksi->prepare("
+        SELECT
+            COUNT(*) AS total_pesanan,
+            COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
+            COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
+            COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan
+        FROM pesanan
+        WHERE id_toko = ?
+    ");
+    $orderStmt->bind_param('i', $storeScopeId);
+    $orderStmt->execute();
+    $orderStats = $orderStmt->get_result()->fetch_assoc();
+
+    $recentStmt = $koneksi->prepare("
+        SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
+        FROM pesanan p
+        JOIN toko t ON t.id_toko = p.id_toko
+        WHERE p.id_toko = ?
+        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
+        LIMIT 8
+    ");
+    $recentStmt->bind_param('i', $storeScopeId);
+    $recentStmt->execute();
+    $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+} else {
+    $stats = $koneksi->query("
+        SELECT
+            (SELECT COUNT(*) FROM mitra) AS total_mitra,
+            (SELECT COUNT(*) FROM toko) AS total_toko,
+            (SELECT COUNT(*) FROM menu) AS total_menu,
+            (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
+            (SELECT COUNT(*) FROM review) AS total_ulasan
+    ")->fetch_assoc();
+
+    $orderStats = $koneksi->query("
+        SELECT
+            COUNT(*) AS total_pesanan,
+            COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
+            COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
+            COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan
+        FROM pesanan
+    ")->fetch_assoc();
+
+    $recentOrders = $koneksi->query("
+        SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
+        FROM pesanan p
+        JOIN toko t ON t.id_toko = p.id_toko
+        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
+        LIMIT 8
+    ")->fetch_all(MYSQLI_ASSOC);
+}
 
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
     'diproses' => ['label' => 'Diproses', 'class' => 'order-status-diproses'],
+    'dikirim' => ['label' => 'Dikirim', 'class' => 'order-status-diproses'],
     'selesai' => ['label' => 'Selesai', 'class' => 'order-status-selesai'],
     'dibatalkan' => ['label' => 'Dibatalkan', 'class' => 'order-status-dibatalkan'],
+];
+$errorMessages = [
+    'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
 ];
 ?>
 
 <main class="main-content dashboard-page">
+    <?php render_admin_alerts([], $errorMessages); ?>
+
     <section class="dashboard-hero">
         <div class="dashboard-hero-inner">
             <div>
-                <h1>Dashboard Admin</h1>
-                <p>Kelola data Street Food Gegerkalong, pesanan masuk, dan katalog kuliner</p>
+                <h1><?= $storeScopeId !== null ? e($storeName) : 'Dashboard Admin' ?></h1>
+                <p><?= $storeScopeId !== null ? 'Kelola menu, profil toko, dan pesanan masuk untuk toko Anda' : 'Kelola data Street Food Gegerkalong, pesanan masuk, dan katalog kuliner' ?></p>
             </div>
             <div class="dashboard-quick-actions">
                 <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
                     <i class="fa-solid fa-receipt" aria-hidden="true"></i>
                     Kelola Pesanan<?= (int) $orderStats['pesanan_baru'] > 0 ? ' (' . (int) $orderStats['pesanan_baru'] . ' Baru)' : '' ?>
                 </a>
+                <?php if ($storeScopeId !== null): ?>
+                <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId) ?>" class="btn-hero-secondary">
+                    <i class="fa-solid fa-store" aria-hidden="true"></i>
+                    Edit Toko Saya
+                </a>
+                <?php else: ?>
                 <a href="<?= app_url('admin/toko/tambah_toko.php') ?>" class="btn-hero-secondary">
                     <i class="fa-solid fa-store" aria-hidden="true"></i>
                     Tambah Toko
                 </a>
+                <?php endif; ?>
                 <a href="<?= app_url('admin/menu/tambah_menu.php') ?>" class="btn-hero-secondary">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     Tambah Menu
@@ -98,6 +159,7 @@ $statusMeta = [
             </div>
         </article>
 
+        <?php if ($storeScopeId === null): ?>
         <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Ulasan</h6>
@@ -118,6 +180,18 @@ $statusMeta = [
                 <i class="fa-solid fa-store" aria-hidden="true"></i>
             </div>
         </article>
+        <?php else: ?>
+        <article class="dashboard-card">
+            <div>
+                <h6>Total Ulasan</h6>
+                <h3><?= number_format((int) $stats['total_ulasan']) ?></h3>
+                <span class="dashboard-card-sub">Ulasan pelanggan toko</span>
+            </div>
+            <div class="card-icon">
+                <i class="fa-solid fa-star" aria-hidden="true"></i>
+            </div>
+        </article>
+        <?php endif; ?>
 
         <article class="dashboard-card">
             <div>
@@ -129,6 +203,7 @@ $statusMeta = [
             </div>
         </article>
 
+        <?php if ($storeScopeId === null): ?>
         <article class="dashboard-card">
             <div>
                 <h6>Total Mitra</h6>
@@ -148,6 +223,7 @@ $statusMeta = [
                 <i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i>
             </div>
         </article>
+        <?php endif; ?>
     </div>
 
     <section class="table-container mt-4">

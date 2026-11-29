@@ -12,19 +12,23 @@ try {
     $deskripsi = post_text('deskripsi', 5000);
     $harga = validate_price(post_int('harga'));
     $kategori = post_int('id_kategori');
-    $toko = post_int('id_toko');
+    $toko = current_user_store_id() ?? post_int('id_toko');
     $rasa = post_int_list('rasa');
 
     assert_existing_ids($koneksi, 'kategori', 'id_kategori', [$kategori], 'Kategori');
     assert_existing_ids($koneksi, 'toko', 'id_toko', [$toko], 'Toko');
     assert_existing_ids($koneksi, 'rasa', 'id_rasa', $rasa, 'Rasa');
 
-    $stmt = $koneksi->prepare('SELECT foto_menu FROM menu WHERE id_menu = ?');
+    $stmt = $koneksi->prepare('SELECT id_toko, foto_menu FROM menu WHERE id_menu = ?');
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $old = $stmt->get_result()->fetch_assoc();
     if (!$old) {
         throw new InvalidArgumentException('Menu tidak ditemukan.');
+    }
+    if (!can_access_store((int) $old['id_toko'])) {
+        http_response_code(403);
+        exit('Akses ditolak.');
     }
 
     $uploaded = optional_upload_image('foto_menu', '../../public/assets/images/makanan');

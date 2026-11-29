@@ -3,10 +3,20 @@ require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
+require_once '../../app/views/layout/alerts.php';
 
+$storeScopeId = current_user_store_id();
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
-    header('Location: ' . app_url('admin/toko/toko.php?error=notfound'));
+    $fallback = $storeScopeId !== null
+        ? app_url('admin/dashboard.php?error=forbidden')
+        : app_url('admin/toko/toko.php?error=notfound');
+    header('Location: ' . $fallback);
+    exit;
+}
+
+if (!can_access_store((int) $id)) {
+    header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
     exit;
 }
 
@@ -51,9 +61,11 @@ include '../../app/views/layout/sidebar.php';
     <div class="form-page">
         <div class="form-card">
             <div class="form-title">
-                <h2>Edit Toko</h2>
+                <h2><?= $storeScopeId !== null ? 'Profil Toko Saya' : 'Edit Toko' ?></h2>
                 <p>Ubah data street food beserta mitra dan metode pembayaran</p>
             </div>
+
+            <?php render_admin_alerts(['edit' => 'Data toko berhasil diperbarui.']); ?>
 
             <form method="POST" action="proses_edit.php" enctype="multipart/form-data">
                 <?= csrf_field() ?>
@@ -141,7 +153,7 @@ include '../../app/views/layout/sidebar.php';
                         Update
                     </button>
 
-                    <a href="toko.php" class="form-button secondary text-decoration-none">
+                    <a href="<?= $storeScopeId !== null ? app_url('admin/dashboard.php') : 'toko.php' ?>" class="form-button secondary text-decoration-none">
                         Kembali
                     </a>
                 </div>

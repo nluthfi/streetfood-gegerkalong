@@ -11,7 +11,7 @@ try {
     $deskripsi = post_text('deskripsi', 5000);
     $harga = validate_price(post_int('harga'));
     $kategori = post_int('id_kategori');
-    $toko = post_int('id_toko');
+    $toko = current_user_store_id() ?? post_int('id_toko');
     $rasa = post_int_list('rasa');
 
     assert_existing_ids($koneksi, 'kategori', 'id_kategori', [$kategori], 'Kategori');

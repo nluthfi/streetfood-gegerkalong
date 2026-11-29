@@ -19,8 +19,21 @@ if (!$menu) {
     exit;
 }
 
+$storeScopeId = current_user_store_id();
+if (!can_access_store((int) $menu['id_toko'])) {
+    header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
+    exit;
+}
+
 $kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');
-$toko = mysqli_query($koneksi, 'SELECT * FROM toko ORDER BY nama_toko ASC');
+if ($storeScopeId !== null) {
+    $tokoStmt = $koneksi->prepare('SELECT id_toko, nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
+    $tokoStmt->bind_param('i', $storeScopeId);
+    $tokoStmt->execute();
+    $toko = $tokoStmt->get_result();
+} else {
+    $toko = mysqli_query($koneksi, 'SELECT * FROM toko ORDER BY nama_toko ASC');
+}
 $all_rasa = mysqli_query($koneksi, 'SELECT * FROM rasa ORDER BY nama_rasa ASC');
 
 $rasa_menu = [];
