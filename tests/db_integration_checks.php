@@ -61,6 +61,9 @@ try {
     $mitraRow = $db->query('SELECT id_mitra FROM mitra ORDER BY id_mitra ASC LIMIT 1')->fetch_assoc();
     db_check_true(is_array($mitraRow), 'seed database contains at least 1 mitra');
     $mitraId = (int) $mitraRow['id_mitra'];
+    $bayarRow = $db->query('SELECT id_metode FROM bayar ORDER BY id_metode ASC LIMIT 1')->fetch_assoc();
+    db_check_true(is_array($bayarRow), 'seed database contains at least 1 payment method');
+    $metodeId = (int) $bayarRow['id_metode'];
     sync_relation_ids($db, 'toko_mitra', 'id_toko', 'id_mitra', $storeId, [$mitraId], true);
     $relCheck = $db->prepare('SELECT COUNT(*) AS cnt FROM toko_mitra WHERE id_toko = ?');
     $relCheck->bind_param('i', $storeId);
@@ -78,17 +81,17 @@ try {
     $matched = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     db_check_true(count($matched) < count($ids), 'cross-store menu IDs are excluded when scoped by id_toko');
 
-    // 4. Transactional order creation, server-side total, lookup & status update
+    // 4. Transactional order creation with delivery partner & payment method, lookup & status transitions
     $qty = 3;
     $expectedTotal = $menuPrice * $qty;
     $orderStmt = $db->prepare(
-        'INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $customer = 'Integration Test';
     $phone = '081234567890';
     $notes = 'Tes integrasi';
     $statusBaru = 'baru';
-    $orderStmt->bind_param('isssis', $storeId, $customer, $phone, $notes, $expectedTotal, $statusBaru);
+    $orderStmt->bind_param('iiisssis', $storeId, $mitraId, $metodeId, $customer, $phone, $notes, $expectedTotal, $statusBaru);
     $orderStmt->execute();
     $orderId = (int) $db->insert_id;
     db_check_true($orderId > 0, 'order insert returns generated id_pesanan');
@@ -100,25 +103,36 @@ try {
     $detailStmt->execute();
 
     $lookupStmt = $db->prepare(
-        'SELECT p.id_pesanan, p.total, p.status, t.nama_toko FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko WHERE p.id_pesanan = ?'
+        'SELECT p.id_pesanan, p.total, p.status, p.id_mitra, p.id_metode, t.nama_toko, m.nama_mitra, b.metode_pembayaran
+         FROM pesanan p
+         JOIN toko t ON t.id_toko = p.id_toko
+         LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+         LEFT JOIN bayar b ON b.id_metode = p.id_metode
+         WHERE p.id_pesanan = ?'
     );
     $lookupStmt->bind_param('i', $orderId);
     $lookupStmt->execute();
     $lookedUp = $lookupStmt->get_result()->fetch_assoc();
     db_check_true(
-        is_array($lookedUp) && (int) $lookedUp['total'] === $expectedTotal && $lookedUp['status'] === 'baru',
-        'order lookup returns expected total and initial status'
+        is_array($lookedUp)
+            && (int) $lookedUp['total'] === $expectedTotal
+            && $lookedUp['status'] === 'baru'
+            && (int) $lookedUp['id_mitra'] === $mitraId
+            && (int) $lookedUp['id_metode'] === $metodeId
+            && !empty($lookedUp['nama_mitra'])
+            && !empty($lookedUp['metode_pembayaran']),
+        'order lookup returns expected total, delivery partner, payment method, and initial status'
     );
 
-    $nextStatus = 'diproses';
+    $nextStatus = 'dikirim';
     $updateStmt = $db->prepare('UPDATE pesanan SET status = ? WHERE id_pesanan = ?');
     $updateStmt->bind_param('si', $nextStatus, $orderId);
     $updateStmt->execute();
-    db_check_true($db->affected_rows === 1, 'order status transition updates row');
+    db_check_true($db->affected_rows === 1, 'order status transition to dikirim updates row');
 
-    // 5. Admin password hash update round-trip
-    $userRow = $db->query('SELECT id_user FROM users ORDER BY id_user ASC LIMIT 1')->fetch_assoc();
-    db_check_true(is_array($userRow), 'seed database contains at least 1 admin user');
+    // 5. Multi-role users & store-owner account creation round-trip
+    $userRow = $db->query("SELECT id_user, role, is_active FROM users WHERE role = 'admin' ORDER BY id_user ASC LIMIT 1")->fetch_assoc();
+    db_check_true(is_array($userRow) && (int) $userRow['is_active'] === 1, 'seed database contains active admin user');
     $uid = (int) $userRow['id_user'];
     $newHash = password_hash('temporaryPass99', PASSWORD_DEFAULT);
     $pwStmt = $db->prepare('UPDATE users SET password = ? WHERE id_user = ?');
@@ -129,6 +143,23 @@ try {
     $checkPw->execute();
     $stored = (string) ($checkPw->get_result()->fetch_assoc()['password'] ?? '');
     db_check_true(password_verify('temporaryPass99', $stored), 'updated admin password hash verifies');
+
+    $ownerName = 'owner_test_' . bin2hex(random_bytes(3));
+    $ownerRole = 'toko';
+    $ownerStmt = $db->prepare('INSERT INTO users (username, password, role, id_toko, is_active) VALUES (?, ?, ?, ?, 1)');
+    $ownerStmt->bind_param('sssi', $ownerName, $newHash, $ownerRole, $storeId);
+    $ownerStmt->execute();
+    $ownerId = (int) $db->insert_id;
+    db_check_true($ownerId > 0, 'store-owner account inserts with id_toko FK');
+
+    $fetchOwner = $db->prepare('SELECT role, id_toko, is_active FROM users WHERE id_user = ?');
+    $fetchOwner->bind_param('i', $ownerId);
+    $fetchOwner->execute();
+    $ownerRow = $fetchOwner->get_result()->fetch_assoc();
+    db_check_true(
+        is_array($ownerRow) && $ownerRow['role'] === 'toko' && (int) $ownerRow['id_toko'] === $storeId && (int) $ownerRow['is_active'] === 1,
+        'store-owner account preserves role, id_toko, and active flag'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

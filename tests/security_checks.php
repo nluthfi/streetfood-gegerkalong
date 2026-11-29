@@ -101,4 +101,29 @@ check_true(validate_password_change('oldSecret123', 'newSecret123', 'different12
 check_true(validate_password_change('oldSecret123', 'oldSecret123', 'oldSecret123', $sampleHash) === 'same', 'rejects reusing current password');
 check_true(validate_password_change('oldSecret123', 'newSecret123', 'newSecret123', $sampleHash) === null, 'accepts valid password change');
 
+// Role & store-scoping authorization helpers
+$_SESSION['role'] = 'admin';
+$_SESSION['id_toko'] = null;
+check_true(is_super_admin() === true, 'admin role is super admin');
+check_true(current_user_store_id() === null, 'admin role has null store scope');
+check_true(can_access_store(5) === true, 'admin role accesses any store');
+
+$_SESSION['role'] = 'toko';
+$_SESSION['id_toko'] = 12;
+check_true(is_super_admin() === false, 'toko role is not super admin');
+check_true(current_user_store_id() === 12, 'toko role returns assigned store id');
+check_true(can_access_store(12) === true, 'toko role accesses own store');
+check_true(can_access_store(99) === false, 'toko role blocked from other stores');
+check_true(can_access_store(0) === false, 'toko role blocked from invalid store id');
+$_SESSION = [];
+
+// New user input validation
+check_true(validate_new_user_input('ab', 'password123', 'admin', null) === 'username', 'rejects short username');
+check_true(validate_new_user_input('bad user!', 'password123', 'admin', null) === 'username', 'rejects invalid username chars');
+check_true(validate_new_user_input('valid_user', 'short', 'admin', null) === 'password', 'rejects short user password');
+check_true(validate_new_user_input('valid_user', 'password123', 'kurir', null) === 'role', 'rejects unknown role');
+check_true(validate_new_user_input('owner_1', 'password123', 'toko', null) === 'toko', 'requires store id for toko role');
+check_true(validate_new_user_input('owner_1', 'password123', 'toko', 3) === null, 'accepts valid toko user');
+check_true(validate_new_user_input('admin_2', 'password123', 'admin', null) === null, 'accepts valid admin user');
+
 echo "All security and validation checks passed.\n";

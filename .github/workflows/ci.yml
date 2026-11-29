@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: db_streetfood
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mysqli, fileinfo, mbstring
+
+      - name: Import database schema
+        run: mysql -h 127.0.0.1 -u root -proot < database/db_streetfood.sql
+
+      - name: PHP syntax lint
+        run: find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Security & validation unit checks
+        run: php tests/security_checks.php
+
+      - name: Database integration checks
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: db_streetfood
+        run: php tests/db_integration_checks.php
