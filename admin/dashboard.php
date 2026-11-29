@@ -57,6 +57,22 @@ if ($storeScopeId !== null) {
     $recentStmt->bind_param('i', $storeScopeId);
     $recentStmt->execute();
     $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $topMenuStmt = $koneksi->prepare("
+        SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
+               SUM(dp.jumlah) AS qty_sold,
+               SUM(dp.subtotal) AS revenue
+        FROM detail_pesanan dp
+        JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+        JOIN toko t ON t.id_toko = p.id_toko
+        WHERE p.status <> 'dibatalkan' AND p.id_toko = ?
+        GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
+        ORDER BY qty_sold DESC, revenue DESC
+        LIMIT 5
+    ");
+    $topMenuStmt->bind_param('i', $storeScopeId);
+    $topMenuStmt->execute();
+    $topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 } else {
     $stats = $koneksi->query("
         SELECT
@@ -82,6 +98,19 @@ if ($storeScopeId !== null) {
         JOIN toko t ON t.id_toko = p.id_toko
         ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
         LIMIT 8
+    ")->fetch_all(MYSQLI_ASSOC);
+
+    $topMenus = $koneksi->query("
+        SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
+               SUM(dp.jumlah) AS qty_sold,
+               SUM(dp.subtotal) AS revenue
+        FROM detail_pesanan dp
+        JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+        JOIN toko t ON t.id_toko = p.id_toko
+        WHERE p.status <> 'dibatalkan'
+        GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
+        ORDER BY qty_sold DESC, revenue DESC
+        LIMIT 5
     ")->fetch_all(MYSQLI_ASSOC);
 }
 
@@ -300,6 +329,52 @@ $errorMessages = [
                     <?php if (!$recentOrders): ?>
                     <tr>
                         <td colspan="6" class="text-center">Belum ada pesanan masuk.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Menu Terlaris</h4>
+                <p>5 menu paling banyak dipesan (tidak termasuk pesanan dibatalkan)</p>
+            </div>
+            <a href="<?= app_url('admin/menu/menu.php') ?>" class="btn btn-outline-secondary">
+                Kelola Menu
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Peringkat</th>
+                        <th>Nama Menu</th>
+                        <?php if ($storeScopeId === null): ?>
+                        <th>Toko</th>
+                        <?php endif; ?>
+                        <th>Terjual</th>
+                        <th>Total Penjualan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($topMenus as $rank => $top): ?>
+                    <tr>
+                        <td>#<?= $rank + 1 ?></td>
+                        <td><?= e($top['nama_menu']) ?></td>
+                        <?php if ($storeScopeId === null): ?>
+                        <td><?= e($top['nama_toko']) ?></td>
+                        <?php endif; ?>
+                        <td><span class="usage-pill"><?= number_format((int) $top['qty_sold']) ?> porsi</span></td>
+                        <td>Rp <?= number_format((int) $top['revenue'], 0, ',', '.') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$topMenus): ?>
+                    <tr>
+                        <td colspan="<?= $storeScopeId === null ? 5 : 4 ?>" class="text-center">Belum ada data penjualan menu.</td>
                     </tr>
                     <?php endif; ?>
                 </tbody>

@@ -22,6 +22,10 @@ $kategoriFilter = filter_input(INPUT_GET, 'kategori', FILTER_VALIDATE_INT);
 if ($kategoriFilter === false || $kategoriFilter === null || $kategoriFilter < 1) {
     $kategoriFilter = 0;
 }
+$statusFilter = trim((string) ($_GET['status'] ?? ''));
+if (!in_array($statusFilter, ['tersedia', 'habis'], true)) {
+    $statusFilter = '';
+}
 
 $stores = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
@@ -41,6 +45,11 @@ if ($kategoriFilter > 0) {
     $where[] = 'm.id_kategori = ?';
     $params[] = $kategoriFilter;
     $types .= 'i';
+}
+if ($statusFilter === 'tersedia') {
+    $where[] = 'm.is_available = 1';
+} elseif ($statusFilter === 'habis') {
+    $where[] = 'm.is_available = 0';
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
@@ -65,13 +74,16 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $keyword, $storeScopeId): string {
+$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $statusFilter, $keyword, $storeScopeId): string {
     $args = ['page' => $targetPage];
     if ($storeScopeId === null && $tokoFilter > 0) {
         $args['toko'] = $tokoFilter;
     }
     if ($kategoriFilter > 0) {
         $args['kategori'] = $kategoriFilter;
+    }
+    if ($statusFilter !== '') {
+        $args['status'] = $statusFilter;
     }
     if ($keyword !== '') {
         $args['q'] = $keyword;
@@ -173,9 +185,14 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
+            <select name="status" class="form-select" style="max-width: 180px;" aria-label="Filter ketersediaan menu">
+                <option value="">Semua Status</option>
+                <option value="tersedia"<?= $statusFilter === 'tersedia' ? ' selected' : '' ?>>Tersedia</option>
+                <option value="habis"<?= $statusFilter === 'habis' ? ' selected' : '' ?>>Habis</option>
+            </select>
             <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama menu, deskripsi, atau toko...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $keyword !== ''): ?>
+            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $statusFilter !== '' || $keyword !== ''): ?>
             <a href="menu.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
@@ -222,6 +239,7 @@ include '../../app/views/layout/sidebar.php';
                                     <input type="hidden" name="id" value="<?= $mid ?>">
                                     <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
                                     <input type="hidden" name="return_kategori" value="<?= $kategoriFilter ?>">
+                                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                     <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                     <input type="hidden" name="return_page" value="<?= $page ?>">
                                     <button type="submit"

@@ -27,6 +27,7 @@ try {
     $query = ['success' => 'availability'];
     $returnToko = filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT);
     $returnKategori = filter_input(INPUT_POST, 'return_kategori', FILTER_VALIDATE_INT);
+    $returnStatus = post_text('return_status', 20, false);
     $returnQ = post_text('return_q', 100, false);
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
 
@@ -35,6 +36,9 @@ try {
     }
     if ($returnKategori && $returnKategori > 0) {
         $query['kategori'] = $returnKategori;
+    }
+    if (in_array($returnStatus, ['tersedia', 'habis'], true)) {
+        $query['status'] = $returnStatus;
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;
