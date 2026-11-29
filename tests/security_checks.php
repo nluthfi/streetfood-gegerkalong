@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/security.php';
+require_once __DIR__ . '/../admin/pesanan/_filters.php';
 
 function check_true(bool $condition, string $label): void
 {
@@ -125,5 +126,26 @@ check_true(validate_new_user_input('valid_user', 'password123', 'kurir', null) =
 check_true(validate_new_user_input('owner_1', 'password123', 'toko', null) === 'toko', 'requires store id for toko role');
 check_true(validate_new_user_input('owner_1', 'password123', 'toko', 3) === null, 'accepts valid toko user');
 check_true(validate_new_user_input('admin_2', 'password123', 'admin', null) === null, 'accepts valid admin user');
+
+// Password length, date validator, CSV formula neutralization, and order filters
+check_true(validate_password_rules('1234567') === 'length', 'validate_password_rules rejects < 8 chars');
+check_true(validate_password_rules(str_repeat('x', 73)) === 'length', 'validate_password_rules rejects > 72 bytes');
+check_true(validate_password_rules('secret123') === null, 'validate_password_rules accepts valid password');
+
+check_true(validate_date_ymd('2026-11-29') === '2026-11-29', 'validate_date_ymd accepts valid date');
+check_true(validate_date_ymd('2026-02-30') === '', 'validate_date_ymd rejects impossible calendar date');
+check_true(validate_date_ymd('invalid') === '', 'validate_date_ymd rejects malformed date');
+
+check_true(csv_safe_cell('=SUM(A1:A2)') === "'=SUM(A1:A2)", 'csv_safe_cell prefixes =');
+check_true(csv_safe_cell('+cmd') === "'+cmd", 'csv_safe_cell prefixes +');
+check_true(csv_safe_cell('-100') === "'-100", 'csv_safe_cell prefixes -');
+check_true(csv_safe_cell('@evil') === "'@evil", 'csv_safe_cell prefixes @');
+check_true(csv_safe_cell("\tcell") === "'\tcell", 'csv_safe_cell prefixes tab');
+check_true(csv_safe_cell("Mie\nYamin") === 'Mie Yamin', 'csv_safe_cell normalizes newlines');
+
+$orderFilters = build_order_filters(5, ['status' => 'dikirim', 'dari' => '2026-11-29', 'sampai' => '2026-11-01', 'q' => '#42']);
+check_true($orderFilters['dari'] === '2026-11-01' && $orderFilters['sampai'] === '2026-11-29', 'build_order_filters swaps inverted dates');
+check_true($orderFilters['types'] === 'isssisss', 'build_order_filters builds expected parameter types');
+check_true($orderFilters['params'][0] === 5 && $orderFilters['params'][4] === 42, 'build_order_filters scopes store and parses #id');
 
 echo "All security and validation checks passed.\n";

@@ -81,6 +81,22 @@ try {
     $matched = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     db_check_true(count($matched) < count($ids), 'cross-store menu IDs are excluded when scoped by id_toko');
 
+    // 3b. Menu availability toggle & checkout exclusion
+    $availCheck = $db->prepare('SELECT id_menu FROM menu WHERE id_menu = ? AND id_toko = ? AND is_available = 1');
+    $toggleMenu = $db->prepare('UPDATE menu SET is_available = ? WHERE id_menu = ?');
+    $zero = 0;
+    $one = 1;
+    $toggleMenu->bind_param('ii', $zero, $menuId);
+    $toggleMenu->execute();
+    $availCheck->bind_param('ii', $menuId, $storeId);
+    $availCheck->execute();
+    db_check_true($availCheck->get_result()->num_rows === 0, 'sold-out menu is excluded when filtering is_available = 1');
+    $toggleMenu->bind_param('ii', $one, $menuId);
+    $toggleMenu->execute();
+    $availCheck->bind_param('ii', $menuId, $storeId);
+    $availCheck->execute();
+    db_check_true($availCheck->get_result()->num_rows === 1, 'restored menu reappears when is_available = 1');
+
     // 4. Transactional order creation with delivery partner & payment method, lookup & status transitions
     $qty = 3;
     $expectedTotal = $menuPrice * $qty;
