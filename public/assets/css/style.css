@@ -8,6 +8,7 @@
 
 :root {
     --bg: #0f1623;
+    --sidebar: #162035;
     --card: #1a2540;
     --card-hover: #1f2d4e;
     --border: #263354;
@@ -16,7 +17,7 @@
     --green: #22c55e;
     --red: #ef4444;
     --text: #e8edf8;
-    --text-muted: #7a8aaa;
+    --text-muted: #94a3b8;
     --blue: #3b82f6;
     --radius: 16px;
     --topbar: #111d30;
@@ -787,37 +788,6 @@ body {
     .filter-panel {
         width: 100vw;
     }
-}
-
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-:root {
-    --bg: #0f1623;
-    --sidebar: #162035;
-    --card: #1a2540;
-    --card-hover: #1f2d4e;
-    --border: #263354;
-    --accent: #f0a500;
-    --accent2: #e05c2a;
-    --green: #22c55e;
-    --red: #ef4444;
-    --text: #e8edf8;
-    --text-muted: #7a8aaa;
-    --blue: #3b82f6;
-    --radius: 16px;
-}
-
-body {
-    font-family: "Plus Jakarta Sans", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
 }
 
 /* TOPBAR */
@@ -1633,6 +1603,11 @@ body {
 
 .btn-checkout:hover {
     background: #e09800;
+}
+
+.btn-checkout:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 /* REVIEWS */
@@ -2646,6 +2621,52 @@ body {
 @media (max-width: 640px) {
     .store-closed-banner {
         margin: 12px 16px 0;
+    }
+
+    .checkout-wrap,
+    .track-wrap {
+        margin: 20px auto 48px;
+        padding: 0 14px;
+    }
+
+    .checkout-card,
+    .track-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+    }
+
+    .checkout-item {
+        gap: 10px;
+        align-items: flex-start;
+    }
+
+    .checkout-item-thumb {
+        width: 54px;
+        height: 54px;
+    }
+
+    .checkout-actions {
+        flex-direction: column;
+    }
+
+    .checkout-actions a,
+    .checkout-actions button {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .track-stepper {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .track-meta-row {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .track-meta-row span:last-child,
+    .track-meta-row strong:last-child {
+        text-align: left;
     }
 }
 
