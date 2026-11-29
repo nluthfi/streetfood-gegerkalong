@@ -13,13 +13,13 @@ Aplikasi web direktori kuliner, pemesanan, dan manajemen UMKM street food di kaw
 - **Lacak Status Pesanan (`public/cek_pesanan.php`)**: Pelanggan dapat memantau progres pesanan (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`) beserta metode pembayaran dan mitra pengiriman menggunakan ID pesanan dan nomor telepon pemesan (mendukung format `08...` maupun `62...`).
 
 ### 2. Panel Admin & Pemilik Toko (`admin/`)
-- **Autentikasi & Multi-User (`admin/auth/`)**: Login berbasis peran (`admin` platform & `toko` pemilik UMKM) dengan verifikasi hash password (`password_verify`), regenerasi ID sesi, perlindungan CSRF, rate limiting persisten, halaman ubah password, serta manajemen akun multi-user (`admin/auth/users.php`).
+- **Autentikasi & Multi-User (`admin/auth/`)**: Login berbasis peran (`admin` platform & `toko` pemilik UMKM) dengan verifikasi hash password (`password_verify`), regenerasi ID sesi, sinkronisasi status `is_active` per request, perlindungan CSRF, rate limiting persisten, halaman ubah password, serta manajemen akun multi-user + reset password (`admin/auth/users.php`).
 - **Dashboard (`admin/dashboard.php`)**: Ringkasan pesanan baru/aktif, total pendapatan (tidak termasuk pesanan dibatalkan), total ulasan, serta katalog toko/menu (otomatis ter-scope ke toko milik akun `toko`).
-- **Manajemen Pesanan (`admin/pesanan/`)**: Filter berdasarkan tab status (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`), pencarian ID/pemesan/telepon/toko, modal rincian item pesanan, penetapan mitra pengiriman, dan pembaruan status pesanan.
+- **Manajemen Pesanan (`admin/pesanan/`)**: Filter tab status (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`), filter rentang tanggal (`dari`/`sampai`), ringkasan omzet terfilter, ekspor CSV (`export_csv.php`), pencarian ID/pemesan/telepon/toko, modal rincian item pesanan, penetapan mitra pengiriman, dan pembaruan status pesanan.
 - **Moderasi Ulasan (`admin/ulasan/`)**: Filter ulasan berdasarkan rating, toko, dan kata kunci, melihat distribusi rating, serta menghapus ulasan dengan pembaruan otomatis rata-rata `toko.rating`.
 - **Manajemen Katalog & Master Data**:
   - `admin/toko/`: CRUD toko (jam buka/tutup, lokasi, status halal, foto outlet, relasi mitra & metode pembayaran).
-  - `admin/menu/`: CRUD menu (harga, deskripsi, kategori, toko, tag rasa, foto lokal/URL, serta endpoint `ajax_menu.php`).
+  - `admin/menu/`: CRUD menu (harga, deskripsi, kategori, toko, tag rasa, foto lokal/URL, serta status & toggle cepat ketersediaan `is_available`).
   - `admin/kategori/`, `admin/mitra/`, `admin/bayar/`: Pengelolaan kategori makanan, mitra pengiriman, dan metode pembayaran lengkap dengan validasi relasi sebelum penghapusan.
 
 ---
@@ -97,9 +97,10 @@ Beberapa perlindungan yang diterapkan pada repositori ini:
 - **Upload Gambar Tervalidasi**: Pemeriksaan ukuran maksimal 2 MB, MIME type via `finfo`, serta validasi `getimagesize` (`jpg`, `png`, `webp`).
 - **Pembatasan Akses Direktori**: Apache vhost memblokir akses langsung ke `app/`, `database/`, `docker/`, dan `.git`.
 
-Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi serta integrasi database secara lokal:
+Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi, integrasi database, serta HTTP end-to-end secara lokal:
 ```bash
 find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
 php tests/security_checks.php
 DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php tests/db_integration_checks.php
+DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php tests/http_e2e_checks.php
 ```

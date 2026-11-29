@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan status ketersediaan menu (`menu.is_available`) via `database/migrations/2026_11_29_menu_availability.sql`, toggle cepat di `admin/menu/menu.php` (`admin/menu/toggle_availability.php`), kontrol di form tambah/edit menu, penanda *Habis* & sinkronisasi keranjang di `public/page_menu.php`, serta penegakan `is_available = 1` di `public/checkout.php` & `public/process_order.php`.
+- **Feat:** Tambahkan filter rentang tanggal (`dari`/`sampai`), ringkasan penjualan terfilter, dan ekspor laporan CSV aman anti formula-injection (`admin/pesanan/export_csv.php`, `admin/pesanan/_filters.php`, `csv_safe_cell()`).
+- **Feat & Security:** Tambahkan reset password akun oleh Admin di `admin/auth/users.php` & `admin/auth/proses_user.php`, serta verifikasi live `is_active`, `role`, dan `id_toko` pada setiap request di `require_admin()`.
+- **Cleanup:** Hapus endpoint mati `admin/menu/ajax_menu.php` yang tidak memiliki caller.
+- **CI & Tests:** Tambahkan suite uji HTTP end-to-end terautentikasi `tests/http_e2e_checks.php` (checkout → pesanan → toggle ketersediaan → update status `dikirim` → cek pesanan → ekspor CSV → reset password → eviksi sesi nonaktif) ke `.github/workflows/ci.yml`, dan perluas `tests/security_checks.php` & `tests/db_integration_checks.php`.
 - **Feat:** Tambahkan sistem peran multi-tenant (`admin` dan `toko` / Pemilik Toko UMKM) lewat kolom `users.role`, `users.id_toko`, `users.is_active` (`database/db_streetfood.sql` + `database/migrations/2026_11_29_roles_and_delivery.sql`) serta scoping otomatis pada `admin/dashboard.php`, `admin/toko/edit_toko.php`, `admin/menu/*`, dan `admin/pesanan/*`.
 - **Feat:** Tambahkan halaman manajemen akun multi-user `admin/auth/users.php` & `admin/auth/proses_user.php` (buat akun admin/toko, aktif/nonaktifkan akun dengan guard admin terakhir).
 - **Feat:** Tambahkan pilihan metode pembayaran (`id_metode`) dan mitra pengiriman (`id_mitra`) pada `public/checkout.php` & `public/process_order.php`, penetapan mitra di `admin/pesanan/`, serta status `'dikirim'` (stepper 4 tahap) di `public/cek_pesanan.php` & `public/order_success.php`.
