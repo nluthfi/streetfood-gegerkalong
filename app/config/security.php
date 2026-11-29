@@ -197,6 +197,27 @@ function validate_password_change(
     return null;
 }
 
+/**
+ * Validates new admin or store-owner account creation inputs and returns an error key or null.
+ */
+function validate_new_user_input(string $username, string $password, string $role, ?int $storeId): ?string
+{
+    if (!preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $username)) {
+        return 'username';
+    }
+    if (mb_strlen($password, 'UTF-8') < 8 || strlen($password) > 72) {
+        return 'password';
+    }
+    if (!in_array($role, ['admin', 'toko'], true)) {
+        return 'role';
+    }
+    if ($role === 'toko' && ($storeId === null || $storeId < 1)) {
+        return 'toko';
+    }
+
+    return null;
+}
+
 function rate_limit_path(string $bucket, ?string $dir = null): string
 {
     // shortcut: rate limit state stored in local temp files per REMOTE_ADDR, move to Redis/DB table when multi-node
