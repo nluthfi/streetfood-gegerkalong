@@ -1,4 +1,6 @@
 <?php
+require_once '../../app/config/app.php';
+require_admin(['admin']);
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/alerts.php';

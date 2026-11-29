@@ -1,6 +1,6 @@
 <?php
 require '../../app/config/security.php';
-require_admin();
+require_admin(['admin']);
 verify_csrf();
 require '../../app/config/database.php';
 

@@ -63,7 +63,36 @@ function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = nul
     return $now >= $buka && $now <= $tutup;
 }
 
-function require_admin(): void
+function current_user_role(): string
+{
+    return ($_SESSION['role'] ?? '') === 'toko' ? 'toko' : 'admin';
+}
+
+function current_user_store_id(): ?int
+{
+    if (current_user_role() !== 'toko') {
+        return null;
+    }
+
+    $storeId = (int) ($_SESSION['id_toko'] ?? 0);
+    return $storeId > 0 ? $storeId : null;
+}
+
+function is_super_admin(): bool
+{
+    return current_user_role() === 'admin';
+}
+
+function can_access_store(int $storeId): bool
+{
+    $scopeId = current_user_store_id();
+    return $scopeId === null || ($storeId > 0 && $scopeId === $storeId);
+}
+
+/**
+ * Ensures an authenticated user session exists and matches one of allowedRoles.
+ */
+function require_admin(array $allowedRoles = ['admin', 'toko']): void
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {
         start_secure_session();
@@ -71,6 +100,22 @@ function require_admin(): void
 
     if (empty($_SESSION['login'])) {
         header('Location: ' . app_url('admin/auth/login.php'));
+        exit;
+    }
+
+    $role = current_user_role();
+    if ($role === 'toko' && current_user_store_id() === null) {
+        $_SESSION = [];
+        header('Location: ' . app_url('admin/auth/login.php?error=inactive'));
+        exit;
+    }
+
+    if (!in_array($role, $allowedRoles, true)) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            http_response_code(403);
+            exit('Akses ditolak.');
+        }
+        header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
         exit;
     }
 }

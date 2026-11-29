@@ -11,6 +11,7 @@ if (!empty($_SESSION['login'])) {
 $errorMessages = [
     'invalid' => 'Username atau password salah. Silakan coba lagi.',
     'rate' => 'Terlalu banyak percobaan login. Silakan tunggu 15 menit lagi.',
+    'inactive' => 'Akun ini sedang dinonaktifkan atau belum terhubung ke toko.',
 ];
 $errorCode = (string) ($_GET['error'] ?? '');
 $errorMessage = $errorMessages[$errorCode] ?? '';

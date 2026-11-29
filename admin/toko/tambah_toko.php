@@ -1,6 +1,6 @@
 <?php
 require_once '../../app/config/security.php';
-require_admin();
+require_admin(['admin']);
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
 

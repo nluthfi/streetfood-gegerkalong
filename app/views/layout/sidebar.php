@@ -1,21 +1,35 @@
 <?php
 $currentScript = $_SERVER['SCRIPT_NAME'] ?? '';
-$navItems = [
-    ['url' => 'admin/dashboard.php', 'match' => '/admin/dashboard.php', 'icon' => 'fa-house', 'label' => 'Dashboard'],
-    ['url' => 'admin/kategori/kategori.php', 'match' => '/admin/kategori/', 'icon' => 'fa-grip', 'label' => 'Kategori'],
-    ['url' => 'admin/mitra/mitra.php', 'match' => '/admin/mitra/', 'icon' => 'fa-building-columns', 'label' => 'Mitra'],
-    ['url' => 'admin/bayar/bayar.php', 'match' => '/admin/bayar/', 'icon' => 'fa-money-bill-wave', 'label' => 'Metode Pembayaran'],
-    ['url' => 'admin/pesanan/pesanan.php', 'match' => '/admin/pesanan/', 'icon' => 'fa-receipt', 'label' => 'Pesanan'],
-    ['url' => 'admin/ulasan/ulasan.php', 'match' => '/admin/ulasan/', 'icon' => 'fa-star', 'label' => 'Ulasan'],
-    ['url' => 'admin/toko/toko.php', 'match' => '/admin/toko/', 'icon' => 'fa-store', 'label' => 'Toko'],
-    ['url' => 'admin/menu/menu.php', 'match' => '/admin/menu/', 'icon' => 'fa-clipboard-list', 'label' => 'Menu'],
-    ['url' => 'admin/auth/ubah_password.php', 'match' => '/admin/auth/ubah_password.php', 'icon' => 'fa-key', 'label' => 'Ubah Password'],
-];
+$isSuperAdmin = is_super_admin();
+$userStoreId = current_user_store_id();
+
+if ($isSuperAdmin) {
+    $navItems = [
+        ['url' => 'admin/dashboard.php', 'match' => '/admin/dashboard.php', 'icon' => 'fa-house', 'label' => 'Dashboard'],
+        ['url' => 'admin/kategori/kategori.php', 'match' => '/admin/kategori/', 'icon' => 'fa-grip', 'label' => 'Kategori'],
+        ['url' => 'admin/mitra/mitra.php', 'match' => '/admin/mitra/', 'icon' => 'fa-building-columns', 'label' => 'Mitra'],
+        ['url' => 'admin/bayar/bayar.php', 'match' => '/admin/bayar/', 'icon' => 'fa-money-bill-wave', 'label' => 'Metode Pembayaran'],
+        ['url' => 'admin/pesanan/pesanan.php', 'match' => '/admin/pesanan/', 'icon' => 'fa-receipt', 'label' => 'Pesanan'],
+        ['url' => 'admin/ulasan/ulasan.php', 'match' => '/admin/ulasan/', 'icon' => 'fa-star', 'label' => 'Ulasan'],
+        ['url' => 'admin/toko/toko.php', 'match' => '/admin/toko/', 'icon' => 'fa-store', 'label' => 'Toko'],
+        ['url' => 'admin/menu/menu.php', 'match' => '/admin/menu/', 'icon' => 'fa-clipboard-list', 'label' => 'Menu'],
+        ['url' => 'admin/auth/users.php', 'match' => '/admin/auth/users.php', 'icon' => 'fa-users-gear', 'label' => 'Kelola Akun'],
+        ['url' => 'admin/auth/ubah_password.php', 'match' => '/admin/auth/ubah_password.php', 'icon' => 'fa-key', 'label' => 'Ubah Password'],
+    ];
+} else {
+    $navItems = [
+        ['url' => 'admin/dashboard.php', 'match' => '/admin/dashboard.php', 'icon' => 'fa-house', 'label' => 'Dashboard'],
+        ['url' => 'admin/toko/edit_toko.php?id=' . (int) $userStoreId, 'match' => '/admin/toko/', 'icon' => 'fa-store', 'label' => 'Toko Saya'],
+        ['url' => 'admin/menu/menu.php', 'match' => '/admin/menu/', 'icon' => 'fa-clipboard-list', 'label' => 'Menu'],
+        ['url' => 'admin/pesanan/pesanan.php', 'match' => '/admin/pesanan/', 'icon' => 'fa-receipt', 'label' => 'Pesanan'],
+        ['url' => 'admin/auth/ubah_password.php', 'match' => '/admin/auth/ubah_password.php', 'icon' => 'fa-key', 'label' => 'Ubah Password'],
+    ];
+}
 ?>
 <header class="admin-topbar">
     <a class="admin-brand" href="<?= app_url('admin/dashboard.php') ?>">
         <span class="admin-brand-icon">🍜</span>
-        <span class="admin-brand-text">STREET FOOD<small>GEGERKALONG</small></span>
+        <span class="admin-brand-text">STREET FOOD<small><?= e($_SESSION['username'] ?? 'GEGERKALONG') ?> · <?= $isSuperAdmin ? 'Admin' : 'Pemilik Toko' ?></small></span>
     </a>
 
     <nav class="admin-nav" aria-label="Navigasi admin">

@@ -1,6 +1,6 @@
 <?php
 require '../../app/config/security.php';
-require_admin();
+require_admin(['admin']);
 require '../../app/config/database.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
