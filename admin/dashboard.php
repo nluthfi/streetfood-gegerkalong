@@ -9,12 +9,17 @@ include '../app/config/database.php';
 
 $storeScopeId = current_user_store_id();
 $storeName = '';
+$storePaused = false;
+$storeIsOpen = null;
 
 if ($storeScopeId !== null) {
-    $storeStmt = $koneksi->prepare('SELECT nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
+    $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
     $storeStmt->bind_param('i', $storeScopeId);
     $storeStmt->execute();
-    $storeName = (string) ($storeStmt->get_result()->fetch_assoc()['nama_toko'] ?? 'Toko Saya');
+    $storeRow = $storeStmt->get_result()->fetch_assoc() ?: [];
+    $storeName = (string) ($storeRow['nama_toko'] ?? 'Toko Saya');
+    $storePaused = (int) ($storeRow['is_paused'] ?? 0) === 1;
+    $storeIsOpen = is_store_open($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null, null, $storePaused);
 
     $statsStmt = $koneksi->prepare("
         SELECT
@@ -87,19 +92,33 @@ $statusMeta = [
     'selesai' => ['label' => 'Selesai', 'class' => 'order-status-selesai'],
     'dibatalkan' => ['label' => 'Dibatalkan', 'class' => 'order-status-dibatalkan'],
 ];
+$successMessages = [
+    'store_status' => 'Status operasional toko berhasil diperbarui.',
+];
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
 ];
 ?>
 
 <main class="main-content dashboard-page">
-    <?php render_admin_alerts([], $errorMessages); ?>
+    <?php render_admin_alerts($successMessages, $errorMessages); ?>
 
     <section class="dashboard-hero">
         <div class="dashboard-hero-inner">
             <div>
                 <h1><?= $storeScopeId !== null ? e($storeName) : 'Dashboard Admin' ?></h1>
                 <p><?= $storeScopeId !== null ? 'Kelola menu, profil toko, dan pesanan masuk untuk toko Anda' : 'Kelola data Street Food Gegerkalong, pesanan masuk, dan katalog kuliner' ?></p>
+                <?php if ($storeScopeId !== null): ?>
+                <div class="mt-2">
+                    <?php if ($storePaused): ?>
+                    <span class="order-status-badge order-status-dibatalkan">Tutup Sementara (Tidak Menerima Pesanan)</span>
+                    <?php elseif ($storeIsOpen === true): ?>
+                    <span class="order-status-badge order-status-selesai">Toko Sedang Buka</span>
+                    <?php elseif ($storeIsOpen === false): ?>
+                    <span class="order-status-badge order-status-baru">Tutup (Di Luar Jam Operasional)</span>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
             <div class="dashboard-quick-actions">
                 <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
@@ -107,6 +126,15 @@ $errorMessages = [
                     Kelola Pesanan<?= (int) $orderStats['pesanan_baru'] > 0 ? ' (' . (int) $orderStats['pesanan_baru'] . ' Baru)' : '' ?>
                 </a>
                 <?php if ($storeScopeId !== null): ?>
+                <form action="<?= app_url('admin/toko/toggle_pause.php') ?>" method="POST" style="display:inline">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $storeScopeId ?>">
+                    <input type="hidden" name="return_to" value="dashboard">
+                    <button type="submit" class="btn-hero-secondary">
+                        <i class="fa-solid <?= $storePaused ? 'fa-play' : 'fa-pause' ?>" aria-hidden="true"></i>
+                        <?= $storePaused ? 'Buka Toko Kembali' : 'Tutup Toko Sementara' ?>
+                    </button>
+                </form>
                 <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId) ?>" class="btn-hero-secondary">
                     <i class="fa-solid fa-store" aria-hidden="true"></i>
                     Edit Toko Saya

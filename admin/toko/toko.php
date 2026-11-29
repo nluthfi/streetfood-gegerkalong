@@ -116,6 +116,7 @@ $successMessages = [
     'tambah' => 'Data toko berhasil ditambahkan.',
     'edit' => 'Data toko berhasil diperbarui.',
     'hapus' => 'Data toko berhasil dihapus.',
+    'pause' => 'Status operasional toko berhasil diperbarui.',
 ];
 $errorMessages = [
     'used' => 'Toko tidak dapat dihapus karena masih memiliki menu, ulasan, atau riwayat pesanan.',
@@ -197,7 +198,24 @@ include '../../app/views/layout/sidebar.php';
                                 </span>
                                 <?php endif; ?>
                             </td>
-                            <td><?= e($jamBuka) ?> – <?= e($jamTutup) ?></td>
+                            <td>
+                                <div><?= e($jamBuka) ?> – <?= e($jamTutup) ?></div>
+                                <form action="toggle_pause.php" method="POST" class="mt-1">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id" value="<?= $tid ?>">
+                                    <input type="hidden" name="return_halal" value="<?= e($halalFilter) ?>">
+                                    <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+                                    <input type="hidden" name="return_page" value="<?= $page ?>">
+                                    <?php $isPaused = (int) ($row['is_paused'] ?? 0) === 1; ?>
+                                    <button type="submit"
+                                        class="order-status-badge <?= $isPaused ? 'order-status-dibatalkan' : 'order-status-selesai' ?> border-0"
+                                        style="cursor:pointer"
+                                        title="Klik untuk tutup sementara atau aktifkan kembali"
+                                        aria-label="Ubah status operasional <?= e($row['nama_toko']) ?> (saat ini <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>)">
+                                        <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>
+                                    </button>
+                                </form>
+                            </td>
                             <td>
                                 <span class="badge <?= e($halalInfo['badge']) ?>"><?= e($halalInfo['label']) ?></span>
                             </td>

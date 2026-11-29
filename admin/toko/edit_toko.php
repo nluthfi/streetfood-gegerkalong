@@ -107,6 +107,13 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-4">
+                    <label class="checkbox-card">
+                        <input type="checkbox" name="is_paused" value="1" <?= (int) ($toko['is_paused'] ?? 0) === 1 ? 'checked' : '' ?>>
+                        <span>Tutup toko sementara (tolak pesanan baru)</span>
+                    </label>
+                </div>
+
+                <div class="mb-4">
                     <label for="status_halal" class="form-label">Status Halal</label>
                     <select id="status_halal" name="status_halal" class="form-select" required>
                         <option value="tersertifikasi" <?= $toko['status_halal'] === 'tersertifikasi' ? 'selected' : '' ?>>
