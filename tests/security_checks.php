@@ -75,6 +75,20 @@ check_true(is_store_open('08:00:00', '21:00:00', '21:00') === true, 'is_store_op
 check_true(is_store_open('08:00:00', '21:00:00', '21:01') === false, 'is_store_open closed after closing');
 check_true(is_store_open('18:00:00', '02:00:00', '01:30') === true, 'is_store_open overnight open after midnight');
 check_true(is_store_open('18:00:00', '02:00:00', '10:00') === false, 'is_store_open overnight closed daytime');
+check_true(is_store_open('08:00:00', '21:00:00', '12:00', true) === false, 'is_store_open returns false when paused');
+check_true(is_store_open(null, null, '12:00', true) === false, 'is_store_open returns false when paused even without hours');
+
+check_true(store_closed_reason('08:00:00', '21:00:00', false, '12:00') === null, 'store_closed_reason null when open');
+check_true(store_closed_reason(null, null, false, '12:00') === null, 'store_closed_reason null when hours unset and not paused');
+check_true(
+    str_contains((string) store_closed_reason('08:00:00', '21:00:00', true, '12:00'), 'tutup sementara'),
+    'store_closed_reason reports paused status'
+);
+$closedHourMsg = (string) store_closed_reason('08:30:00', '21:30:00', false, '22:00');
+check_true(
+    str_contains($closedHourMsg, '08:30') && str_contains($closedHourMsg, '08:30 – 21:30'),
+    'store_closed_reason includes next opening time and operating window'
+);
 
 // IP-scoped file-backed rate limiting survives session resets
 $rlDir = sys_get_temp_dir() . '/sf_rl_test_' . bin2hex(random_bytes(4));

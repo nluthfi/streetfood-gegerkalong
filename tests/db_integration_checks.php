@@ -146,6 +146,39 @@ try {
     $updateStmt->execute();
     db_check_true($db->affected_rows === 1, 'order status transition to dikirim updates row');
 
+    // 4b. Store pause flag round-trip and top-selling menu aggregation (excluding dibatalkan)
+    $pauseStmt = $db->prepare('UPDATE toko SET is_paused = ? WHERE id_toko = ?');
+    $pauseStmt->bind_param('ii', $one, $storeId);
+    $pauseStmt->execute();
+    $pauseRead = $db->prepare('SELECT is_paused FROM toko WHERE id_toko = ?');
+    $pauseRead->bind_param('i', $storeId);
+    $pauseRead->execute();
+    db_check_true((int) $pauseRead->get_result()->fetch_assoc()['is_paused'] === 1, 'toko.is_paused persists pause flag');
+    $pauseStmt->bind_param('ii', $zero, $storeId);
+    $pauseStmt->execute();
+
+    $cancelQty = 99;
+    $cancelTotal = $menuPrice * $cancelQty;
+    $statusCancel = 'dibatalkan';
+    $orderStmt->bind_param('iiisssis', $storeId, $mitraId, $metodeId, $customer, $phone, $notes, $cancelTotal, $statusCancel);
+    $orderStmt->execute();
+    $cancelledOrderId = (int) $db->insert_id;
+    $detailStmt->bind_param('iisiii', $cancelledOrderId, $menuId, $menuRow['nama_menu'], $menuPrice, $cancelQty, $cancelTotal);
+    $detailStmt->execute();
+
+    $aggStmt = $db->prepare(
+        "SELECT COALESCE(SUM(dp.jumlah), 0) AS qty_sold
+         FROM detail_pesanan dp
+         JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+         WHERE p.status <> 'dibatalkan' AND dp.id_pesanan IN (?, ?)"
+    );
+    $aggStmt->bind_param('ii', $orderId, $cancelledOrderId);
+    $aggStmt->execute();
+    db_check_true(
+        (int) $aggStmt->get_result()->fetch_assoc()['qty_sold'] === $qty,
+        'top-selling menu aggregation excludes dibatalkan orders'
+    );
+
     // 5. Multi-role users & store-owner account creation round-trip
     $userRow = $db->query("SELECT id_user, role, is_active FROM users WHERE role = 'admin' ORDER BY id_user ASC LIMIT 1")->fetch_assoc();
     db_check_true(is_array($userRow) && (int) $userRow['is_active'] === 1, 'seed database contains active admin user');

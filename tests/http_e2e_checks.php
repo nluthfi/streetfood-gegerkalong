@@ -272,6 +272,75 @@ try {
     $forbiddenUsers = http_request($baseUrl . '/admin/auth/users.php', null, $ownerJar);
     e2e_true($forbiddenUsers['status'] === 302 && str_contains($forbiddenUsers['location'], 'error=forbidden'), 'store owner blocked from admin/auth/users.php');
 
+    // 3b. Store owner dashboard analytics, menu availability filter, and store pause enforcement
+    $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    e2e_true(
+        $ownerDash['status'] === 200
+            && str_contains($ownerDash['body'], 'Menu Terlaris')
+            && str_contains($ownerDash['body'], 'Tutup Toko Sementara'),
+        'store owner dashboard shows top-selling menu analytics and pause button'
+    );
+    $dashCsrf = extract_csrf($ownerDash['body'], 'admin/dashboard.php');
+
+    $pauseRes = http_request(
+        $baseUrl . '/admin/toko/toggle_pause.php',
+        ['csrf_token' => $dashCsrf, 'id' => (string) $storeId, 'return_to' => 'dashboard'],
+        $ownerJar
+    );
+    e2e_true($pauseRes['status'] === 302 && str_contains($pauseRes['location'], 'success=store_status'), 'store owner pauses store');
+
+    $pausedStorePage = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
+    e2e_true($pausedStorePage['status'] === 200 && str_contains($pausedStorePage['body'], 'Tutup Sementara'), 'storefront displays Tutup Sementara when paused');
+
+    $pausedCheckout = http_request(
+        $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
+        null,
+        $customerJar
+    );
+    e2e_true($pausedCheckout['status'] === 400 && str_contains($pausedCheckout['body'], 'tutup sementara'), 'checkout rejects paused store');
+
+    $pausedOrderPost = http_request(
+        $baseUrl . '/public/process_order.php',
+        [
+            'csrf_token' => $checkoutCsrf,
+            'id_toko' => (string) $storeId,
+            'cart' => $cartPayload,
+            'nama' => 'Pelanggan E2E',
+            'telepon' => '081234567890',
+        ],
+        $customerJar
+    );
+    e2e_true($pausedOrderPost['status'] === 400 && str_contains($pausedOrderPost['body'], 'tutup sementara'), 'process_order rejects paused store');
+
+    $unpauseRes = http_request(
+        $baseUrl . '/admin/toko/toggle_pause.php',
+        ['csrf_token' => $dashCsrf, 'id' => (string) $storeId, 'return_to' => 'dashboard'],
+        $ownerJar
+    );
+    e2e_true($unpauseRes['status'] === 302 && str_contains($unpauseRes['location'], 'success=store_status'), 'store owner reopens paused store');
+
+    // Verify closed operating hours also reject checkout with next opening time
+    $tz = new DateTimeZone('Asia/Jakarta');
+    $nowJakarta = new DateTimeImmutable('now', $tz);
+    $closedStart = $nowJakarta->modify('+2 hours')->format('H:i:00');
+    $closedEnd = $nowJakarta->modify('+3 hours')->format('H:i:00');
+    $closeHoursStmt = $db->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ? WHERE id_toko = ?');
+    $closeHoursStmt->bind_param('ssi', $closedStart, $closedEnd, $storeId);
+    $closeHoursStmt->execute();
+    $closedHoursCheckout = http_request(
+        $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
+        null,
+        $customerJar
+    );
+    e2e_true(
+        $closedHoursCheckout['status'] === 400 && str_contains($closedHoursCheckout['body'], 'Buka kembali pukul ' . substr($closedStart, 0, 5)),
+        'checkout rejects orders outside operating hours with next opening time'
+    );
+    $openStoreStmt->execute();
+
+    $availFilterRes = http_request($baseUrl . '/admin/menu/menu.php?status=tersedia', null, $ownerJar);
+    e2e_true($availFilterRes['status'] === 200, 'admin/menu/menu.php availability filter returns 200');
+
     $ownerOrders = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
     e2e_true($ownerOrders['status'] === 200 && str_contains($ownerOrders['body'], '#' . $createdOrderId), 'store owner sees own store order');
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
