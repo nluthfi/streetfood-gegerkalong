@@ -48,3 +48,11 @@ jobs:
           DB_PASSWORD: root
           DB_NAME: db_streetfood
         run: php tests/db_integration_checks.php
+
+      - name: Authenticated HTTP end-to-end checks
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: db_streetfood
+        run: php tests/http_e2e_checks.php
