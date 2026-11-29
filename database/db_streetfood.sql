@@ -1266,6 +1266,7 @@ CREATE TABLE `toko` (
   `lokasi` text DEFAULT NULL,
   `jam_buka` time DEFAULT NULL,
   `jam_tutup` time DEFAULT NULL,
+  `is_paused` tinyint(1) NOT NULL DEFAULT 0,
   `status_halal` enum('tersertifikasi','belum tersertifikasi','non halal') DEFAULT NULL,
   `no_telepon` varchar(14) DEFAULT NULL,
   `rating` float DEFAULT NULL

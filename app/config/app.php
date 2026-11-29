@@ -43,8 +43,11 @@ function asset_url(string $path, string $directory): string
     return app_url('public/assets/images/' . trim($directory, '/') . '/' . rawurlencode($path));
 }
 
-function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = null): ?bool
+function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = null, bool $isPaused = false): ?bool
 {
+    if ($isPaused) {
+        return false;
+    }
     if (!$jamBuka || !$jamTutup) {
         return null;
     }
@@ -61,6 +64,24 @@ function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = nul
     }
 
     return $now >= $buka && $now <= $tutup;
+}
+
+/**
+ * Returns a human-readable closed/paused reason when a store cannot accept orders, or null when open.
+ */
+function store_closed_reason(?string $jamBuka, ?string $jamTutup, bool $isPaused = false, ?string $nowHm = null): ?string
+{
+    if ($isPaused) {
+        return 'Toko sedang tutup sementara oleh pemilik dan belum menerima pesanan baru.';
+    }
+
+    if (is_store_open($jamBuka, $jamTutup, $nowHm, false) === false) {
+        $buka = substr((string) $jamBuka, 0, 5);
+        $tutup = substr((string) $jamTutup, 0, 5);
+        return "Toko sedang tutup saat ini. Buka kembali pukul {$buka} WIB (jam operasional {$buka} – {$tutup} WIB).";
+    }
+
+    return null;
 }
 
 function current_user_role(): string
