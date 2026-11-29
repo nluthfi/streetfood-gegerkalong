@@ -86,5 +86,41 @@ if ($action === 'toggle') {
     exit;
 }
 
+if ($action === 'reset_password') {
+    try {
+        $targetId = post_int('id_user');
+    } catch (InvalidArgumentException) {
+        header('Location: users.php?error=notfound');
+        exit;
+    }
+
+    if ($targetId === (int) ($_SESSION['id_user'] ?? 0)) {
+        header('Location: users.php?error=self_reset');
+        exit;
+    }
+
+    $newPassword = (string) ($_POST['new_password'] ?? '');
+    if (validate_password_rules($newPassword) !== null) {
+        header('Location: users.php?error=password');
+        exit;
+    }
+
+    $stmt = $koneksi->prepare('SELECT id_user FROM users WHERE id_user = ? LIMIT 1');
+    $stmt->bind_param('i', $targetId);
+    $stmt->execute();
+    if (!$stmt->get_result()->fetch_assoc()) {
+        header('Location: users.php?error=notfound');
+        exit;
+    }
+
+    $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+    $upd = $koneksi->prepare('UPDATE users SET password = ? WHERE id_user = ?');
+    $upd->bind_param('si', $hash, $targetId);
+    $upd->execute();
+
+    header('Location: users.php?success=reset');
+    exit;
+}
+
 header('Location: users.php?error=notfound');
 exit;

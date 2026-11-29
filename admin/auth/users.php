@@ -17,6 +17,7 @@ $currentUserId = (int) ($_SESSION['id_user'] ?? 0);
 $successMessages = [
     'created' => 'Akun pengguna baru berhasil ditambahkan.',
     'toggled' => 'Status aktif akun berhasil diperbarui.',
+    'reset' => 'Password akun berhasil direset.',
 ];
 $errorMessages = [
     'username' => 'Username harus 3–50 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
@@ -25,6 +26,7 @@ $errorMessages = [
     'toko' => 'Pilih toko yang valid untuk akun Pemilik Toko.',
     'duplicate' => 'Username sudah digunakan oleh akun lain.',
     'self' => 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.',
+    'self_reset' => 'Gunakan halaman Ubah Password untuk mengganti password akun Anda sendiri.',
     'last_admin' => 'Minimal harus ada satu akun Admin platform yang aktif.',
     'notfound' => 'Akun tidak ditemukan.',
 ];
@@ -133,14 +135,20 @@ include '../../app/views/layout/sidebar.php';
                                 </td>
                                 <td>
                                     <?php if ($uid !== $currentUserId): ?>
-                                    <form action="proses_user.php" method="POST" style="display:inline">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="action" value="toggle">
-                                        <input type="hidden" name="id_user" value="<?= $uid ?>">
-                                        <button type="submit" class="btn btn-sm <?= $isActive ? 'btn-outline-danger' : 'btn-outline-success' ?>">
-                                            <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <form action="proses_user.php" method="POST" style="display:inline">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="toggle">
+                                            <input type="hidden" name="id_user" value="<?= $uid ?>">
+                                            <button type="submit" class="btn btn-sm <?= $isActive ? 'btn-outline-danger' : 'btn-outline-success' ?>">
+                                                <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
+                                            </button>
+                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                            data-bs-toggle="modal" data-bs-target="#resetPw<?= $uid ?>">
+                                            Reset Password
                                         </button>
-                                    </form>
+                                    </div>
                                     <?php else: ?>
                                     <span class="text-muted small">Akun Anda</span>
                                     <?php endif; ?>
@@ -154,6 +162,38 @@ include '../../app/views/layout/sidebar.php';
         </div>
     </div>
 </main>
+
+<?php foreach ($users as $u):
+    $uid = (int) $u['id_user'];
+    if ($uid === $currentUserId) {
+        continue;
+    }
+?>
+<div class="modal fade" id="resetPw<?= $uid ?>" tabindex="-1" aria-labelledby="resetPwTitle<?= $uid ?>" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="resetPwTitle<?= $uid ?>">Reset Password: <?= e($u['username']) ?></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <form action="proses_user.php" method="POST">
+                <div class="modal-body">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="reset_password">
+                    <input type="hidden" name="id_user" value="<?= $uid ?>">
+                    <label for="new_password_<?= $uid ?>" class="form-label">Password Baru</label>
+                    <input type="password" id="new_password_<?= $uid ?>" name="new_password" class="form-control"
+                        minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endforeach; ?>
 
 <script>
 (() => {

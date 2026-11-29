@@ -1,5 +1,9 @@
 <?php
 
+if (isset($koneksi) && $koneksi instanceof mysqli) {
+    return;
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 $host = getenv('DB_HOST') ?: 'localhost';

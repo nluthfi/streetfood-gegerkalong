@@ -98,14 +98,47 @@ function require_admin(array $allowedRoles = ['admin', 'toko']): void
         start_secure_session();
     }
 
-    if (empty($_SESSION['login'])) {
+    $userId = (int) ($_SESSION['id_user'] ?? 0);
+    if (empty($_SESSION['login']) || $userId < 1) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            http_response_code(403);
+            exit('Silakan login terlebih dahulu.');
+        }
         header('Location: ' . app_url('admin/auth/login.php'));
         exit;
     }
 
-    $role = current_user_role();
-    if ($role === 'toko' && current_user_store_id() === null) {
+    global $koneksi;
+    if (!($koneksi instanceof mysqli)) {
+        require __DIR__ . '/database.php';
+    }
+
+    $stmt = $koneksi->prepare('SELECT role, id_toko, is_active FROM users WHERE id_user = ? LIMIT 1');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $freshUser = $stmt->get_result()->fetch_assoc();
+
+    if (!$freshUser || (int) ($freshUser['is_active'] ?? 0) !== 1) {
         $_SESSION = [];
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            http_response_code(403);
+            exit('Akun tidak aktif.');
+        }
+        header('Location: ' . app_url('admin/auth/login.php?error=inactive'));
+        exit;
+    }
+
+    $role = ($freshUser['role'] ?? 'admin') === 'toko' ? 'toko' : 'admin';
+    $storeId = !empty($freshUser['id_toko']) ? (int) $freshUser['id_toko'] : null;
+    $_SESSION['role'] = $role;
+    $_SESSION['id_toko'] = $storeId;
+
+    if ($role === 'toko' && $storeId === null) {
+        $_SESSION = [];
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            http_response_code(403);
+            exit('Akun toko belum terhubung ke toko aktif.');
+        }
         header('Location: ' . app_url('admin/auth/login.php?error=inactive'));
         exit;
     }

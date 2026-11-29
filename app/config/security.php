@@ -173,6 +173,18 @@ function validate_phone(string $phone): string
 }
 
 /**
+ * Validates password length rules (8-72 bytes) and returns 'length' or null.
+ */
+function validate_password_rules(string $password): ?string
+{
+    if (mb_strlen($password, 'UTF-8') < 8 || strlen($password) > 72) {
+        return 'length';
+    }
+
+    return null;
+}
+
+/**
  * Validates admin password change rules and returns an error key or null when valid.
  */
 function validate_password_change(
@@ -184,7 +196,7 @@ function validate_password_change(
     if ($currentPassword === '' || !password_verify($currentPassword, $storedHash)) {
         return 'current';
     }
-    if (mb_strlen($newPassword, 'UTF-8') < 8 || strlen($newPassword) > 72) {
+    if (validate_password_rules($newPassword) !== null) {
         return 'length';
     }
     if (!hash_equals($newPassword, $confirmPassword)) {
@@ -205,7 +217,7 @@ function validate_new_user_input(string $username, string $password, string $rol
     if (!preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $username)) {
         return 'username';
     }
-    if (mb_strlen($password, 'UTF-8') < 8 || strlen($password) > 72) {
+    if (validate_password_rules($password) !== null) {
         return 'password';
     }
     if (!in_array($role, ['admin', 'toko'], true)) {
