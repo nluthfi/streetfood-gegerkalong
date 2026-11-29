@@ -12,16 +12,32 @@ if (!$idToko || $idToko < 1 || $rawCart === '') {
 }
 
 try {
+    $storeStmt = $koneksi->prepare(
+        'SELECT id_toko, nama_toko, lokasi, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1'
+    );
+    $storeStmt->bind_param('i', $idToko);
+    $storeStmt->execute();
+    $storeRow = $storeStmt->get_result()->fetch_assoc();
+    if (!$storeRow) {
+        throw new InvalidArgumentException('Toko tidak ditemukan.');
+    }
+    $closedReason = store_closed_reason(
+        $storeRow['jam_buka'] ?? null,
+        $storeRow['jam_tutup'] ?? null,
+        (int) ($storeRow['is_paused'] ?? 0) === 1
+    );
+    if ($closedReason !== null) {
+        throw new InvalidArgumentException($closedReason);
+    }
+
     $cartQty = parse_cart_payload($rawCart);
     $ids = array_keys($cartQty);
 
     $placeholders = implode(',', array_fill(0, count($ids), '?'));
     $types = str_repeat('i', count($ids)) . 'i';
     $stmt = $koneksi->prepare(
-        "SELECT m.id_menu, m.nama_menu, m.harga, m.foto_menu, m.id_toko,
-                t.nama_toko, t.lokasi, t.jam_buka, t.jam_tutup
+        "SELECT m.id_menu, m.nama_menu, m.harga, m.foto_menu, m.id_toko
          FROM menu m
-         JOIN toko t ON t.id_toko = m.id_toko
          WHERE m.id_menu IN ($placeholders) AND m.id_toko = ? AND m.is_available = 1"
     );
     $bindIds = $ids;
@@ -36,10 +52,10 @@ try {
     $items = [];
     $total = 0;
     $totalQty = 0;
-    $storeName = $found[0]['nama_toko'] ?? 'Toko';
-    $storeLokasi = $found[0]['lokasi'] ?? '';
-    $jamBuka = !empty($found[0]['jam_buka']) ? substr((string) $found[0]['jam_buka'], 0, 5) : '';
-    $jamTutup = !empty($found[0]['jam_tutup']) ? substr((string) $found[0]['jam_tutup'], 0, 5) : '';
+    $storeName = $storeRow['nama_toko'] ?? 'Toko';
+    $storeLokasi = $storeRow['lokasi'] ?? '';
+    $jamBuka = !empty($storeRow['jam_buka']) ? substr((string) $storeRow['jam_buka'], 0, 5) : '';
+    $jamTutup = !empty($storeRow['jam_tutup']) ? substr((string) $storeRow['jam_tutup'], 0, 5) : '';
 
     foreach ($found as $row) {
         $qty = $cartQty[(int) $row['id_menu']];

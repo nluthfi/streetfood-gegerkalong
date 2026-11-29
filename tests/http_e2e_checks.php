@@ -97,6 +97,8 @@ $adminUserId = 0;
 $ownerUserId = 0;
 $toggledMenuId = 0;
 $originalAvailability = 1;
+$testedStoreId = 0;
+$origStoreState = null;
 
 try {
     $env = array_merge($_ENV, [
@@ -128,7 +130,8 @@ try {
 
     // Locate an available menu with its store and optional payment/mitra mappings
     $menuRow = $db->query(
-        'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available
+        'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
+                t.jam_buka, t.jam_tutup, t.is_paused
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
          WHERE m.is_available = 1
@@ -140,6 +143,16 @@ try {
     $menuId = (int) $menuRow['id_menu'];
     $toggledMenuId = $menuId;
     $originalAvailability = (int) $menuRow['is_available'];
+    $testedStoreId = $storeId;
+    $origStoreState = [
+        'jam_buka' => $menuRow['jam_buka'],
+        'jam_tutup' => $menuRow['jam_tutup'],
+        'is_paused' => (int) ($menuRow['is_paused'] ?? 0),
+    ];
+    // Ensure deterministic open hours regardless of CI/cron execution time
+    $openStoreStmt = $db->prepare("UPDATE toko SET jam_buka = '00:00:00', jam_tutup = '23:59:00', is_paused = 0 WHERE id_toko = ?");
+    $openStoreStmt->bind_param('i', $storeId);
+    $openStoreStmt->execute();
 
     $metodeRow = $db->query("SELECT id_metode FROM metode_toko WHERE id_toko = {$storeId} LIMIT 1")->fetch_assoc();
     $mitraRow = $db->query("SELECT id_mitra FROM toko_mitra WHERE id_toko = {$storeId} LIMIT 1")->fetch_assoc();
@@ -341,6 +354,17 @@ try {
         $restore = $db->prepare('UPDATE menu SET is_available = ? WHERE id_menu = ?');
         $restore->bind_param('ii', $originalAvailability, $toggledMenuId);
         $restore->execute();
+    }
+    if ($testedStoreId > 0 && is_array($origStoreState)) {
+        $restoreStore = $db->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ?, is_paused = ? WHERE id_toko = ?');
+        $restoreStore->bind_param(
+            'ssii',
+            $origStoreState['jam_buka'],
+            $origStoreState['jam_tutup'],
+            $origStoreState['is_paused'],
+            $testedStoreId
+        );
+        $restoreStore->execute();
     }
     if ($createdOrderId > 0) {
         $delOrder = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');

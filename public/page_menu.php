@@ -21,7 +21,9 @@ if (!$toko) {
 
 $jam_buka = $toko['jam_buka'] ? substr($toko['jam_buka'], 0, 5) : null;
 $jam_tutup = $toko['jam_tutup'] ? substr($toko['jam_tutup'], 0, 5) : null;
-$is_buka = is_store_open($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null);
+$is_paused = (int) ($toko['is_paused'] ?? 0) === 1;
+$is_buka = is_store_open($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null, null, $is_paused);
+$closed_reason = store_closed_reason($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null, $is_paused);
 
 // Ambil data mitra
 $mitras = [];
@@ -202,7 +204,9 @@ $totalMenuCount = count($menus);
             <div class="hero-info">
                 <div class="hero-name">
                     <?= e($toko['nama_toko']) ?>
-                    <?php if ($is_buka !== null): ?>
+                    <?php if ($is_paused): ?>
+                    <span class="status-pill status-tutup">● Tutup Sementara</span>
+                    <?php elseif ($is_buka !== null): ?>
                     <span class="status-pill <?= $is_buka ? 'status-buka' : 'status-tutup' ?>">
                         <?= $is_buka ? '● Buka' : '● Tutup' ?>
                     </span>
@@ -243,10 +247,10 @@ $totalMenuCount = count($menus);
             </div>
         </div>
 
-        <?php if ($jam_buka && $jam_tutup && !$is_buka): ?>
+        <?php if ($closed_reason !== null): ?>
         <div class="store-closed-banner" role="status">
             <i class="fas fa-clock" aria-hidden="true"></i>
-            <span>Toko sedang tutup saat ini (Jam operasional <?= e($jam_buka) ?> – <?= e($jam_tutup) ?>). Anda masih dapat melihat daftar menu.</span>
+            <span><?= e($closed_reason) ?> Anda masih dapat melihat daftar menu.</span>
         </div>
         <?php endif; ?>
 
@@ -496,20 +500,24 @@ $totalMenuCount = count($menus);
             </div>
         </div>
         <div class="cart-sync-notice" id="cartSyncNotice" role="status" hidden></div>
+        <?php if ($closed_reason !== null): ?>
+        <div class="cart-sync-notice" role="status"><?= e($closed_reason) ?></div>
+        <?php endif; ?>
         <div class="cart-items" id="cartItemsList"></div>
         <div class="cart-footer">
             <div class="cart-summary">
                 <span>Total Pesanan</span>
                 <span class="total" id="cartTotalDrawer">Rp 0</span>
             </div>
-            <button class="btn-checkout" id="checkoutButton" type="button" onclick="goCheckout()">
-                <i class="fas fa-receipt" aria-hidden="true"></i> Checkout
+            <button class="btn-checkout" id="checkoutButton" type="button" onclick="goCheckout()"<?= $closed_reason !== null ? ' disabled' : '' ?>>
+                <i class="fas fa-receipt" aria-hidden="true"></i> <?= $closed_reason !== null ? 'Toko Sedang Tutup' : 'Checkout' ?>
             </button>
         </div>
     </div>
 
     <script>
     const STORE_ID = <?= (int) $id_toko ?>;
+    const STORE_CAN_ORDER = <?= $closed_reason === null ? 'true' : 'false' ?>;
     const menuState = {
         search: <?= json_encode($search_menu, JSON_UNESCAPED_UNICODE) ?>,
         rasa: <?= json_encode($filter_rasa, JSON_UNESCAPED_UNICODE) ?>,
@@ -561,7 +569,7 @@ $totalMenuCount = count($menus);
         const clearBtn = document.getElementById('cartClearBtn');
         if (clearBtn) clearBtn.hidden = count === 0;
         const checkoutBtn = document.getElementById('checkoutButton');
-        if (checkoutBtn) checkoutBtn.disabled = count === 0;
+        if (checkoutBtn) checkoutBtn.disabled = count === 0 || !STORE_CAN_ORDER;
         const el = document.getElementById('cartFloat');
         count > 0 ? el.classList.add('visible') : el.classList.remove('visible');
     }
@@ -633,7 +641,7 @@ $totalMenuCount = count($menus);
     }
 
     function goCheckout() {
-        if (!Object.keys(cart).length) return;
+        if (!STORE_CAN_ORDER || !Object.keys(cart).length) return;
         const payload = encodeURIComponent(JSON.stringify(Object.fromEntries(
             Object.entries(cart).map(([id, item]) => [id, { qty: item.qty }])
         )));

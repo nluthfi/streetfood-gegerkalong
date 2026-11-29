@@ -10,6 +10,22 @@ $inTransaction = false;
 
 try {
     $idToko = post_int('id_toko');
+    $storeStmt = $koneksi->prepare('SELECT jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
+    $storeStmt->bind_param('i', $idToko);
+    $storeStmt->execute();
+    $storeRow = $storeStmt->get_result()->fetch_assoc();
+    if (!$storeRow) {
+        throw new InvalidArgumentException('Toko tidak ditemukan.');
+    }
+    $closedReason = store_closed_reason(
+        $storeRow['jam_buka'] ?? null,
+        $storeRow['jam_tutup'] ?? null,
+        (int) ($storeRow['is_paused'] ?? 0) === 1
+    );
+    if ($closedReason !== null) {
+        throw new InvalidArgumentException($closedReason);
+    }
+
     $nama = post_text('nama', 100);
     $telepon = validate_phone(post_text('telepon', 30));
     $catatan = post_text('catatan', 500, false);

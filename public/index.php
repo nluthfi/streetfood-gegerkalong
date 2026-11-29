@@ -211,6 +211,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 data-halal="<?= e($row['status_halal']??'') ?>"
                 data-jam-buka="<?= e($row['jam_buka']??'') ?>"
                 data-jam-tutup="<?= e($row['jam_tutup']??'') ?>"
+                data-paused="<?= (int) ($row['is_paused'] ?? 0) ?>"
                 data-rating="<?= (float)$row['rating'] ?>" data-min-harga="<?= (int) $min_harga ?>"
                 data-kategori-ids="<?= e(implode(',', $kategori_map[$row['id_toko']] ?? [])) ?>"
                 data-mitra-ids="<?= e(implode(',', array_column($mitras,'id_mitra'))) ?>"
@@ -227,7 +228,8 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php endif; ?>
                     <!-- Status jam diisi JS secara realtime -->
                     <span class="card-status" data-jam-buka="<?= htmlspecialchars($row['jam_buka']??'') ?>"
-                        data-jam-tutup="<?= htmlspecialchars($row['jam_tutup']??'') ?>"></span>
+                        data-jam-tutup="<?= htmlspecialchars($row['jam_tutup']??'') ?>"
+                        data-paused="<?= (int) ($row['is_paused'] ?? 0) ?>"></span>
                     <?php if ($row['status_halal'] === 'tersertifikasi'): ?>
                     <span class="halal-badge"><i class="fas fa-leaf"></i> Halal</span>
                     <?php endif; ?>
@@ -420,7 +422,8 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         return h * 60 + m;
     }
 
-    function isTokoOpen(bukaSec, tutupSec) {
+    function isTokoOpen(bukaSec, tutupSec, isPaused = false) {
+        if (isPaused) return false;
         if (!bukaSec || !tutupSec) return null; // unknown
         const bMins = timeToMin(bukaSec.substring(0, 5));
         const tMins = timeToMin(tutupSec.substring(0, 5));
@@ -437,8 +440,12 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         document.querySelectorAll('.card-status').forEach(el => {
             const buka = el.dataset.jamBuka;
             const tutup = el.dataset.jamTutup;
-            const open = isTokoOpen(buka, tutup);
-            if (open === null) {
+            const paused = el.dataset.paused === '1';
+            const open = isTokoOpen(buka, tutup, paused);
+            if (paused) {
+                el.textContent = '● Tutup Sementara';
+                el.className = 'card-status status-tutup';
+            } else if (open === null) {
                 el.textContent = '';
                 el.className = 'card-status';
             } else if (open) {
@@ -643,6 +650,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             const halal = card.dataset.halal || '';
             const jamBuka = card.dataset.jamBuka || '';
             const jamTutup = card.dataset.jamTutup || '';
+            const isPaused = card.dataset.paused === '1';
             const rating = parseFloat(card.dataset.rating) || 0;
             const minHarga = parseInt(card.dataset.minHarga, 10) || 0;
             const kategoriIds = card.dataset.kategoriIds ? card.dataset.kategoriIds.split(',').filter(Boolean) : [];
@@ -655,7 +663,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
 
             // Quick: buka sekarang
             if (show && state.quickBuka) {
-                if (!isTokoOpen(jamBuka, jamTutup)) show = false;
+                if (!isTokoOpen(jamBuka, jamTutup, isPaused)) show = false;
             }
             // Quick: halal
             if (show && state.quickHalal && halal !== 'tersertifikasi') show = false;
@@ -665,7 +673,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             // Panel jam filter
             if (show && state.jam) {
                 if (state.jam === 'now') {
-                    if (!isTokoOpen(jamBuka, jamTutup)) show = false;
+                    if (!isTokoOpen(jamBuka, jamTutup, isPaused)) show = false;
                 } else {
                     const ranges = {
                         '07-10': [7 * 60, 10 * 60],
