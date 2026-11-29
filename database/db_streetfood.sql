@@ -84,7 +84,8 @@ CREATE TABLE `menu` (
   `deskripsi` text DEFAULT NULL,
   `harga` int(11) DEFAULT NULL,
   `id_kategori` int(11) DEFAULT NULL,
-  `id_toko` int(11) DEFAULT NULL
+  `id_toko` int(11) DEFAULT NULL,
+  `is_available` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
