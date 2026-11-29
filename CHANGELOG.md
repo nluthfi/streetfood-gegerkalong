@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan fitur tutup toko sementara (`toko.is_paused` via `database/migrations/2026_11_29_store_pause.sql`), tombol toggle cepat di `admin/dashboard.php` & `admin/toko/toko.php` (`admin/toko/toggle_pause.php`), checkbox di `admin/toko/edit_toko.php`, serta penolakan order saat toko tutup/libur sementara beserta jam buka berikutnya di `public/page_menu.php`, `public/checkout.php`, dan `public/process_order.php`.
+- **Feat:** Tambahkan filter status ketersediaan (`tersedia`/`habis`) di `admin/menu/menu.php` serta panel analitik **Menu Terlaris** (Top 5 non-dibatalkan berbasis agregasi `detail_pesanan`) di `admin/dashboard.php`.
+- **Style & Accessibility:** Perbaiki kontras `--text-muted`, tombol tutup modal gelap (`.modal-content .btn-close`), styling `.detail-item`/`.custom-badge`/`.pagination`/`.btn-outline-*`, hapus blok CSS duplikat di `public/assets/css/style.css`, serta rapikan responsivitas tabel admin dan checkout pada layar mobile.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/db_integration_checks.php`, dan `tests/http_e2e_checks.php` untuk skenario `is_paused`, penolakan checkout di luar jam operasional, filter menu, dan agregasi menu terlaris.
 - **Feat:** Tambahkan status ketersediaan menu (`menu.is_available`) via `database/migrations/2026_11_29_menu_availability.sql`, toggle cepat di `admin/menu/menu.php` (`admin/menu/toggle_availability.php`), kontrol di form tambah/edit menu, penanda *Habis* & sinkronisasi keranjang di `public/page_menu.php`, serta penegakan `is_available = 1` di `public/checkout.php` & `public/process_order.php`.
 - **Feat:** Tambahkan filter rentang tanggal (`dari`/`sampai`), ringkasan penjualan terfilter, dan ekspor laporan CSV aman anti formula-injection (`admin/pesanan/export_csv.php`, `admin/pesanan/_filters.php`, `csv_safe_cell()`).
 - **Feat & Security:** Tambahkan reset password akun oleh Admin di `admin/auth/users.php` & `admin/auth/proses_user.php`, serta verifikasi live `is_active`, `role`, dan `id_toko` pada setiap request di `require_admin()`.

@@ -16,9 +16,12 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [x] **Status ketersediaan menu (`menu.is_available`) & toggle cepat** di panel Pemilik Toko (`admin/menu/toggle_availability.php`) serta penegakan di `public/page_menu.php`, `public/checkout.php`, dan `public/process_order.php`.
 - [x] **Ringkasan & ekspor laporan penjualan (CSV)** per toko dan rentang tanggal pada `admin/pesanan/pesanan.php` dan `admin/pesanan/export_csv.php`.
 - [x] **Reset password akun oleh Admin** di `admin/auth/users.php` dan sinkronisasi status `is_active` pada sesi aktif di `require_admin()`.
-- [ ] **Tutup toko sementara (*store pause / force closed*)** oleh Pemilik Toko (`toko.is_open_override` atau status libur sementara) agar toko yang sedang tutup mendadak tidak menerima checkout baru.
-- [ ] **Filter ketersediaan menu & analitik menu terlaris** di panel `admin/dashboard.php` / `admin/menu/menu.php` berbasis agregasi `detail_pesanan` (non-dibatalkan).
-- [ ] **Penolakan checkout saat toko tutup / sedang libur** beserta pesan jam buka berikutnya di `public/checkout.php` & `public/process_order.php`.
+- [x] **Tutup toko sementara (*store pause / force closed*)** oleh Pemilik Toko (`toko.is_paused`, `admin/toko/toggle_pause.php`, `admin/dashboard.php`, `admin/toko/edit_toko.php`) agar toko yang sedang tutup mendadak tidak menerima checkout baru.
+- [x] **Filter ketersediaan menu & analitik menu terlaris** di `admin/menu/menu.php` (`status=tersedia|habis`) dan `admin/dashboard.php` berbasis agregasi `detail_pesanan` (non-dibatalkan).
+- [x] **Penolakan checkout saat toko tutup / sedang libur** beserta pesan jam buka berikutnya di `public/checkout.php` & `public/process_order.php` (`store_closed_reason()`).
+- [ ] **Aksi massal ketersediaan menu (*bulk toggle*)** di `admin/menu/menu.php` untuk toko dengan puluhan menu sekaligus.
+- [ ] **Alamat pengantaran opsional di checkout** (`pesanan.alamat_pengiriman`) ketika pelanggan memilih mitra pengiriman di `public/checkout.php`.
+- [ ] **Tautan status pengiriman ringan untuk Mitra/Kurir** atau alur konfirmasi pengantaran khusus kurir tanpa akun penuh.
 
 ## P2 — Performa, Kualitas Kode & DevEx
 - [x] **Gabungkan `render_admin_alerts` ke `admin/pesanan/pesanan.php` & `admin/ulasan/ulasan.php`**.
@@ -26,4 +29,5 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [x] **Perbaiki `sitemap.xml` menjadi dinamis** (`public/sitemap.php` + rewrite `public/.htaccess`) agar seluruh toko dan `cek_pesanan.php` terindeks.
 - [x] **Workflow CI GitHub Actions** (`.github/workflows/ci.yml` menjalankan `php -l`, `security_checks.php`, dan `db_integration_checks.php` di container MySQL 8.0).
 - [x] **Uji HTTP end-to-end terautentikasi (checkout → pesanan → update status → cek_pesanan)** pada runner CLI/CI (`tests/http_e2e_checks.php`).
-- [ ] **Audit berkala (`ponytail-audit`) dan perbaikan kontras/aksesibilitas UI mobile** pada tabel admin dan checkout publik.
+- [x] **Audit berkala (`ponytail-audit`) dan perbaikan kontras/aksesibilitas UI mobile** pada tabel admin, modal gelap, dan checkout publik.
+- [ ] **Uji browser headless untuk verifikasi JS interaktif** (modal Bootstrap, `reconcileCartWithLiveMenu()`, dan filter katalog).

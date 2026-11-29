@@ -9,17 +9,17 @@ Aplikasi web direktori kuliner, pemesanan, dan manajemen UMKM street food di kaw
 ### 1. Halaman Publik (`public/`)
 - **Katalog & Filter Toko (`public/index.php`)**: Jelajahi daftar toko kuliner dengan pencarian nama toko/menu serta filter status halal, mitra, metode pembayaran, rasa, dan harga.
 - **Detail Toko & Keranjang (`public/page_menu.php`)**: Menampilkan jam operasional, informasi mitra, metode pembayaran, daftar menu dengan pencarian & filter rasa, keranjang belanja berbasis `localStorage`, serta formulir ulasan pelanggan (`public/submit_review.php`).
-- **Checkout & Pembuatan Pesanan (`public/checkout.php`, `public/process_order.php`, `public/order_success.php`)**: Pemilihan metode pembayaran (`bayar`) dan mitra pengiriman (`mitra`) sesuai toko, validasi keranjang & harga di sisi server, penyimpanan transaksi ke `pesanan` dan `detail_pesanan`, serta halaman struk pesanan.
+- **Checkout & Pembuatan Pesanan (`public/checkout.php`, `public/process_order.php`, `public/order_success.php`)**: Pemilihan metode pembayaran (`bayar`) dan mitra pengiriman (`mitra`) sesuai toko, validasi jam buka/tutup sementara (`toko.is_paused`), ketersediaan menu (`menu.is_available`), keranjang & harga di sisi server, penyimpanan transaksi ke `pesanan` dan `detail_pesanan`, serta halaman struk pesanan.
 - **Lacak Status Pesanan (`public/cek_pesanan.php`)**: Pelanggan dapat memantau progres pesanan (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`) beserta metode pembayaran dan mitra pengiriman menggunakan ID pesanan dan nomor telepon pemesan (mendukung format `08...` maupun `62...`).
 
 ### 2. Panel Admin & Pemilik Toko (`admin/`)
 - **Autentikasi & Multi-User (`admin/auth/`)**: Login berbasis peran (`admin` platform & `toko` pemilik UMKM) dengan verifikasi hash password (`password_verify`), regenerasi ID sesi, sinkronisasi status `is_active` per request, perlindungan CSRF, rate limiting persisten, halaman ubah password, serta manajemen akun multi-user + reset password (`admin/auth/users.php`).
-- **Dashboard (`admin/dashboard.php`)**: Ringkasan pesanan baru/aktif, total pendapatan (tidak termasuk pesanan dibatalkan), total ulasan, serta katalog toko/menu (otomatis ter-scope ke toko milik akun `toko`).
+- **Dashboard (`admin/dashboard.php`)**: Ringkasan pesanan baru/aktif, total pendapatan (tidak termasuk pesanan dibatalkan), total ulasan, daftar **Menu Terlaris**, kontrol cepat **Tutup Toko Sementara / Buka Toko Kembali** bagi pemilik toko, serta katalog toko/menu (otomatis ter-scope ke toko milik akun `toko`).
 - **Manajemen Pesanan (`admin/pesanan/`)**: Filter tab status (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`), filter rentang tanggal (`dari`/`sampai`), ringkasan omzet terfilter, ekspor CSV (`export_csv.php`), pencarian ID/pemesan/telepon/toko, modal rincian item pesanan, penetapan mitra pengiriman, dan pembaruan status pesanan.
 - **Moderasi Ulasan (`admin/ulasan/`)**: Filter ulasan berdasarkan rating, toko, dan kata kunci, melihat distribusi rating, serta menghapus ulasan dengan pembaruan otomatis rata-rata `toko.rating`.
 - **Manajemen Katalog & Master Data**:
-  - `admin/toko/`: CRUD toko (jam buka/tutup, lokasi, status halal, foto outlet, relasi mitra & metode pembayaran).
-  - `admin/menu/`: CRUD menu (harga, deskripsi, kategori, toko, tag rasa, foto lokal/URL, serta status & toggle cepat ketersediaan `is_available`).
+  - `admin/toko/`: CRUD toko (jam buka/tutup, status tutup sementara `is_paused`, lokasi, status halal, foto outlet, relasi mitra & metode pembayaran).
+  - `admin/menu/`: CRUD menu (harga, deskripsi, kategori, toko, tag rasa, foto lokal/URL, filter ketersediaan, serta status & toggle cepat `is_available`).
   - `admin/kategori/`, `admin/mitra/`, `admin/bayar/`: Pengelolaan kategori makanan, mitra pengiriman, dan metode pembayaran lengkap dengan validasi relasi sebelum penghapusan.
 
 ---
