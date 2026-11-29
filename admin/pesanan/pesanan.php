@@ -3,14 +3,19 @@ require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
+require_once __DIR__ . '/_filters.php';
 
 $storeScopeId = current_user_store_id();
-$allowedStatuses = ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
-$statusFilter = trim((string) ($_GET['status'] ?? ''));
-if (!in_array($statusFilter, $allowedStatuses, true)) {
-    $statusFilter = '';
-}
-$keyword = trim((string) ($_GET['q'] ?? ''));
+$filters = build_order_filters($storeScopeId, $_GET);
+$statusFilter = $filters['status'];
+$keyword = $filters['q'];
+$dateFrom = $filters['dari'];
+$dateTo = $filters['sampai'];
+$whereSql = $filters['whereSql'];
+$params = $filters['params'];
+$types = $filters['types'];
+$activeQuery = $filters['activeQuery'];
+
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 25;
 $offset = ($page - 1) * $perPage;
@@ -38,61 +43,26 @@ while ($row = $countResult->fetch_assoc()) {
     }
 }
 
-$where = [];
-$params = [];
-$types = '';
-if ($storeScopeId !== null) {
-    $where[] = 'p.id_toko = ?';
-    $params[] = $storeScopeId;
-    $types .= 'i';
-}
-if ($statusFilter !== '') {
-    $where[] = 'p.status = ?';
-    $params[] = $statusFilter;
-    $types .= 's';
-}
-if ($keyword !== '') {
-    $cleanId = ltrim($keyword, '#');
-    $idMatch = ctype_digit($cleanId) ? (int) $cleanId : 0;
-    $like = "%{$keyword}%";
-    if ($idMatch > 0) {
-        $where[] = '(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR t.nama_toko LIKE ?)';
-        $params[] = $idMatch;
-        $params[] = $like;
-        $params[] = $like;
-        $params[] = $like;
-        $types .= 'isss';
-    } else {
-        $where[] = '(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR t.nama_toko LIKE ?)';
-        $params[] = $like;
-        $params[] = $like;
-        $params[] = $like;
-        $types .= 'sss';
-    }
-}
-
-$whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-
-$countSql = "SELECT COUNT(*) AS total
-             FROM pesanan p
-             JOIN toko t ON t.id_toko = p.id_toko
-             $whereSql";
-$countStmt = $koneksi->prepare($countSql);
+$summarySql = "SELECT
+                   COUNT(*) AS total,
+                   COALESCE(SUM(CASE WHEN p.status = 'selesai' THEN 1 ELSE 0 END), 0) AS selesai_count,
+                   COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN p.total ELSE 0 END), 0) AS revenue
+               FROM pesanan p
+               JOIN toko t ON t.id_toko = p.id_toko
+               $whereSql";
+$summaryStmt = $koneksi->prepare($summarySql);
 if ($params) {
-    $countStmt->bind_param($types, ...$params);
+    $summaryStmt->bind_param($types, ...$params);
 }
-$countStmt->execute();
-$totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
+$summaryStmt->execute();
+$summaryRow = $summaryStmt->get_result()->fetch_assoc() ?: [];
+$totalRows = (int) ($summaryRow['total'] ?? 0);
+$selesaiCount = (int) ($summaryRow['selesai_count'] ?? 0);
+$filteredRevenue = (int) ($summaryRow['revenue'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($statusFilter, $keyword): string {
-    $args = ['page' => $targetPage];
-    if ($statusFilter !== '') {
-        $args['status'] = $statusFilter;
-    }
-    if ($keyword !== '') {
-        $args['q'] = $keyword;
-    }
+$buildPageHref = static function (int $targetPage) use ($activeQuery): string {
+    $args = array_merge(['page' => $targetPage], $activeQuery);
     return 'pesanan.php?' . http_build_query($args);
 };
 
@@ -148,6 +118,8 @@ $successMessages = [
     'status' => 'Status pesanan berhasil diperbarui.',
 ];
 
+$exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -162,17 +134,34 @@ include '../../app/views/layout/sidebar.php';
                 <h4>Pesanan</h4>
                 <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
             </div>
+            <a href="<?= e($exportHref) ?>" class="btn btn-outline-success">
+                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
+            </a>
+        </div>
+
+        <div class="order-summary-strip" aria-label="Ringkasan penjualan sesuai filter">
+            <div class="order-summary-item">
+                <span>Total Pesanan</span>
+                <strong><?= number_format($totalRows) ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Pesanan Selesai</span>
+                <strong><?= number_format($selesaiCount) ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Omzet (Non-Dibatalkan)</span>
+                <strong>Rp <?= number_format($filteredRevenue, 0, ',', '.') ?></strong>
+            </div>
         </div>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter status pesanan">
             <?php foreach ($statusLabels as $key => $label):
                 $countKey = $key === '' ? 'all' : $key;
-                $queryArgs = [];
+                $queryArgs = $activeQuery;
                 if ($key !== '') {
                     $queryArgs['status'] = $key;
-                }
-                if ($keyword !== '') {
-                    $queryArgs['q'] = $keyword;
+                } else {
+                    unset($queryArgs['status']);
                 }
                 $tabHref = 'pesanan.php' . ($queryArgs ? '?' . http_build_query($queryArgs) : '');
             ?>
@@ -183,13 +172,23 @@ include '../../app/views/layout/sidebar.php';
             <?php endforeach; ?>
         </div>
 
-        <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
+        <form method="GET" class="d-flex gap-2 mb-3 flex-wrap align-items-end">
             <?php if ($statusFilter !== ''): ?>
             <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
             <?php endif; ?>
-            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, atau toko...">
-            <button type="submit" class="btn btn-outline-secondary">Cari</button>
-            <?php if ($statusFilter !== '' || $keyword !== ''): ?>
+            <div class="flex-grow-1" style="min-width: 210px;">
+                <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, atau toko..." aria-label="Kata kunci pesanan">
+            </div>
+            <div>
+                <label for="filterDari" class="form-label small text-muted mb-1">Dari</label>
+                <input id="filterDari" class="form-control" type="date" name="dari" value="<?= e($dateFrom) ?>">
+            </div>
+            <div>
+                <label for="filterSampai" class="form-label small text-muted mb-1">Sampai</label>
+                <input id="filterSampai" class="form-control" type="date" name="sampai" value="<?= e($dateTo) ?>">
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Filter</button>
+            <?php if ($activeQuery): ?>
             <a href="pesanan.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
@@ -231,6 +230,8 @@ include '../../app/views/layout/sidebar.php';
                                         <input type="hidden" name="id" value="<?= $oid ?>">
                                         <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+                                        <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">
+                                        <input type="hidden" name="return_sampai" value="<?= e($dateTo) ?>">
                                         <input type="hidden" name="return_page" value="<?= $page ?>">
                                         <div class="d-flex gap-1">
                                             <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">

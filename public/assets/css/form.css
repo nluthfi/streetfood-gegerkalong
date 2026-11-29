@@ -847,6 +847,34 @@ footer {
     font-weight: 700;
 }
 
+.order-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.order-summary-item {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.order-summary-item span {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.order-summary-item strong {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+}
+
 .status-tab.active .status-tab-count {
     background: rgba(15, 22, 35, 0.18);
 }

@@ -36,6 +36,8 @@ try {
 
     $returnStatus = post_text('return_status', 20, false);
     $returnQ = post_text('return_q', 100, false);
+    $returnDari = validate_date_ymd(post_text('return_dari', 20, false));
+    $returnSampai = validate_date_ymd(post_text('return_sampai', 20, false));
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
     $query = ['success' => 'status'];
     if (in_array($returnStatus, $allowedStatuses, true)) {
@@ -43,6 +45,12 @@ try {
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;
+    }
+    if ($returnDari !== '') {
+        $query['dari'] = $returnDari;
+    }
+    if ($returnSampai !== '') {
+        $query['sampai'] = $returnSampai;
     }
     if ($returnPage !== false && $returnPage !== null && $returnPage >= 2) {
         $query['page'] = $returnPage;

@@ -1,0 +1,84 @@
+<?php
+require_once '../../app/config/security.php';
+require_admin();
+require_once '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
+
+$storeScopeId = current_user_store_id();
+$filters = build_order_filters($storeScopeId, $_GET);
+$whereSql = $filters['whereSql'];
+$params = $filters['params'];
+$types = $filters['types'];
+
+$sql = "SELECT p.id_pesanan, p.tanggal_pesanan, p.nama_pemesan, p.no_telepon, p.status, p.total, p.catatan,
+               t.nama_toko, m.nama_mitra, b.metode_pembayaran
+        FROM pesanan p
+        JOIN toko t ON t.id_toko = p.id_toko
+        LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+        LEFT JOIN bayar b ON b.id_metode = p.id_metode
+        $whereSql
+        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC";
+$stmt = $koneksi->prepare($sql);
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$itemsByOrder = [];
+if ($orders) {
+    $orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
+    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+    $itemStmt = $koneksi->prepare(
+        "SELECT id_pesanan, nama_menu, jumlah
+         FROM detail_pesanan
+         WHERE id_pesanan IN ($placeholders)
+         ORDER BY id_detail ASC"
+    );
+    $itemStmt->bind_param(str_repeat('i', count($orderIds)), ...$orderIds);
+    $itemStmt->execute();
+    foreach ($itemStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $item) {
+        $itemsByOrder[(int) $item['id_pesanan']][] = $item['nama_menu'] . ' x' . (int) $item['jumlah'];
+    }
+}
+
+$filename = 'laporan-pesanan-' . date('Ymd-His') . '.csv';
+header('Content-Type: text/csv; charset=UTF-8');
+header('Content-Disposition: attachment; filename="' . $filename . '"');
+header('Cache-Control: no-store');
+
+$out = fopen('php://output', 'wb');
+fwrite($out, "\xEF\xBB\xBF");
+fputcsv($out, [
+    'ID Pesanan',
+    'Tanggal',
+    'Toko',
+    'Pemesan',
+    'No Telepon',
+    'Pembayaran',
+    'Mitra Pengiriman',
+    'Status',
+    'Total (Rp)',
+    'Item Pesanan',
+    'Catatan',
+], ',', '"', '\\');
+
+foreach ($orders as $order) {
+    $oid = (int) $order['id_pesanan'];
+    $row = [
+        '#' . $oid,
+        (string) $order['tanggal_pesanan'],
+        (string) $order['nama_toko'],
+        (string) $order['nama_pemesan'],
+        (string) $order['no_telepon'],
+        (string) ($order['metode_pembayaran'] ?: '-'),
+        (string) ($order['nama_mitra'] ?: 'Ambil Langsung'),
+        (string) $order['status'],
+        (string) (int) $order['total'],
+        implode('; ', $itemsByOrder[$oid] ?? []),
+        (string) ($order['catatan'] ?? ''),
+    ];
+    fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
+}
+fclose($out);
+exit;

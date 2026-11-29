@@ -436,3 +436,29 @@ function sync_relation_ids(
         $ins->execute();
     }
 }
+
+/**
+ * Validates a YYYY-MM-DD date string and returns it, or '' when empty/invalid.
+ */
+function validate_date_ymd(string $value): string
+{
+    $value = trim($value);
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+        return '';
+    }
+
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : '';
+}
+
+/**
+ * Neutralizes spreadsheet formula injection in CSV cells.
+ */
+function csv_safe_cell(mixed $value): string
+{
+    $text = preg_replace("/\r\n|\r|\n/", ' ', (string) $value) ?? '';
+    if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        return "'" . $text;
+    }
+
+    return $text;
+}
