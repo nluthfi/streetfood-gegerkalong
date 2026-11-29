@@ -14,6 +14,7 @@ try {
     $kategori = post_int('id_kategori');
     $toko = current_user_store_id() ?? post_int('id_toko');
     $rasa = post_int_list('rasa');
+    $isAvailable = isset($_POST['is_available']) ? 1 : 0;
 
     assert_existing_ids($koneksi, 'kategori', 'id_kategori', [$kategori], 'Kategori');
     assert_existing_ids($koneksi, 'toko', 'id_toko', [$toko], 'Toko');
@@ -36,11 +37,11 @@ try {
     mysqli_begin_transaction($koneksi);
     $inTransaction = true;
     if ($uploaded) {
-        $stmt = $koneksi->prepare('UPDATE menu SET nama_menu = ?, foto_menu = ?, deskripsi = ?, harga = ?, id_kategori = ?, id_toko = ? WHERE id_menu = ?');
-        $stmt->bind_param('sssiiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko, $id);
+        $stmt = $koneksi->prepare('UPDATE menu SET nama_menu = ?, foto_menu = ?, deskripsi = ?, harga = ?, id_kategori = ?, id_toko = ?, is_available = ? WHERE id_menu = ?');
+        $stmt->bind_param('sssiiiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko, $isAvailable, $id);
     } else {
-        $stmt = $koneksi->prepare('UPDATE menu SET nama_menu = ?, deskripsi = ?, harga = ?, id_kategori = ?, id_toko = ? WHERE id_menu = ?');
-        $stmt->bind_param('ssiiii', $nama, $deskripsi, $harga, $kategori, $toko, $id);
+        $stmt = $koneksi->prepare('UPDATE menu SET nama_menu = ?, deskripsi = ?, harga = ?, id_kategori = ?, id_toko = ?, is_available = ? WHERE id_menu = ?');
+        $stmt->bind_param('ssiiiii', $nama, $deskripsi, $harga, $kategori, $toko, $isAvailable, $id);
     }
     $stmt->execute();
 

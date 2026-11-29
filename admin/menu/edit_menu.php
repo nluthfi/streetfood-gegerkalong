@@ -109,7 +109,7 @@ include '../../app/views/layout/sidebar.php';
                     </select>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
                     <label for="id_toko" class="form-label">Toko</label>
                     <select id="id_toko" name="id_toko" class="form-select" required>
                         <?php while ($t = mysqli_fetch_assoc($toko)): ?>
@@ -119,6 +119,13 @@ include '../../app/views/layout/sidebar.php';
                         </option>
                         <?php endwhile; ?>
                     </select>
+                </div>
+
+                <div class="mb-4">
+                    <label class="checkbox-card">
+                        <input type="checkbox" name="is_available" value="1" <?= (int) ($menu['is_available'] ?? 1) === 1 ? 'checked' : '' ?>>
+                        <span>Menu tersedia untuk dipesan</span>
+                    </label>
                 </div>
 
                 <div class="form-action">

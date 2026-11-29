@@ -84,7 +84,7 @@ if ($page > $totalPages) {
     exit;
 }
 
-$listSql = "SELECT m.id_menu, m.id_toko, m.nama_menu, m.foto_menu, m.deskripsi, m.harga,
+$listSql = "SELECT m.id_menu, m.id_toko, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
                    k.kategori_makanan, t.nama_toko
             FROM menu m
             LEFT JOIN kategori k ON k.id_kategori = m.id_kategori
@@ -122,6 +122,7 @@ $successMessages = [
     'tambah' => 'Data menu berhasil ditambahkan.',
     'edit' => 'Data menu berhasil diperbarui.',
     'hapus' => 'Data menu berhasil dihapus.',
+    'availability' => 'Status ketersediaan menu berhasil diperbarui.',
 ];
 $errorMessages = [
     'used' => 'Menu tidak dapat dihapus karena tercatat dalam riwayat pesanan.',
@@ -189,6 +190,7 @@ include '../../app/views/layout/sidebar.php';
                             <th>Kategori</th>
                             <th>Harga</th>
                             <th>Toko</th>
+                            <th>Status</th>
                             <th>Detail</th>
                             <th>Aksi</th>
                         </tr>
@@ -196,6 +198,7 @@ include '../../app/views/layout/sidebar.php';
                     <tbody>
                     <?php foreach ($menus as $i => $row):
                         $mid = (int) $row['id_menu'];
+                        $isAvailable = (int) ($row['is_available'] ?? 1) === 1;
                     ?>
                         <tr>
                             <td><?= $offset + $i + 1 ?></td>
@@ -212,6 +215,23 @@ include '../../app/views/layout/sidebar.php';
                                 <?php else: ?>
                                 <span>-</span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <form action="toggle_availability.php" method="POST" style="display:inline">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id" value="<?= $mid ?>">
+                                    <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
+                                    <input type="hidden" name="return_kategori" value="<?= $kategoriFilter ?>">
+                                    <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+                                    <input type="hidden" name="return_page" value="<?= $page ?>">
+                                    <button type="submit"
+                                        class="order-status-badge <?= $isAvailable ? 'order-status-selesai' : 'order-status-dibatalkan' ?> border-0"
+                                        style="cursor:pointer"
+                                        title="Klik untuk ubah ketersediaan"
+                                        aria-label="Ubah status <?= e($row['nama_menu']) ?> (saat ini <?= $isAvailable ? 'Tersedia' : 'Habis' ?>)">
+                                        <?= $isAvailable ? 'Tersedia' : 'Habis' ?>
+                                    </button>
+                                </form>
                             </td>
                             <td>
                                 <button type="button" class="btn btn-detail" data-bs-toggle="modal" data-bs-target="#detail<?= $mid ?>">
@@ -234,7 +254,7 @@ include '../../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                     <?php if (!$menus): ?>
                         <tr>
-                            <td colspan="7" class="text-center">Tidak ada menu ditemukan.</td>
+                            <td colspan="8" class="text-center">Tidak ada menu ditemukan.</td>
                         </tr>
                     <?php endif; ?>
                     </tbody>
@@ -295,6 +315,10 @@ include '../../app/views/layout/sidebar.php';
                 <div class="detail-item">
                     <span class="detail-label">Toko</span>
                     <span class="detail-value"><?= e($row['nama_toko'] ?: '-') ?></span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Ketersediaan</span>
+                    <span class="detail-value"><?= (int) ($row['is_available'] ?? 1) === 1 ? 'Tersedia' : 'Habis' ?></span>
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Rasa</span>

@@ -13,6 +13,7 @@ try {
     $kategori = post_int('id_kategori');
     $toko = current_user_store_id() ?? post_int('id_toko');
     $rasa = post_int_list('rasa');
+    $isAvailable = isset($_POST['is_available']) ? 1 : 0;
 
     assert_existing_ids($koneksi, 'kategori', 'id_kategori', [$kategori], 'Kategori');
     assert_existing_ids($koneksi, 'toko', 'id_toko', [$toko], 'Toko');
@@ -22,8 +23,8 @@ try {
 
     mysqli_begin_transaction($koneksi);
     $inTransaction = true;
-    $stmt = $koneksi->prepare('INSERT INTO menu (nama_menu, foto_menu, deskripsi, harga, id_kategori, id_toko) VALUES (?, ?, ?, ?, ?, ?)');
-    $stmt->bind_param('sssiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko);
+    $stmt = $koneksi->prepare('INSERT INTO menu (nama_menu, foto_menu, deskripsi, harga, id_kategori, id_toko, is_available) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $stmt->bind_param('sssiiii', $nama, $uploaded, $deskripsi, $harga, $kategori, $toko, $isAvailable);
     $stmt->execute();
     $idMenu = $koneksi->insert_id;
 
