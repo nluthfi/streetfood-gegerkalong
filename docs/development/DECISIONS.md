@@ -25,3 +25,12 @@
 ## 6. Sitemap Dinamis via `public/sitemap.php` + Rewrite Apache
 - **Keputusan:** Mengganti file statis `public/sitemap.xml` dengan `public/sitemap.php` dan aturan rewrite `public/.htaccess` (`sitemap.xml` → `sitemap.php`).
 - **Alasan:** Seluruh toko yang terdaftar di tabel `toko` otomatis masuk ke sitemap tanpa perlu regenerate manual setelah admin menambah/menghapus toko.
+
+## 7. Multi-Tenant Role (`admin` vs `toko`) di Panel Admin
+- **Keputusan:** Menambahkan kolom `role` (`admin` / `toko`), `id_toko`, dan `is_active` pada tabel `users`, lalu memperluas `require_admin(array $allowedRoles = ['admin', 'toko'])` dan `current_user_store_id()` di `app/config/app.php` untuk membatasi akses dan query di modul `admin/` yang sama tanpa membuat portal terpisah.
+- **Alasan (Ponytail):** Pemilik toko (UMKM) berbagi UI dashboard, menu, pesanan, dan edit toko yang sudah ada sehingga duplikasi view/form nyaris nol.
+- **Batas (`shortcut` konseptual):** Status `is_active` diperiksa saat login; sesi aktif yang sudah login sebelum akun dinonaktifkan tetap berlaku hingga logout/kedaluwarsa.
+
+## 8. Tracking Mitra Pengiriman & Pembayaran di Tabel `pesanan`
+- **Keputusan:** Menambahkan `id_mitra` dan `id_metode` (nullable FK ke `mitra` & `bayar`) serta status `'dikirim'` pada `pesanan`, dengan migrasi SQL terpisah di `database/migrations/2026_11_29_roles_and_delivery.sql` untuk instance database yang sudah ada.
+- **Alasan:** Pelanggan dapat memilih pembayaran dan mitra pengiriman dari opsi yang dimiliki toko saat checkout, dan toko/admin dapat menetapkan mitra pengiriman serta memperbarui progres pengiriman hingga `'dikirim'` dan `'selesai'`.

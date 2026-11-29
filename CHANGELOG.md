@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased (`dev`)
+## Unreleased (`main`)
+- **Feat:** Tambahkan sistem peran multi-tenant (`admin` dan `toko` / Pemilik Toko UMKM) lewat kolom `users.role`, `users.id_toko`, `users.is_active` (`database/db_streetfood.sql` + `database/migrations/2026_11_29_roles_and_delivery.sql`) serta scoping otomatis pada `admin/dashboard.php`, `admin/toko/edit_toko.php`, `admin/menu/*`, dan `admin/pesanan/*`.
+- **Feat:** Tambahkan halaman manajemen akun multi-user `admin/auth/users.php` & `admin/auth/proses_user.php` (buat akun admin/toko, aktif/nonaktifkan akun dengan guard admin terakhir).
+- **Feat:** Tambahkan pilihan metode pembayaran (`id_metode`) dan mitra pengiriman (`id_mitra`) pada `public/checkout.php` & `public/process_order.php`, penetapan mitra di `admin/pesanan/`, serta status `'dikirim'` (stepper 4 tahap) di `public/cek_pesanan.php` & `public/order_success.php`.
+- **CI & Tests:** Tambahkan workflow `.github/workflows/ci.yml` (MySQL 8.0, `php -l`, `tests/security_checks.php`, `tests/db_integration_checks.php`) dan perluas cakupan uji RBAC, validasi akun, dan transaksi pesanan bermitra.
+
+## 2026-11-28 (`dev` → `main` PR #1)
 - **Security:** Rate limiting (`is_rate_limited`, `record_rate_attempt`, `clear_rate_limit`) kini disimpan per `REMOTE_ADDR` dengan `flock` di file sementara agar tidak bisa di-bypass dengan menghapus cookie sesi.
 - **Security:** Tambahkan fitur ganti password admin terautentikasi (`admin/auth/ubah_password.php`, `admin/auth/proses_ubah_password.php`) lengkap dengan validasi password lama, batas panjang 8–72 karakter, rate limit, dan regenerasi ID sesi.
 - **Security:** Tutup celah IDOR kebocoran data pemesan di `public/order_success.php` dengan verifikasi `$_SESSION['recent_orders']` dari `public/process_order.php` (fallback redirect ke `public/cek_pesanan.php`).
