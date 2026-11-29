@@ -22,7 +22,7 @@ try {
                 t.nama_toko, t.lokasi, t.jam_buka, t.jam_tutup
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
-         WHERE m.id_menu IN ($placeholders) AND m.id_toko = ?"
+         WHERE m.id_menu IN ($placeholders) AND m.id_toko = ? AND m.is_available = 1"
     );
     $bindIds = $ids;
     $bindIds[] = $idToko;

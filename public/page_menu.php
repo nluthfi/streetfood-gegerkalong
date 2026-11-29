@@ -315,8 +315,9 @@ $totalMenuCount = count($menus);
                             $fotoMenu = fotoUrl($menu['foto_menu'] ?? '', 'assets/images/makanan/');
                             $searchHaystack = mb_strtolower(trim($menu['nama_menu'] . ' ' . ($menu['deskripsi'] ?? '')), 'UTF-8');
                             $rasaItems = array_values(array_filter(array_map('trim', explode(',', (string) ($menu['rasa'] ?? '')))));
+                            $isAvailable = (int) ($menu['is_available'] ?? 1) === 1;
                         ?>
-                        <div class="menu-item"
+                        <div class="menu-item<?= $isAvailable ? '' : ' menu-item-unavailable' ?>"
                             data-id="<?= (int) $menu['id_menu'] ?>"
                             data-nama="<?= e($menu['nama_menu']) ?>"
                             data-title="<?= e(mb_strtolower($menu['nama_menu'], 'UTF-8')) ?>"
@@ -325,6 +326,7 @@ $totalMenuCount = count($menus);
                             data-kat-id="<?= $kat_id ?>"
                             data-harga="<?= (int) $menu['harga'] ?>"
                             data-foto="<?= e($fotoMenu) ?>"
+                            data-available="<?= $isAvailable ? '1' : '0' ?>"
                             data-order="<?= $orderIdx++ ?>">
                             <div class="menu-item-img">
                                 <?php if ($fotoMenu): ?>
@@ -334,7 +336,12 @@ $totalMenuCount = count($menus);
                                 <?php else: ?><i class="fas fa-utensils" aria-hidden="true"></i><?php endif; ?>
                             </div>
                             <div class="menu-item-body">
-                                <h4><?= e($menu['nama_menu']) ?></h4>
+                                <h4>
+                                    <?= e($menu['nama_menu']) ?>
+                                    <?php if (!$isAvailable): ?>
+                                    <span class="menu-soldout-badge">Habis</span>
+                                    <?php endif; ?>
+                                </h4>
                                 <?php if (!empty($menu['deskripsi'])): ?>
                                 <p class="desc"><?= e(trim($menu['deskripsi'])) ?></p>
                                 <?php endif; ?>
@@ -352,9 +359,13 @@ $totalMenuCount = count($menus);
                                         </div>
                                         <?php endif; ?>
                                         <div class="qty-control" id="qty-<?= (int) $menu['id_menu'] ?>">
+                                            <?php if ($isAvailable): ?>
                                             <button type="button" class="btn-add" onclick="addToCart(<?= (int) $menu['id_menu'] ?>)">
                                                 <i class="fas fa-plus" aria-hidden="true"></i> Tambah
                                             </button>
+                                            <?php else: ?>
+                                            <span class="menu-soldout-btn" aria-label="Menu habis">Habis</span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
@@ -556,8 +567,9 @@ $totalMenuCount = count($menus);
     }
 
     function renderQtyControl(id) {
+        const el = document.querySelector('.menu-item[data-id="' + id + '"]');
         const qtyEl = document.getElementById('qty-' + id);
-        if (!qtyEl) return;
+        if (!qtyEl || !el || el.dataset.available !== '1') return;
         const item = cart[id];
         if (!item || item.qty === 0) {
             qtyEl.innerHTML = '<button type="button" class="btn-add" aria-label="Tambah menu" onclick="addToCart(' + id +
@@ -576,7 +588,7 @@ $totalMenuCount = count($menus);
 
     function addToCart(id) {
         const el = document.querySelector('.menu-item[data-id="' + id + '"]');
-        if (!el) return;
+        if (!el || el.dataset.available !== '1') return;
         const nama = el.dataset.nama;
         const harga = parseInt(el.dataset.harga, 10);
         const foto = el.dataset.foto;
@@ -869,7 +881,7 @@ $totalMenuCount = count($menus);
     function reconcileCartWithLiveMenu() {
         const liveMap = new Map();
         menuItems.forEach(el => {
-            if (el.dataset.id) {
+            if (el.dataset.id && el.dataset.available === '1') {
                 liveMap.set(el.dataset.id, {
                     nama: String(el.dataset.nama || ''),
                     harga: parseInt(el.dataset.harga || '0', 10) || 0,

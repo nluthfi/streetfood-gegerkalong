@@ -42,7 +42,7 @@ try {
     $types = str_repeat('i', count($ids)) . 'i';
     $bind = $ids;
     $bind[] = $idToko;
-    $stmt = $koneksi->prepare("SELECT id_menu, nama_menu, harga, id_toko FROM menu WHERE id_menu IN ($ph) AND id_toko = ?");
+    $stmt = $koneksi->prepare("SELECT id_menu, nama_menu, harga, id_toko FROM menu WHERE id_menu IN ($ph) AND id_toko = ? AND is_available = 1");
     $stmt->bind_param($types, ...$bind);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
