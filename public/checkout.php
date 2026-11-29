@@ -52,7 +52,7 @@ try {
     }
 
     $payStmt = $koneksi->prepare(
-        'SELECT b.metode_pembayaran
+        'SELECT b.id_metode, b.metode_pembayaran
          FROM metode_toko mt
          JOIN bayar b ON b.id_metode = mt.id_metode
          WHERE mt.id_toko = ?
@@ -61,6 +61,17 @@ try {
     $payStmt->bind_param('i', $idToko);
     $payStmt->execute();
     $paymentMethods = $payStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $mitraStmt = $koneksi->prepare(
+        'SELECT m.id_mitra, m.nama_mitra
+         FROM toko_mitra tm
+         JOIN mitra m ON m.id_mitra = tm.id_mitra
+         WHERE tm.id_toko = ?
+         ORDER BY m.nama_mitra ASC'
+    );
+    $mitraStmt->bind_param('i', $idToko);
+    $mitraStmt->execute();
+    $deliveryPartners = $mitraStmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $normalizedCartJson = json_encode(
         array_map(static fn(int $qty): array => ['qty' => $qty], $cartQty),
         JSON_THROW_ON_ERROR
@@ -175,6 +186,21 @@ try {
             <input id="nama" name="nama" maxlength="100" placeholder="Nama lengkap pemesan..." required>
             <label for="telepon">Nomor Telepon</label>
             <input id="telepon" name="telepon" maxlength="30" pattern="[0-9+() \-]{6,30}" placeholder="Contoh: 081234567890" required>
+            <?php if ($paymentMethods): ?>
+            <label for="id_metode">Metode Pembayaran</label>
+            <select id="id_metode" name="id_metode" required>
+                <?php foreach ($paymentMethods as $pm): ?>
+                <option value="<?= (int) $pm['id_metode'] ?>"><?= e($pm['metode_pembayaran']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php endif; ?>
+            <label for="id_mitra">Pengiriman / Mitra</label>
+            <select id="id_mitra" name="id_mitra">
+                <option value="">Ambil Langsung / Pesan di Tempat</option>
+                <?php foreach ($deliveryPartners as $dp): ?>
+                <option value="<?= (int) $dp['id_mitra'] ?>"><?= e($dp['nama_mitra']) ?></option>
+                <?php endforeach; ?>
+            </select>
             <label for="catatan">Catatan</label>
             <textarea id="catatan" name="catatan" maxlength="500" rows="4" placeholder="Opsional (misal: pedas sedang, tanpa bawang)"></textarea>
             <div class="checkout-actions">

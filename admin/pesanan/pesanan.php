@@ -101,9 +101,11 @@ if ($page > $totalPages) {
     exit;
 }
 
-$sql = "SELECT p.*, t.nama_toko
+$sql = "SELECT p.*, t.nama_toko, m.nama_mitra, b.metode_pembayaran
         FROM pesanan p
         JOIN toko t ON t.id_toko = p.id_toko
+        LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+        LEFT JOIN bayar b ON b.id_metode = p.id_metode
         $whereSql
         ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
         LIMIT ? OFFSET ?";
@@ -113,6 +115,8 @@ $listParams = [...$params, $perPage, $offset];
 $stmt->bind_param($listTypes, ...$listParams);
 $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$allMitra = $koneksi->query('SELECT id_mitra, nama_mitra FROM mitra ORDER BY nama_mitra ASC')->fetch_all(MYSQLI_ASSOC);
 
 $detailsByOrder = [];
 if ($orders) {
@@ -222,20 +226,30 @@ include '../../app/views/layout/sidebar.php';
                                     <span class="order-status-badge order-status-<?= e($order['status']) ?> align-self-start">
                                         <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
                                     </span>
-                                    <form action="update_status.php" method="POST" class="d-flex gap-1">
+                                    <form action="update_status.php" method="POST" class="d-flex flex-column gap-1">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $oid ?>">
                                         <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                         <input type="hidden" name="return_page" value="<?= $page ?>">
-                                        <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">
-                                            <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
-                                            <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
-                                            <option value="dikirim" <?= $order['status'] === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
-                                            <option value="selesai" <?= $order['status'] === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                                            <option value="dibatalkan" <?= $order['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
+                                        <div class="d-flex gap-1">
+                                            <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">
+                                                <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
+                                                <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
+                                                <option value="dikirim" <?= $order['status'] === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
+                                                <option value="selesai" <?= $order['status'] === 'selesai' ? 'selected' : '' ?>>Selesai</option>
+                                                <option value="dibatalkan" <?= $order['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
+                                        </div>
+                                        <select name="id_mitra" class="form-select form-select-sm" aria-label="Mitra pengiriman pesanan #<?= $oid ?>">
+                                            <option value="">Ambil Langsung</option>
+                                            <?php foreach ($allMitra as $m): ?>
+                                            <option value="<?= (int) $m['id_mitra'] ?>" <?= (int) ($order['id_mitra'] ?? 0) === (int) $m['id_mitra'] ? 'selected' : '' ?>>
+                                                <?= e($m['nama_mitra']) ?>
+                                            </option>
+                                            <?php endforeach; ?>
                                         </select>
-                                        <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
                                     </form>
                                 </div>
                             </td>
@@ -302,7 +316,9 @@ include '../../app/views/layout/sidebar.php';
                     <span>Total</span>
                     <span>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></span>
                 </div>
-                <p class="mt-3 mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
+                <p class="mt-3 mb-1"><strong>Pembayaran:</strong> <?= e($order['metode_pembayaran'] ?: '-') ?></p>
+                <p class="mb-1"><strong>Mitra Pengiriman:</strong> <?= e($order['nama_mitra'] ?: 'Ambil Langsung / Pesan di Tempat') ?></p>
+                <p class="mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
             </div>
         </div>
     </div>

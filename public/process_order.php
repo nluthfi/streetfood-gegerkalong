@@ -13,6 +13,28 @@ try {
     $nama = post_text('nama', 100);
     $telepon = validate_phone(post_text('telepon', 30));
     $catatan = post_text('catatan', 500, false);
+    $rawMetode = trim((string) ($_POST['id_metode'] ?? ''));
+    $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
+    $idMetode = $rawMetode !== '' ? post_int('id_metode') : null;
+    $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
+
+    if ($idMetode !== null) {
+        $mStmt = $koneksi->prepare('SELECT 1 FROM metode_toko WHERE id_toko = ? AND id_metode = ? LIMIT 1');
+        $mStmt->bind_param('ii', $idToko, $idMetode);
+        $mStmt->execute();
+        if ($mStmt->get_result()->num_rows === 0) {
+            throw new InvalidArgumentException('Metode pembayaran tidak tersedia untuk toko ini.');
+        }
+    }
+    if ($idMitra !== null) {
+        $dStmt = $koneksi->prepare('SELECT 1 FROM toko_mitra WHERE id_toko = ? AND id_mitra = ? LIMIT 1');
+        $dStmt->bind_param('ii', $idToko, $idMitra);
+        $dStmt->execute();
+        if ($dStmt->get_result()->num_rows === 0) {
+            throw new InvalidArgumentException('Mitra pengiriman tidak tersedia untuk toko ini.');
+        }
+    }
+
     $cartQty = parse_cart_payload((string) ($_POST['cart'] ?? ''));
     $ids = array_keys($cartQty);
 
@@ -35,9 +57,9 @@ try {
 
     $koneksi->begin_transaction();
     $inTransaction = true;
-    $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?)');
+    $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     $status = 'baru';
-    $stmt->bind_param('isssis', $idToko, $nama, $telepon, $catatan, $total, $status);
+    $stmt->bind_param('iiisssis', $idToko, $idMitra, $idMetode, $nama, $telepon, $catatan, $total, $status);
     $stmt->execute();
     $idPesanan = $koneksi->insert_id;
 

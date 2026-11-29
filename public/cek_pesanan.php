@@ -77,9 +77,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validatedPhone = validate_phone(post_text('no_telepon', 30));
 
             $stmt = $koneksi->prepare(
-                'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko
+                'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko,
+                        m.nama_mitra, b.metode_pembayaran
                  FROM pesanan p
                  JOIN toko t ON t.id_toko = p.id_toko
+                 LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+                 LEFT JOIN bayar b ON b.id_metode = p.id_metode
                  WHERE p.id_pesanan = ?'
             );
             $stmt->bind_param('i', $orderId);
@@ -123,11 +126,17 @@ $statusMeta = [
         'badge' => 'status-badge-diproses',
         'step' => 2,
     ],
+    'dikirim' => [
+        'label' => 'Dalam Pengiriman',
+        'desc' => 'Pesanan sedang dikirim oleh mitra pengiriman menuju tujuan Anda.',
+        'badge' => 'status-badge-diproses',
+        'step' => 3,
+    ],
     'selesai' => [
         'label' => 'Selesai',
         'desc' => 'Pesanan Anda telah selesai diproses. Terima kasih telah memesan!',
         'badge' => 'status-badge-selesai',
-        'step' => 3,
+        'step' => 4,
     ],
     'dibatalkan' => [
         'label' => 'Dibatalkan',
@@ -229,7 +238,8 @@ $statusMeta = [
                 $steps = [
                     1 => ['icon' => 'fa-clipboard-check', 'label' => 'Diterima'],
                     2 => ['icon' => 'fa-fire-burner', 'label' => 'Diproses'],
-                    3 => ['icon' => 'fa-circle-check', 'label' => 'Selesai'],
+                    3 => ['icon' => 'fa-motorcycle', 'label' => 'Dikirim'],
+                    4 => ['icon' => 'fa-circle-check', 'label' => 'Selesai'],
                 ];
                 foreach ($steps as $num => $step):
                     $isDone = $currentStep >= $num;
@@ -258,6 +268,16 @@ $statusMeta = [
                 <div class="track-meta-row">
                     <span>Nomor Telepon</span>
                     <strong><?= e($order['no_telepon']) ?></strong>
+                </div>
+                <?php if (!empty($order['metode_pembayaran'])): ?>
+                <div class="track-meta-row">
+                    <span>Pembayaran</span>
+                    <strong><?= e($order['metode_pembayaran']) ?></strong>
+                </div>
+                <?php endif; ?>
+                <div class="track-meta-row">
+                    <span>Pengiriman / Mitra</span>
+                    <strong><?= e(!empty($order['nama_mitra']) ? $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat') ?></strong>
                 </div>
                 <?php if (!empty($order['lokasi_toko'])): ?>
                 <div class="track-meta-row">

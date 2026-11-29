@@ -17,7 +17,12 @@ if (!is_array($recentOrders) || (int) ($recentOrders[$id] ?? 0) !== $toko) {
 }
 
 $stmt = $koneksi->prepare(
-    'SELECT p.*, t.nama_toko FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko WHERE p.id_pesanan = ? AND p.id_toko = ?'
+    'SELECT p.*, t.nama_toko, m.nama_mitra, b.metode_pembayaran
+     FROM pesanan p
+     JOIN toko t ON t.id_toko = p.id_toko
+     LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+     LEFT JOIN bayar b ON b.id_metode = p.id_metode
+     WHERE p.id_pesanan = ? AND p.id_toko = ?'
 );
 $stmt->bind_param('ii', $id, $toko);
 $stmt->execute();
@@ -37,6 +42,7 @@ $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $statusLabels = [
     'baru' => 'Menunggu Konfirmasi',
     'diproses' => 'Sedang Diproses',
+    'dikirim' => 'Dalam Pengiriman',
     'selesai' => 'Selesai',
     'dibatalkan' => 'Dibatalkan',
 ];
@@ -102,6 +108,16 @@ $statusText = $statusLabels[$order['status']] ?? $order['status'];
             <div class="success-row">
                 <span>Status</span>
                 <span class="success-status"><?= e($statusText) ?></span>
+            </div>
+            <?php if (!empty($order['metode_pembayaran'])): ?>
+            <div class="success-row">
+                <span>Pembayaran</span>
+                <strong><?= e($order['metode_pembayaran']) ?></strong>
+            </div>
+            <?php endif; ?>
+            <div class="success-row">
+                <span>Pengiriman / Mitra</span>
+                <strong><?= e(!empty($order['nama_mitra']) ? $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat') ?></strong>
             </div>
             <?php if (!empty($order['catatan'])): ?>
             <div class="success-row">

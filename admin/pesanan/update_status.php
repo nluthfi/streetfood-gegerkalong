@@ -24,8 +24,14 @@ try {
         exit('Akses ditolak.');
     }
 
-    $stmt = $koneksi->prepare('UPDATE pesanan SET status = ? WHERE id_pesanan = ?');
-    $stmt->bind_param('si', $status, $id);
+    $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
+    $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
+    if ($idMitra !== null) {
+        assert_existing_ids($koneksi, 'mitra', 'id_mitra', [$idMitra], 'Mitra');
+    }
+
+    $stmt = $koneksi->prepare('UPDATE pesanan SET status = ?, id_mitra = ? WHERE id_pesanan = ?');
+    $stmt->bind_param('sii', $status, $idMitra, $id);
     $stmt->execute();
 
     $returnStatus = post_text('return_status', 20, false);
