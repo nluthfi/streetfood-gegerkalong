@@ -1423,15 +1423,18 @@ INSERT INTO `toko_mitra` (`id_toko`, `id_mitra`) VALUES
 CREATE TABLE `users` (
   `id_user` int(11) NOT NULL,
   `username` varchar(255) NOT NULL,
-  `password` varchar(255) NOT NULL
+  `password` varchar(255) NOT NULL,
+  `role` enum('admin','toko') NOT NULL DEFAULT 'admin',
+  `id_toko` int(11) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id_user`, `username`, `password`) VALUES
-(1, 'admin1', '$2y$12$DtXYsfvqje.FdbgBp.oTFOc8FHxdYima0.lxJDvuPMNystip30xmG');
+INSERT INTO `users` (`id_user`, `username`, `password`, `role`, `id_toko`, `is_active`) VALUES
+(1, 'admin1', '$2y$12$DtXYsfvqje.FdbgBp.oTFOc8FHxdYima0.lxJDvuPMNystip30xmG', 'admin', NULL, 1);
 
 --
 -- Indexes for dumped tables
@@ -1509,7 +1512,8 @@ ALTER TABLE `toko_mitra`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id_user`),
-  ADD UNIQUE KEY `username` (`username`);
+  ADD UNIQUE KEY `username` (`username`),
+  ADD KEY `idx_users_toko` (`id_toko`);
 
 --
 -- AUTO_INCREMENT for dumped tables
@@ -1601,6 +1605,12 @@ ALTER TABLE `toko_mitra`
   ADD CONSTRAINT `toko_mitra_ibfk_1` FOREIGN KEY (`id_toko`) REFERENCES `toko` (`id_toko`),
   ADD CONSTRAINT `toko_mitra_ibfk_2` FOREIGN KEY (`id_mitra`) REFERENCES `mitra` (`id_mitra`);
 
+--
+-- Constraints for table `users`
+--
+ALTER TABLE `users`
+  ADD CONSTRAINT `fk_users_toko` FOREIGN KEY (`id_toko`) REFERENCES `toko` (`id_toko`) ON DELETE SET NULL ON UPDATE CASCADE;
+
 -- ============================================================
 -- PATCH FINAL: data consistency, ordering, rating, and search
 -- ============================================================
@@ -1636,15 +1646,21 @@ CREATE INDEX idx_review_toko_tanggal ON review (id_toko, tanggal_review);
 CREATE TABLE IF NOT EXISTS pesanan (
   id_pesanan INT UNSIGNED NOT NULL AUTO_INCREMENT,
   id_toko INT NOT NULL,
+  id_mitra INT DEFAULT NULL,
+  id_metode INT DEFAULT NULL,
   nama_pemesan VARCHAR(100) NOT NULL,
   no_telepon VARCHAR(30) NOT NULL,
   catatan VARCHAR(500) DEFAULT NULL,
   total INT UNSIGNED NOT NULL,
-  status ENUM('baru','diproses','selesai','dibatalkan') NOT NULL DEFAULT 'baru',
+  status ENUM('baru','diproses','dikirim','selesai','dibatalkan') NOT NULL DEFAULT 'baru',
   tanggal_pesanan DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_pesanan),
   KEY idx_pesanan_toko_tanggal (id_toko, tanggal_pesanan),
-  CONSTRAINT fk_pesanan_toko FOREIGN KEY (id_toko) REFERENCES toko(id_toko) ON DELETE RESTRICT ON UPDATE CASCADE
+  KEY idx_pesanan_mitra (id_mitra),
+  KEY idx_pesanan_metode (id_metode),
+  CONSTRAINT fk_pesanan_toko FOREIGN KEY (id_toko) REFERENCES toko(id_toko) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_pesanan_mitra FOREIGN KEY (id_mitra) REFERENCES mitra(id_mitra) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_pesanan_metode FOREIGN KEY (id_metode) REFERENCES bayar(id_metode) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS detail_pesanan (
