@@ -77,7 +77,7 @@ if ($isPost) {
 
     $orderId = (int) $order['id_pesanan'];
     $upd = $koneksi->prepare(
-        'UPDATE pesanan SET status = ? WHERE id_pesanan = ? AND delivery_token = ? AND status = ?'
+        'UPDATE pesanan SET status = ?, status_updated_at = NOW() WHERE id_pesanan = ? AND delivery_token = ? AND status = ?'
     );
     $upd->bind_param('siss', $allowedNext, $orderId, $token, $currentStatus);
     $upd->execute();
@@ -163,6 +163,11 @@ $customerTelHref = $telHref($order['no_telepon'] ?? '');
                     <i class="far fa-clock" aria-hidden="true"></i>
                     <?= e(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan']))) ?> WIB
                 </p>
+                <?php if (!empty($order['status_updated_at'])): ?>
+                <p class="track-updated-at">
+                    Status diperbarui: <?= e(date('d M Y, H:i', strtotime((string) $order['status_updated_at']))) ?> WIB
+                </p>
+                <?php endif; ?>
             </div>
             <span class="track-status-pill <?= e($meta['badge']) ?>">
                 <?= e($meta['label']) ?>

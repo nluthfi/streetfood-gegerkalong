@@ -17,7 +17,7 @@ if (!is_array($recentOrders) || (int) ($recentOrders[$id] ?? 0) !== $toko) {
 }
 
 $stmt = $koneksi->prepare(
-    'SELECT p.*, t.nama_toko, m.nama_mitra, b.metode_pembayaran
+    'SELECT p.*, t.nama_toko, t.no_telepon AS telepon_toko, m.nama_mitra, b.metode_pembayaran
      FROM pesanan p
      JOIN toko t ON t.id_toko = p.id_toko
      LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
@@ -47,6 +47,10 @@ $statusLabels = [
     'dibatalkan' => 'Dibatalkan',
 ];
 $statusText = $statusLabels[$order['status']] ?? $order['status'];
+$storeWaUrl = whatsapp_url(
+    $order['telepon_toko'] ?? null,
+    format_order_whatsapp_message($order, $details, true)
+);
 ?>
 <!doctype html>
 <html lang="id">
@@ -150,6 +154,9 @@ $statusText = $statusLabels[$order['status']] ?? $order['status'];
         </div>
 
         <div class="success-actions">
+            <?php if ($storeWaUrl !== null): ?>
+            <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>
+            <?php endif; ?>
             <a class="btn-back-store" href="cek_pesanan.php?id=<?= (int)$order['id_pesanan'] ?>">Lacak Status Pesanan</a>
             <a class="btn-back-home" href="page_menu.php?id_toko=<?= (int)$toko ?>">Kembali ke Toko</a>
             <a class="btn-back-home" href="index.php">Daftar Toko</a>

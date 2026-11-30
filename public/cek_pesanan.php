@@ -181,6 +181,11 @@ $statusMeta = [
                         <i class="far fa-clock" aria-hidden="true"></i>
                         <?= e(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan']))) ?> WIB
                     </p>
+                    <?php if (!empty($order['status_updated_at'])): ?>
+                    <p class="track-updated-at">
+                        Status diperbarui: <?= e(date('d M Y, H:i', strtotime((string) $order['status_updated_at']))) ?> WIB
+                    </p>
+                    <?php endif; ?>
                 </div>
                 <span class="track-status-pill <?= e($meta['badge']) ?>">
                     <?= e($meta['label']) ?>
@@ -213,9 +218,13 @@ $statusMeta = [
                 <?php endforeach; ?>
             </div>
             <?php else: ?>
-            <div class="review-alert review-alert-error" style="margin-bottom:18px">
+            <div class="review-alert review-alert-error track-cancel-reason" style="margin-bottom:18px">
                 <i class="fas fa-ban" aria-hidden="true"></i>
+                <?php if (!empty($order['alasan_batal'])): ?>
+                <span><strong>Pesanan dibatalkan:</strong> <?= e($order['alasan_batal']) ?></span>
+                <?php else: ?>
                 <span>Pesanan dibatalkan. Silakan hubungi pihak toko jika membutuhkan informasi lebih lanjut.</span>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 
@@ -275,6 +284,12 @@ $statusMeta = [
                 <span>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></span>
             </div>
 
+            <?php
+            $storeWaUrl = whatsapp_url(
+                $order['telepon_toko'] ?? null,
+                "Halo *{$order['nama_toko']}*, saya ingin menanyakan status Pesanan *#{$order['id_pesanan']}* atas nama {$order['nama_pemesan']}."
+            );
+            ?>
             <div class="track-actions">
                 <form method="POST" action="cek_pesanan.php" style="flex:1;min-width:160px;display:flex">
                     <?= csrf_field() ?>
@@ -284,6 +299,11 @@ $statusMeta = [
                         <i class="fas fa-rotate-right" aria-hidden="true"></i> Muat Ulang Status
                     </button>
                 </form>
+                <?php if ($storeWaUrl !== null): ?>
+                <a class="track-btn-whatsapp" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">
+                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Toko (WA)
+                </a>
+                <?php endif; ?>
                 <a class="track-btn-primary" href="page_menu.php?id_toko=<?= (int) $order['id_toko'] ?>">
                     <i class="fas fa-store" aria-hidden="true"></i> Kunjungi Toko
                 </a>
