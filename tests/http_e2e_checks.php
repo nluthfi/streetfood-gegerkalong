@@ -251,6 +251,34 @@ try {
     );
     e2e_true($adminLoginPost['status'] === 302 && str_contains($adminLoginPost['location'], 'admin/dashboard.php'), 'admin login succeeds');
 
+    $adminDash = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $adminDash['status'] === 200
+            && str_contains($adminDash['body'], 'Omzet Hari Ini')
+            && str_contains($adminDash['body'], 'Omzet 7 Hari')
+            && str_contains($adminDash['body'], 'Ringkasan Omzet 7 Hari Terakhir'),
+        'admin dashboard displays daily and 7-day revenue summary'
+    );
+
+    $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
+    e2e_true(
+        $adminOrdersFiltered['status'] === 200 && str_contains($adminOrdersFiltered['body'], '#' . $createdOrderId),
+        'super-admin orders page filters by toko and includes matching order'
+    );
+    $adminCsvFiltered = http_request($baseUrl . '/admin/pesanan/export_csv.php?toko=' . $storeId, null, $adminJar);
+    e2e_true(
+        $adminCsvFiltered['status'] === 200 && str_contains($adminCsvFiltered['body'], '#' . $createdOrderId),
+        'super-admin CSV export respects toko filter'
+    );
+    $otherStoreRow = $db->query('SELECT id_toko FROM toko WHERE id_toko <> ' . $storeId . ' LIMIT 1')->fetch_assoc();
+    if ($otherStoreRow) {
+        $otherStoreOrders = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . (int) $otherStoreRow['id_toko'], null, $adminJar);
+        e2e_true(
+            $otherStoreOrders['status'] === 200 && !str_contains($otherStoreOrders['body'], '#' . $createdOrderId),
+            'super-admin orders filter excludes orders from other stores'
+        );
+    }
+
     $menuList = http_request($baseUrl . '/admin/menu/menu.php?toko=' . $storeId, null, $adminJar);
     $menuCsrf = extract_csrf($menuList['body'], 'admin/menu/menu.php');
     $toggleOff = http_request(

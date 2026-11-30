@@ -32,11 +32,29 @@ jobs:
           php-version: '8.4'
           extensions: mysqli, fileinfo, mbstring
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Import database schema
         run: mysql -h 127.0.0.1 -u root -proot < database/db_streetfood.sql
 
+      - name: Baseline & verify SQL migrations
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_NAME: db_streetfood
+        run: |
+          php database/migrate.php
+          php database/migrate.php --check
+
       - name: PHP syntax lint
-        run: find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find admin app database public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: JS syntax & interactive behavior checks
+        run: node tests/js_behavior_checks.mjs
 
       - name: Security & validation unit checks
         run: php tests/security_checks.php

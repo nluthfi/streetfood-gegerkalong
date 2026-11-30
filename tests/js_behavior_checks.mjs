@@ -1,0 +1,328 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const rootDir = path.resolve(import.meta.dirname, '..');
+
+function extractScripts(relPath) {
+    const html = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+    const scripts = [];
+    const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+        if (m[1].trim() !== '') {
+            scripts.push(m[1]);
+        }
+    }
+    return scripts;
+}
+
+function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+        add: (...cls) => cls.forEach(c => set.add(c)),
+        remove: (...cls) => cls.forEach(c => set.delete(c)),
+        toggle: (c, force) => {
+            if (force === undefined) {
+                if (set.has(c)) { set.delete(c); return false; }
+                set.add(c); return true;
+            }
+            if (force) set.add(c); else set.delete(c);
+            return Boolean(force);
+        },
+        contains: c => set.has(c),
+    };
+}
+
+function makeElement(opts = {}) {
+    const listeners = {};
+    const children = [];
+    const el = {
+        id: opts.id || '',
+        value: opts.value ?? '',
+        checked: Boolean(opts.checked),
+        indeterminate: false,
+        disabled: Boolean(opts.disabled),
+        hidden: Boolean(opts.hidden),
+        textContent: opts.textContent || '',
+        innerHTML: opts.innerHTML || '',
+        dataset: { ...(opts.dataset || {}) },
+        style: {},
+        options: opts.options || [],
+        children,
+        classList: makeClassList(opts.classes || []),
+        parentElement: opts.parentElement || null,
+        appendChild(child) {
+            const idx = children.indexOf(child);
+            if (idx !== -1) children.splice(idx, 1);
+            children.push(child);
+            return child;
+        },
+        querySelector(sel) {
+            if (sel.startsWith('.')) {
+                const cls = sel.slice(1);
+                return children.find(c => c.classList.contains(cls)) || null;
+            }
+            return null;
+        },
+        addEventListener(type, fn) {
+            (listeners[type] ||= []).push(fn);
+        },
+        dispatchEvent(type, extra = {}) {
+            for (const fn of listeners[type] || []) {
+                fn.call(el, { target: el, ...extra });
+            }
+        },
+        scrollIntoView() {},
+        focus() {},
+        select() {},
+    };
+    return el;
+}
+
+function makeStorage(seed = {}) {
+    const map = new Map(Object.entries(seed));
+    return {
+        getItem: k => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => map.set(k, String(v)),
+        removeItem: k => map.delete(k),
+    };
+}
+
+// 1. Compile check all inline scripts across public and admin views
+for (const rel of [
+    'public/page_menu.php',
+    'public/checkout.php',
+    'public/index.php',
+    'public/order_success.php',
+    'admin/menu/menu.php',
+    'admin/pesanan/pesanan.php',
+    'admin/auth/users.php',
+]) {
+    const blocks = extractScripts(rel);
+    assert.ok(blocks.length > 0, `expected inline script in ${rel}`);
+    for (const block of blocks) {
+        const sanitized = block
+            .replace(/<\?=\s*\$closed_reason === null \? 'true' : 'false'\s*\?>/g, 'true')
+            .replace(/<\?=[\s\S]*?\?>/g, '""');
+        new vm.Script(sanitized, { filename: rel });
+    }
+}
+
+// 2. page_menu.php: reconcileCartWithLiveMenu, cart actions, and menu filtering/sorting
+{
+    const raw = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+
+    const item1 = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '10', nama: 'Mie Yamin Baru', title: 'mie yamin baru', search: 'mie yamin baru', rasa: 'manis', katId: '1', harga: '22000', foto: 'a.jpg', available: '1', order: '0' },
+    });
+    const item2 = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '11', nama: 'Baso Kuah', title: 'baso kuah', search: 'baso kuah', rasa: 'asin,berkuah', katId: '1', harga: '18000', foto: 'b.jpg', available: '1', order: '1' },
+    });
+    const item3 = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '12', nama: 'Es Habis', title: 'es habis', search: 'es habis', rasa: 'manis', katId: '3', harga: '8000', foto: '', available: '0', order: '2' },
+    });
+
+    const katList1 = makeElement({ id: 'kat-list-1' });
+    const katList3 = makeElement({ id: 'kat-list-3' });
+    const katSec1 = makeElement({ id: 'kat-1', classes: ['kategori-section'], dataset: { katId: '1' } });
+    katSec1.appendChild(makeElement({ classes: ['kat-count'] }));
+    const katSec3 = makeElement({ id: 'kat-3', classes: ['kategori-section'], dataset: { katId: '3' } });
+    katSec3.appendChild(makeElement({ classes: ['kat-count'] }));
+
+    const ids = {
+        cartCount: makeElement({ id: 'cartCount' }),
+        cartItems: makeElement({ id: 'cartItems' }),
+        cartTotal: makeElement({ id: 'cartTotal' }),
+        cartTotalDrawer: makeElement({ id: 'cartTotalDrawer' }),
+        cartClearBtn: makeElement({ id: 'cartClearBtn' }),
+        checkoutButton: makeElement({ id: 'checkoutButton' }),
+        cartFloat: makeElement({ id: 'cartFloat' }),
+        cartItemsList: makeElement({ id: 'cartItemsList' }),
+        cartSyncNotice: makeElement({ id: 'cartSyncNotice', hidden: true }),
+        'qty-10': makeElement({ id: 'qty-10' }),
+        'qty-11': makeElement({ id: 'qty-11' }),
+        'qty-12': makeElement({ id: 'qty-12' }),
+        menuFlatList: makeElement({ id: 'menuFlatList', hidden: true }),
+        menuGroupedList: makeElement({ id: 'menuGroupedList', hidden: false }),
+        emptyMenu: makeElement({ id: 'emptyMenu', hidden: true }),
+        visibleMenuCount: makeElement({ id: 'visibleMenuCount' }),
+        katNav: makeElement({ id: 'katNav' }),
+        searchMenuInput: makeElement({ id: 'searchMenuInput' }),
+        searchMenuClear: makeElement({ id: 'searchMenuClear' }),
+        menuSortSelect: makeElement({ id: 'menuSortSelect' }),
+        'kat-list-1': katList1,
+        'kat-list-3': katList3,
+        'kat-1': katSec1,
+        'kat-3': katSec3,
+    };
+
+    const storage = makeStorage({
+        streetfood_cart_toko_2: JSON.stringify({
+            '10': { nama: 'Mie Yamin Lama', harga: 20000, foto: 'a.jpg', qty: 2 },
+            '12': { nama: 'Es Habis', harga: 8000, foto: '', qty: 1 },
+        }),
+    });
+
+    const docListeners = {};
+    const ctx = {
+        localStorage: storage,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', hash: '' },
+            history: { replaceState() {} },
+        },
+        document: {
+            getElementById: id => ids[id] || null,
+            querySelector(sel) {
+                const m = sel.match(/^\.menu-item\[data-id="(\d+)"\]$/);
+                if (m) return [item1, item2, item3].find(i => i.dataset.id === m[1]) || null;
+                return null;
+            },
+            querySelectorAll(sel) {
+                if (sel === '.menu-item') return [item1, item2, item3];
+                if (sel === '.kategori-section') return [katSec1, katSec3];
+                if (sel === '.kat-nav-item') return [];
+                if (sel === '.rasa-chip') return [];
+                if (sel === '.star-picker input[name="rating"]') return [];
+                return [];
+            },
+            addEventListener: (t, fn) => (docListeners[t] ||= []).push(fn),
+        },
+    };
+
+    vm.runInNewContext(raw, ctx);
+
+    // reconcileCartWithLiveMenu dropped sold-out #12 and updated #10 price 20000 -> 22000
+    assert.equal(ids.cartSyncNotice.hidden, false);
+    assert.match(ids.cartSyncNotice.textContent, /1 menu diperbarui/);
+    assert.match(ids.cartSyncNotice.textContent, /1 menu sudah tidak tersedia/);
+    const syncedCart = JSON.parse(storage.getItem('streetfood_cart_toko_2'));
+    assert.equal(syncedCart['12'], undefined);
+    assert.equal(syncedCart['10'].harga, 22000);
+    assert.equal(ids.cartCount.textContent, 2);
+
+    // Adding sold-out item #12 is ignored; adding #11 updates cart count & total
+    ctx.addToCart(12);
+    assert.equal(ids.cartCount.textContent, 2);
+    ctx.addToCart(11);
+    assert.equal(ids.cartCount.textContent, 3);
+
+    // Filtering by rasa + sorting switches to flatList in ascending price order, then reset restores grouped
+    ctx.selectRasa('berkuah');
+    assert.equal(ids.visibleMenuCount.textContent, '1');
+    assert.equal(item1.hidden, true);
+    assert.equal(item2.hidden, false);
+
+    ctx.selectRasa('');
+    ctx.selectSort('harga_asc');
+    assert.equal(ids.menuGroupedList.hidden, true);
+    assert.equal(ids.menuFlatList.hidden, false);
+    assert.deepEqual(ids.menuFlatList.children.map(c => c.dataset.id), ['12', '11', '10']);
+
+    ctx.resetMenuFilters();
+    assert.equal(ids.menuGroupedList.hidden, false);
+    assert.equal(ids.menuFlatList.hidden, true);
+    assert.equal(ids.visibleMenuCount.textContent, '3');
+}
+
+// 3. checkout.php: delivery address visibility/disabled toggle + pageshow sync
+{
+    const mitraSelect = makeElement({ id: 'id_mitra', value: '' });
+    const addressGroup = makeElement({ id: 'deliveryAddressGroup', hidden: true });
+    const addressInput = makeElement({ id: 'alamat_pengiriman', value: 'Jl. Setiabudi' });
+    const winListeners = {};
+    const ctx = {
+        window: {
+            addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
+        },
+        document: {
+            getElementById: id => ({ id_mitra: mitraSelect, deliveryAddressGroup: addressGroup, alamat_pengiriman: addressInput }[id] || null),
+        },
+    };
+
+    vm.runInNewContext(extractScripts('public/checkout.php')[0], ctx);
+    assert.equal(addressGroup.hidden, true);
+    assert.equal(addressInput.disabled, true);
+
+    mitraSelect.value = '2';
+    mitraSelect.dispatchEvent('change');
+    assert.equal(addressGroup.hidden, false);
+    assert.equal(addressInput.disabled, false);
+
+    mitraSelect.value = '';
+    (winListeners.pageshow || []).forEach(fn => fn());
+    assert.equal(addressGroup.hidden, true);
+    assert.equal(addressInput.disabled, true);
+}
+
+// 4. admin/menu/menu.php: bulk checkbox select-all, indeterminate, count, and buttons
+{
+    const selectAll = makeElement({ id: 'selectAllMenus' });
+    const box1 = makeElement({ classes: ['menu-bulk-checkbox'] });
+    const box2 = makeElement({ classes: ['menu-bulk-checkbox'] });
+    const countEl = makeElement({ id: 'bulkSelectedCount' });
+    const btn1 = makeElement({ disabled: true });
+    const btn2 = makeElement({ disabled: true });
+
+    const ctx = {
+        document: {
+            getElementById: id => ({ selectAllMenus: selectAll, bulkSelectedCount: countEl }[id] || null),
+            querySelectorAll(sel) {
+                if (sel === '.menu-bulk-checkbox') return [box1, box2];
+                if (sel === '[data-bulk-btn]') return [btn1, btn2];
+                return [];
+            },
+        },
+    };
+
+    vm.runInNewContext(extractScripts('admin/menu/menu.php')[0], ctx);
+    assert.equal(countEl.textContent, '0 menu dipilih');
+    assert.equal(btn1.disabled, true);
+
+    box1.checked = true;
+    box1.dispatchEvent('change');
+    assert.equal(countEl.textContent, '1 menu dipilih');
+    assert.equal(selectAll.indeterminate, true);
+    assert.equal(selectAll.checked, false);
+    assert.equal(btn1.disabled, false);
+
+    selectAll.checked = true;
+    selectAll.dispatchEvent('change');
+    assert.equal(box2.checked, true);
+    assert.equal(countEl.textContent, '2 menu dipilih');
+    assert.equal(selectAll.indeterminate, false);
+
+    selectAll.checked = false;
+    selectAll.dispatchEvent('change');
+    assert.equal(box1.checked, false);
+    assert.equal(box2.checked, false);
+    assert.equal(btn2.disabled, true);
+}
+
+// 5. public/index.php: isTokoOpen edge cases (24h, overnight, paused)
+{
+    const indexScript = extractScripts('public/index.php')[0];
+    const fnEnd = indexScript.indexOf('function updateAllStatus()');
+    assert.ok(fnEnd > 0);
+    const helperCode = indexScript.slice(indexScript.indexOf('function timeToMin'), fnEnd);
+    const ctx = { Intl, Date };
+    vm.runInNewContext(helperCode, ctx);
+    assert.equal(ctx.isTokoOpen('00:00:00', '00:00:00', false), true);
+    assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
+    assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
+}
+
+console.log('All JS behavior checks passed.');

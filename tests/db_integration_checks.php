@@ -215,6 +215,16 @@ try {
         is_array($ownerRow) && $ownerRow['role'] === 'toko' && (int) $ownerRow['id_toko'] === $storeId && (int) $ownerRow['is_active'] === 1,
         'store-owner account preserves role, id_toko, and active flag'
     );
+
+    // 6. Verify app/config/database.php WIB session timezone sync and migration status table
+    (static function (): void {
+        require __DIR__ . '/../app/config/database.php';
+        $tzRow = $koneksi->query("SELECT @@session.time_zone AS tz")->fetch_assoc();
+        db_check_true(($tzRow['tz'] ?? '') === '+07:00', 'app/config/database.php synchronizes session time_zone to +07:00 (WIB)');
+        $koneksi->close();
+    })();
+    $migCheck = $db->query("SHOW TABLES LIKE 'schema_migrations'")->fetch_row();
+    db_check_true($migCheck !== null, 'schema_migrations table is initialized');
 } finally {
     if ($inTransaction) {
         $db->rollback();
