@@ -494,3 +494,144 @@ function courier_allowed_next_status(string $currentStatus): ?string
         default => null,
     };
 }
+
+function normalize_phone_digits(string $phone): string
+{
+    return preg_replace('/\D+/', '', $phone) ?? '';
+}
+
+function phone_variants(string $digits): array
+{
+    if ($digits === '') {
+        return [];
+    }
+
+    $variants = [$digits];
+    if (str_starts_with($digits, '62') && strlen($digits) > 4) {
+        $variants[] = '0' . substr($digits, 2);
+    } elseif (str_starts_with($digits, '0') && strlen($digits) > 4) {
+        $variants[] = '62' . substr($digits, 1);
+    }
+
+    return array_values(array_unique($variants));
+}
+
+function phones_match(string $inputPhone, string $storedPhone): bool
+{
+    $inputDigits = normalize_phone_digits($inputPhone);
+    $storedDigits = normalize_phone_digits($storedPhone);
+
+    if (strlen($inputDigits) < 6 || strlen($storedDigits) < 6) {
+        return false;
+    }
+
+    foreach (phone_variants($inputDigits) as $a) {
+        foreach (phone_variants($storedDigits) as $b) {
+            if (hash_equals($b, $a)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Normalizes a phone number into international WhatsApp digits (62...), or null when invalid.
+ */
+function whatsapp_phone(?string $phone): ?string
+{
+    $digits = normalize_phone_digits((string) $phone);
+    if (strlen($digits) < 6 || strlen($digits) > 16) {
+        return null;
+    }
+    if (str_starts_with($digits, '0')) {
+        $digits = '62' . substr($digits, 1);
+    } elseif (str_starts_with($digits, '8')) {
+        $digits = '62' . $digits;
+    }
+
+    return preg_match('/^[1-9]\d{5,15}$/', $digits) === 1 ? $digits : null;
+}
+
+/**
+ * Builds a zero-cost wa.me deep-link for a recipient phone, or null when phone is invalid.
+ */
+function whatsapp_url(?string $phone, string $message = ''): ?string
+{
+    $waPhone = whatsapp_phone($phone);
+    if ($waPhone === null) {
+        return null;
+    }
+
+    return 'https://wa.me/' . $waPhone . ($message !== '' ? '?text=' . rawurlencode($message) : '');
+}
+
+/**
+ * Builds a wa.me share link without a pre-selected recipient.
+ */
+function whatsapp_share_url(string $message): string
+{
+    return 'https://wa.me/?text=' . rawurlencode($message);
+}
+
+/**
+ * Formats an order summary or status update message for WhatsApp deep-links.
+ */
+function format_order_whatsapp_message(array $order, array $details = [], bool $toStore = true): string
+{
+    $orderId = (int) ($order['id_pesanan'] ?? 0);
+    $storeName = trim((string) ($order['nama_toko'] ?? 'Street Food Gegerkalong'));
+    $customer = trim((string) ($order['nama_pemesan'] ?? 'Pelanggan'));
+    $total = number_format((int) ($order['total'] ?? 0), 0, ',', '.');
+    $delivery = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat';
+
+    $statusLabels = [
+        'baru' => 'Menunggu Konfirmasi',
+        'diproses' => 'Sedang Diproses',
+        'dikirim' => 'Dalam Pengiriman',
+        'selesai' => 'Selesai',
+        'dibatalkan' => 'Dibatalkan',
+    ];
+    $statusKey = (string) ($order['status'] ?? 'baru');
+    $statusText = $statusLabels[$statusKey] ?? ucfirst($statusKey);
+
+    if ($toStore) {
+        $lines = [
+            "Halo *{$storeName}*, saya ingin mengonfirmasi pesanan *#{$orderId}*:",
+            "Pemesan: {$customer} (" . trim((string) ($order['no_telepon'] ?? '')) . ')',
+        ];
+        foreach ($details as $item) {
+            $sub = number_format((int) ($item['subtotal'] ?? 0), 0, ',', '.');
+            $lines[] = '- ' . trim((string) ($item['nama_menu'] ?? '')) . ' x' . (int) ($item['jumlah'] ?? 0) . " (Rp {$sub})";
+        }
+        $lines[] = "Total: *Rp {$total}*";
+        if (!empty($order['metode_pembayaran'])) {
+            $lines[] = 'Pembayaran: ' . $order['metode_pembayaran'];
+        }
+        $lines[] = "Pengiriman: {$delivery}";
+        if (!empty($order['alamat_pengiriman'])) {
+            $lines[] = 'Alamat: ' . $order['alamat_pengiriman'];
+        }
+        if (!empty($order['catatan'])) {
+            $lines[] = 'Catatan: ' . $order['catatan'];
+        }
+
+        return implode("\n", $lines);
+    }
+
+    $lines = [
+        "Halo *{$customer}*, berikut pembaruan Pesanan *#{$orderId}* di *{$storeName}*:",
+        "Status: *{$statusText}*",
+    ];
+    if ($statusKey === 'dibatalkan' && !empty($order['alasan_batal'])) {
+        $lines[] = 'Alasan pembatalan: ' . $order['alasan_batal'];
+    }
+    $lines[] = "Total: Rp {$total}";
+    $lines[] = "Pengiriman: {$delivery}";
+    if (!empty($order['alamat_pengiriman'])) {
+        $lines[] = 'Alamat: ' . $order['alamat_pengiriman'];
+    }
+
+    return implode("\n", $lines);
+}

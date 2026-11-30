@@ -4,47 +4,6 @@ require_once '../app/config/security.php';
 start_secure_session();
 require_once '../app/config/database.php';
 
-function normalize_phone_digits(string $phone): string
-{
-    return preg_replace('/\D+/', '', $phone) ?? '';
-}
-
-function phone_variants(string $digits): array
-{
-    if ($digits === '') {
-        return [];
-    }
-
-    $variants = [$digits];
-    if (str_starts_with($digits, '62') && strlen($digits) > 4) {
-        $variants[] = '0' . substr($digits, 2);
-    } elseif (str_starts_with($digits, '0') && strlen($digits) > 4) {
-        $variants[] = '62' . substr($digits, 1);
-    }
-
-    return array_values(array_unique($variants));
-}
-
-function phones_match(string $inputPhone, string $storedPhone): bool
-{
-    $inputDigits = normalize_phone_digits($inputPhone);
-    $storedDigits = normalize_phone_digits($storedPhone);
-
-    if (strlen($inputDigits) < 6 || strlen($storedDigits) < 6) {
-        return false;
-    }
-
-    foreach (phone_variants($inputDigits) as $a) {
-        foreach (phone_variants($storedDigits) as $b) {
-            if (hash_equals($b, $a)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 $prefillId = '';
 $rawGetId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if ($rawGetId && $rawGetId > 0) {
