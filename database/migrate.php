@@ -75,12 +75,13 @@ function run_sql_batch(mysqli $db, string $sql): void
     } while ($db->more_results() && $db->next_result());
 }
 
-// Legacy migrations written prior to schema_migrations tracking; baseline if already present in schema
+// Schema migrations that may already be present in fresh db_streetfood.sql imports; baseline if columns exist
 $legacyMarkers = [
     '2026_11_29_roles_and_delivery.sql' => [['users', 'role'], ['pesanan', 'id_mitra']],
     '2026_11_29_menu_availability.sql' => [['menu', 'is_available']],
     '2026_11_29_store_pause.sql' => [['toko', 'is_paused']],
     '2026_11_30_delivery_tracking.sql' => [['pesanan', 'delivery_token']],
+    '2026_11_30_order_cancellation_reason.sql' => [['pesanan', 'alasan_batal'], ['pesanan', 'status_updated_at']],
 ];
 
 $hasTrackingTable = table_exists($koneksi, 'schema_migrations');
