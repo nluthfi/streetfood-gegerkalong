@@ -1,0 +1,272 @@
+<?php
+require_once '../app/config/security.php';
+start_secure_session();
+require_once '../app/config/database.php';
+require_once '../app/views/layout/public_error.php';
+
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$token = trim((string) ($isPost ? ($_POST['token'] ?? '') : ($_GET['token'] ?? '')));
+
+if ($isPost) {
+    verify_csrf();
+}
+
+$lookupWindow = 600;
+if (is_rate_limited('courier_lookup', 30, $lookupWindow)) {
+    render_public_error(
+        'Terlalu Banyak Percobaan',
+        'Terlalu banyak percobaan membuka tautan kurir. Silakan tunggu beberapa menit.',
+        'index.php',
+        'Daftar Toko',
+        429
+    );
+}
+
+if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
+    record_rate_attempt('courier_lookup', $lookupWindow);
+    render_public_error(
+        'Tautan Kurir Tidak Valid',
+        'Tautan pengiriman tidak ditemukan atau sudah tidak berlaku.',
+        'index.php',
+        'Daftar Toko',
+        404
+    );
+}
+
+$stmt = $koneksi->prepare(
+    'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko,
+            m.nama_mitra, b.metode_pembayaran
+     FROM pesanan p
+     JOIN toko t ON t.id_toko = p.id_toko
+     JOIN mitra m ON m.id_mitra = p.id_mitra
+     LEFT JOIN bayar b ON b.id_metode = p.id_metode
+     WHERE p.delivery_token = ? AND p.id_mitra IS NOT NULL
+     LIMIT 1'
+);
+$stmt->bind_param('s', $token);
+$stmt->execute();
+$order = $stmt->get_result()->fetch_assoc();
+
+if (!$order) {
+    record_rate_attempt('courier_lookup', $lookupWindow);
+    render_public_error(
+        'Tautan Kurir Tidak Valid',
+        'Tautan pengiriman tidak ditemukan atau sudah diganti oleh pihak toko.',
+        'index.php',
+        'Daftar Toko',
+        404
+    );
+}
+
+clear_rate_limit('courier_lookup');
+
+if ($isPost) {
+    $requestedNext = trim((string) ($_POST['next_status'] ?? ''));
+    $currentStatus = (string) ($order['status'] ?? '');
+    $allowedNext = courier_allowed_next_status($currentStatus);
+
+    if ($allowedNext === null || $requestedNext !== $allowedNext) {
+        render_public_error(
+            'Status Tidak Dapat Diubah',
+            'Status pesanan saat ini tidak mengizinkan perubahan tersebut.',
+            'kurir.php?token=' . urlencode($token),
+            'Muat Ulang Tautan',
+            400
+        );
+    }
+
+    $orderId = (int) $order['id_pesanan'];
+    $upd = $koneksi->prepare(
+        'UPDATE pesanan SET status = ? WHERE id_pesanan = ? AND delivery_token = ? AND status = ?'
+    );
+    $upd->bind_param('siss', $allowedNext, $orderId, $token, $currentStatus);
+    $upd->execute();
+
+    header('Location: kurir.php?token=' . urlencode($token) . '&updated=' . urlencode($allowedNext));
+    exit;
+}
+
+$detailStmt = $koneksi->prepare(
+    'SELECT nama_menu, jumlah, subtotal
+     FROM detail_pesanan
+     WHERE id_pesanan = ?
+     ORDER BY id_detail ASC'
+);
+$orderId = (int) $order['id_pesanan'];
+$detailStmt->bind_param('i', $orderId);
+$detailStmt->execute();
+$details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$statusMeta = [
+    'baru' => ['label' => 'Menunggu Diambil', 'badge' => 'status-badge-baru'],
+    'diproses' => ['label' => 'Siap / Sedang Disiapkan', 'badge' => 'status-badge-diproses'],
+    'dikirim' => ['label' => 'Dalam Pengiriman', 'badge' => 'status-badge-diproses'],
+    'selesai' => ['label' => 'Selesai Terkirim', 'badge' => 'status-badge-selesai'],
+    'dibatalkan' => ['label' => 'Dibatalkan', 'badge' => 'status-badge-dibatalkan'],
+];
+$statusKey = (string) ($order['status'] ?? 'baru');
+$meta = $statusMeta[$statusKey] ?? ['label' => ucfirst($statusKey), 'badge' => 'status-badge-baru'];
+$nextStatus = courier_allowed_next_status($statusKey);
+$updatedFlag = trim((string) ($_GET['updated'] ?? ''));
+
+$telHref = static function (?string $phone): string {
+    $clean = preg_replace('/[^0-9+]/', '', (string) $phone);
+    return $clean !== '' ? 'tel:' . $clean : '';
+};
+$storeTelHref = $telHref($order['telepon_toko'] ?? '');
+$customerTelHref = $telHref($order['no_telepon'] ?? '');
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Pengiriman #<?= $orderId ?> – <?= e($order['nama_mitra']) ?></title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261130a">
+</head>
+<body>
+<header class="topbar">
+    <a href="index.php" class="logo">
+        <div class="logo-icon">🍜</div>
+        <div class="logo-text">STREET FOOD<small>Portal Kurir</small></div>
+    </a>
+    <div class="topbar-right">
+        <span class="bayar-badge">
+            <i class="fas fa-motorcycle" aria-hidden="true"></i>
+            <?= e($order['nama_mitra']) ?>
+        </span>
+    </div>
+</header>
+
+<main class="track-wrap">
+    <?php if ($updatedFlag === 'dikirim'): ?>
+    <div class="review-alert review-alert-success" role="status">
+        <i class="fas fa-motorcycle" aria-hidden="true"></i>
+        <span>Status diperbarui menjadi <strong>Dalam Pengiriman</strong>. Hati-hati di jalan!</span>
+    </div>
+    <?php elseif ($updatedFlag === 'selesai'): ?>
+    <div class="review-alert review-alert-success" role="status">
+        <i class="fas fa-circle-check" aria-hidden="true"></i>
+        <span>Pengantaran selesai dikonfirmasi. Terima kasih!</span>
+    </div>
+    <?php endif; ?>
+
+    <section class="track-card track-result">
+        <div class="track-result-top">
+            <div>
+                <div class="track-order-id">Pengiriman Pesanan #<?= $orderId ?></div>
+                <h2><?= e($order['nama_toko']) ?></h2>
+                <p class="track-date">
+                    <i class="far fa-clock" aria-hidden="true"></i>
+                    <?= e(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan']))) ?> WIB
+                </p>
+            </div>
+            <span class="track-status-pill <?= e($meta['badge']) ?>">
+                <?= e($meta['label']) ?>
+            </span>
+        </div>
+
+        <div class="track-meta">
+            <div class="track-meta-row">
+                <span>Ambil di Toko</span>
+                <strong><?= e($order['nama_toko']) ?></strong>
+            </div>
+            <?php if (!empty($order['lokasi_toko'])): ?>
+            <div class="track-meta-row">
+                <span>Lokasi Toko</span>
+                <span><?= e($order['lokasi_toko']) ?></span>
+            </div>
+            <?php endif; ?>
+            <?php if ($storeTelHref !== ''): ?>
+            <div class="track-meta-row">
+                <span>Telepon Toko</span>
+                <a class="courier-call-link" href="<?= e($storeTelHref) ?>">
+                    <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['telepon_toko']) ?>
+                </a>
+            </div>
+            <?php endif; ?>
+            <div class="track-meta-row">
+                <span>Penerima</span>
+                <strong><?= e($order['nama_pemesan']) ?></strong>
+            </div>
+            <div class="track-meta-row">
+                <span>Telepon Penerima</span>
+                <?php if ($customerTelHref !== ''): ?>
+                <a class="courier-call-link" href="<?= e($customerTelHref) ?>">
+                    <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['no_telepon']) ?>
+                </a>
+                <?php else: ?>
+                <strong><?= e($order['no_telepon']) ?></strong>
+                <?php endif; ?>
+            </div>
+            <div class="track-meta-row">
+                <span>Alamat Antar</span>
+                <strong><?= e(!empty($order['alamat_pengiriman']) ? $order['alamat_pengiriman'] : 'Koordinasi langsung via telepon pemesan') ?></strong>
+            </div>
+            <div class="track-meta-row">
+                <span>Pembayaran</span>
+                <strong><?= e($order['metode_pembayaran'] ?: '-') ?></strong>
+            </div>
+            <?php if (!empty($order['catatan'])): ?>
+            <div class="track-meta-row">
+                <span>Catatan</span>
+                <span><?= e($order['catatan']) ?></span>
+            </div>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($details): ?>
+        <div class="track-items">
+            <h3>Daftar Item</h3>
+            <?php foreach ($details as $item): ?>
+            <div class="track-item-row">
+                <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?></span>
+                <strong>Rp <?= number_format((int) $item['subtotal'], 0, ',', '.') ?></strong>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+
+        <div class="track-total">
+            <span>Total Tagihan</span>
+            <span>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></span>
+        </div>
+
+        <div class="courier-actions">
+            <?php if ($nextStatus === 'dikirim'): ?>
+            <form method="POST" action="kurir.php">
+                <?= csrf_field() ?>
+                <input type="hidden" name="token" value="<?= e($token) ?>">
+                <input type="hidden" name="next_status" value="dikirim">
+                <button type="submit" class="btn-track-submit courier-btn-primary">
+                    <i class="fas fa-motorcycle" aria-hidden="true"></i> Mulai Antar (Tandai Dikirim)
+                </button>
+            </form>
+            <?php elseif ($nextStatus === 'selesai'): ?>
+            <form method="POST" action="kurir.php">
+                <?= csrf_field() ?>
+                <input type="hidden" name="token" value="<?= e($token) ?>">
+                <input type="hidden" name="next_status" value="selesai">
+                <button type="submit" class="btn-track-submit courier-btn-complete">
+                    <i class="fas fa-circle-check" aria-hidden="true"></i> Pesanan Tiba &amp; Selesai
+                </button>
+            </form>
+            <?php elseif ($statusKey === 'selesai'): ?>
+            <div class="review-alert review-alert-success mb-0">
+                <i class="fas fa-circle-check" aria-hidden="true"></i>
+                <span>Pesanan sudah selesai dikirim. Tidak ada tindakan lanjutan.</span>
+            </div>
+            <?php else: ?>
+            <div class="review-alert review-alert-error mb-0">
+                <i class="fas fa-ban" aria-hidden="true"></i>
+                <span>Pesanan ini telah dibatalkan.</span>
+            </div>
+            <?php endif; ?>
+        </div>
+    </section>
+</main>
+</body>
+</html>
