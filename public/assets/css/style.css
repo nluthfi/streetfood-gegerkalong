@@ -2698,3 +2698,70 @@ body {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border);
 }
+
+.bulk-menu-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+}
+
+.bulk-menu-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.courier-copy-box {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+}
+
+.courier-link-input {
+    flex: 1 1 200px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.checkout-delivery-group {
+    display: grid;
+    gap: 8px;
+}
+
+.courier-call-link {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.courier-call-link:hover {
+    text-decoration: underline;
+}
+
+.courier-actions {
+    margin-top: 20px;
+}
+
+.courier-actions .btn-track-submit {
+    width: 100%;
+    min-height: 48px;
+}
+
+.courier-btn-complete {
+    background: var(--green) !important;
+    color: #052e16 !important;
+}
+
+.courier-btn-complete:hover {
+    filter: brightness(1.05);
+}
