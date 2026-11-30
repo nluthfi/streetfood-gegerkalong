@@ -12,7 +12,7 @@ try {
         throw new InvalidArgumentException('Status tidak valid.');
     }
 
-    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token, status FROM pesanan WHERE id_pesanan = ? LIMIT 1');
     $check->bind_param('i', $id);
     $check->execute();
     $existing = $check->get_result()->fetch_assoc();
@@ -39,8 +39,17 @@ try {
         $nextToken = (string) $existing['delivery_token'];
     }
 
-    $stmt = $koneksi->prepare('UPDATE pesanan SET status = ?, id_mitra = ?, delivery_token = ? WHERE id_pesanan = ?');
-    $stmt->bind_param('sisi', $status, $idMitra, $nextToken, $id);
+    $rawReason = post_text('alasan_batal', 255, false);
+    $alasanBatal = ($status === 'dibatalkan' && $rawReason !== '') ? $rawReason : null;
+    $statusChanged = ((string) ($existing['status'] ?? '') !== $status) ? 1 : 0;
+
+    $stmt = $koneksi->prepare(
+        'UPDATE pesanan
+         SET status = ?, id_mitra = ?, delivery_token = ?, alasan_batal = ?,
+             status_updated_at = IF(?, NOW(), status_updated_at)
+         WHERE id_pesanan = ?'
+    );
+    $stmt->bind_param('sissii', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id);
     $stmt->execute();
 
     $returnStatus = post_text('return_status', 20, false);

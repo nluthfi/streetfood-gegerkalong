@@ -10,8 +10,8 @@ $whereSql = $filters['whereSql'];
 $params = $filters['params'];
 $types = $filters['types'];
 
-$sql = "SELECT p.id_pesanan, p.tanggal_pesanan, p.nama_pemesan, p.no_telepon, p.alamat_pengiriman,
-               p.status, p.total, p.catatan, t.nama_toko, m.nama_mitra, b.metode_pembayaran
+$sql = "SELECT p.id_pesanan, p.tanggal_pesanan, p.status_updated_at, p.nama_pemesan, p.no_telepon, p.alamat_pengiriman,
+               p.status, p.alasan_batal, p.total, p.catatan, t.nama_toko, m.nama_mitra, b.metode_pembayaran
         FROM pesanan p
         JOIN toko t ON t.id_toko = p.id_toko
         LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
@@ -59,6 +59,8 @@ fputcsv($out, [
     'Pembayaran',
     'Mitra Pengiriman',
     'Status',
+    'Alasan Pembatalan',
+    'Pembaruan Status',
     'Total (Rp)',
     'Item Pesanan',
     'Catatan',
@@ -76,6 +78,8 @@ foreach ($orders as $order) {
         (string) ($order['metode_pembayaran'] ?: '-'),
         (string) ($order['nama_mitra'] ?: 'Ambil Langsung'),
         (string) $order['status'],
+        (string) ($order['alasan_batal'] ?? ''),
+        (string) ($order['status_updated_at'] ?? ''),
         (string) (int) $order['total'],
         implode('; ', $itemsByOrder[$oid] ?? []),
         (string) ($order['catatan'] ?? ''),

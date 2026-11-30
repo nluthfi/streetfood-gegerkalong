@@ -249,6 +249,9 @@ include '../../app/views/layout/sidebar.php';
                                     <span class="order-status-badge order-status-<?= e($order['status']) ?> align-self-start">
                                         <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
                                     </span>
+                                    <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
+                                    <small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small>
+                                    <?php endif; ?>
                                     <form action="update_status.php" method="POST" class="d-flex flex-column gap-1">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $oid ?>">
@@ -261,7 +264,7 @@ include '../../app/views/layout/sidebar.php';
                                         <input type="hidden" name="return_sampai" value="<?= e($dateTo) ?>">
                                         <input type="hidden" name="return_page" value="<?= $page ?>">
                                         <div class="d-flex gap-1">
-                                            <select name="status" class="form-select form-select-sm" aria-label="Status pesanan #<?= $oid ?>">
+                                            <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
                                                 <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
                                                 <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
                                                 <option value="dikirim" <?= $order['status'] === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
@@ -270,6 +273,13 @@ include '../../app/views/layout/sidebar.php';
                                             </select>
                                             <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
                                         </div>
+                                        <input type="text" name="alasan_batal" maxlength="255"
+                                            value="<?= e($order['alasan_batal'] ?? '') ?>"
+                                            placeholder="Alasan batal (opsional)"
+                                            aria-label="Alasan pembatalan pesanan #<?= $oid ?>"
+                                            class="form-control form-control-sm admin-cancel-reason-input"
+                                            data-cancel-reason
+                                            <?= $order['status'] === 'dibatalkan' ? '' : 'hidden disabled' ?>>
                                         <select name="id_mitra" class="form-select form-select-sm" aria-label="Mitra pengiriman pesanan #<?= $oid ?>">
                                             <option value="">Ambil Langsung</option>
                                             <?php foreach ($allMitra as $m): ?>
@@ -330,7 +340,18 @@ include '../../app/views/layout/sidebar.php';
                     </span>
                 </div>
                 <p class="mb-1"><strong><?= e($order['nama_pemesan']) ?></strong> · <?= e($order['no_telepon']) ?></p>
-                <p class="text-muted small mb-3"><?= e(date('d M Y, H:i', strtotime($order['tanggal_pesanan']))) ?></p>
+                <p class="text-muted small mb-1"><?= e(date('d M Y, H:i', strtotime($order['tanggal_pesanan']))) ?> WIB</p>
+                <?php if (!empty($order['status_updated_at'])): ?>
+                <p class="text-muted small mb-3">Status diperbarui: <?= e(date('d M Y, H:i', strtotime($order['status_updated_at']))) ?> WIB</p>
+                <?php else: ?>
+                <div class="mb-3"></div>
+                <?php endif; ?>
+                <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
+                <div class="admin-alert-error mb-3" role="note">
+                    <i class="fa-solid fa-ban" aria-hidden="true"></i>
+                    <span><strong>Alasan Pembatalan:</strong> <?= e($order['alasan_batal']) ?></span>
+                </div>
+                <?php endif; ?>
                 <?php foreach ($details as $d): ?>
                 <div class="d-flex justify-content-between border-bottom py-2">
                     <div>
@@ -375,6 +396,19 @@ include '../../app/views/layout/sidebar.php';
 
 <script>
 (() => {
+    document.querySelectorAll('[data-status-select]').forEach((select) => {
+        const form = select.closest('form');
+        const reasonInput = form ? form.querySelector('[data-cancel-reason]') : null;
+        if (!reasonInput) return;
+        const syncReason = () => {
+            const isCancelled = select.value === 'dibatalkan';
+            reasonInput.hidden = !isCancelled;
+            reasonInput.disabled = !isCancelled;
+        };
+        select.addEventListener('change', syncReason);
+        syncReason();
+    });
+
     const inputs = document.querySelectorAll('.courier-link-input[data-courier-path]');
     inputs.forEach((input) => {
         try {
