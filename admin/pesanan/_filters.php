@@ -12,6 +12,8 @@ function build_order_filters(?int $storeScopeId, array $query): array
     }
 
     $keyword = trim((string) ($query['q'] ?? ''));
+    $tokoFilter = ($storeScopeId === null) ? max(0, (int) ($query['toko'] ?? 0)) : 0;
+    $effectiveStoreId = $storeScopeId ?? ($tokoFilter > 0 ? $tokoFilter : null);
     $dari = validate_date_ymd((string) ($query['dari'] ?? ''));
     $sampai = validate_date_ymd((string) ($query['sampai'] ?? ''));
     if ($dari !== '' && $sampai !== '' && $dari > $sampai) {
@@ -22,9 +24,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     $params = [];
     $types = '';
 
-    if ($storeScopeId !== null) {
+    if ($effectiveStoreId !== null) {
         $where[] = 'p.id_toko = ?';
-        $params[] = $storeScopeId;
+        $params[] = $effectiveStoreId;
         $types .= 'i';
     }
     if ($status !== '') {
@@ -65,6 +67,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     }
 
     $activeQuery = [];
+    if ($tokoFilter > 0) {
+        $activeQuery['toko'] = $tokoFilter;
+    }
     if ($status !== '') {
         $activeQuery['status'] = $status;
     }
@@ -81,6 +86,8 @@ function build_order_filters(?int $storeScopeId, array $query): array
     return [
         'allowedStatuses' => $allowedStatuses,
         'status' => $status,
+        'toko' => $tokoFilter,
+        'effectiveStoreId' => $effectiveStoreId,
         'q' => $keyword,
         'dari' => $dari,
         'sampai' => $sampai,

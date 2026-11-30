@@ -8,6 +8,8 @@ require_once __DIR__ . '/_filters.php';
 $storeScopeId = current_user_store_id();
 $filters = build_order_filters($storeScopeId, $_GET);
 $statusFilter = $filters['status'];
+$tokoFilter = $filters['toko'];
+$effectiveStoreId = $filters['effectiveStoreId'];
 $keyword = $filters['q'];
 $dateFrom = $filters['dari'];
 $dateTo = $filters['sampai'];
@@ -28,9 +30,9 @@ $statusCounts = [
     'selesai' => 0,
     'dibatalkan' => 0,
 ];
-if ($storeScopeId !== null) {
+if ($effectiveStoreId !== null) {
     $countStatusStmt = $koneksi->prepare('SELECT status, COUNT(*) AS cnt FROM pesanan WHERE id_toko = ? GROUP BY status');
-    $countStatusStmt->bind_param('i', $storeScopeId);
+    $countStatusStmt->bind_param('i', $effectiveStoreId);
     $countStatusStmt->execute();
     $countResult = $countStatusStmt->get_result();
 } else {
@@ -87,6 +89,9 @@ $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $allMitra = $koneksi->query('SELECT id_mitra, nama_mitra FROM mitra ORDER BY nama_mitra ASC')->fetch_all(MYSQLI_ASSOC);
+$allToko = $storeScopeId === null
+    ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
+    : [];
 
 $detailsByOrder = [];
 if ($orders) {
@@ -176,6 +181,19 @@ include '../../app/views/layout/sidebar.php';
             <?php if ($statusFilter !== ''): ?>
             <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
             <?php endif; ?>
+            <?php if ($storeScopeId === null): ?>
+            <div>
+                <label for="filterToko" class="form-label small text-muted mb-1">Toko</label>
+                <select id="filterToko" name="toko" class="form-select" style="max-width: 220px;" aria-label="Filter berdasarkan toko">
+                    <option value="0">Semua Toko</option>
+                    <?php foreach ($allToko as $t): ?>
+                    <option value="<?= (int) $t['id_toko'] ?>"<?= $tokoFilter === (int) $t['id_toko'] ? ' selected' : '' ?>>
+                        <?= e($t['nama_toko']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
             <div class="flex-grow-1" style="min-width: 210px;">
                 <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, atau toko..." aria-label="Kata kunci pesanan">
             </div>
@@ -235,6 +253,9 @@ include '../../app/views/layout/sidebar.php';
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $oid ?>">
                                         <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
+                                        <?php if ($storeScopeId === null && $tokoFilter > 0): ?>
+                                        <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
+                                        <?php endif; ?>
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                         <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">
                                         <input type="hidden" name="return_sampai" value="<?= e($dateTo) ?>">

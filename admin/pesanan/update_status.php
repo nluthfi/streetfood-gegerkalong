@@ -44,11 +44,15 @@ try {
     $stmt->execute();
 
     $returnStatus = post_text('return_status', 20, false);
+    $returnToko = current_user_store_id() === null ? filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT) : false;
     $returnQ = post_text('return_q', 100, false);
     $returnDari = validate_date_ymd(post_text('return_dari', 20, false));
     $returnSampai = validate_date_ymd(post_text('return_sampai', 20, false));
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
     $query = ['success' => 'status'];
+    if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
+        $query['toko'] = $returnToko;
+    }
     if (in_array($returnStatus, $allowedStatuses, true)) {
         $query['status'] = $returnStatus;
     }
