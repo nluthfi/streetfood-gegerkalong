@@ -47,18 +47,20 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $idMatch = ctype_digit($cleanId) ? (int) $cleanId : 0;
         $like = "%{$keyword}%";
         if ($idMatch > 0) {
-            $where[] = '(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR t.nama_toko LIKE ?)';
+            $where[] = '(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ?)';
             $params[] = $idMatch;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
-            $types .= 'isss';
+            $params[] = $like;
+            $types .= 'issss';
         } else {
-            $where[] = '(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR t.nama_toko LIKE ?)';
+            $where[] = '(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ?)';
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
-            $types .= 'sss';
+            $params[] = $like;
+            $types .= 'ssss';
         }
     }
 

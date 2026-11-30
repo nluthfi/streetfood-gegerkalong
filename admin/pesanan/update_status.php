@@ -12,7 +12,7 @@ try {
         throw new InvalidArgumentException('Status tidak valid.');
     }
 
-    $check = $koneksi->prepare('SELECT id_pesanan, id_toko FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token FROM pesanan WHERE id_pesanan = ? LIMIT 1');
     $check->bind_param('i', $id);
     $check->execute();
     $existing = $check->get_result()->fetch_assoc();
@@ -30,8 +30,17 @@ try {
         assert_existing_ids($koneksi, 'mitra', 'id_mitra', [$idMitra], 'Mitra');
     }
 
-    $stmt = $koneksi->prepare('UPDATE pesanan SET status = ?, id_mitra = ? WHERE id_pesanan = ?');
-    $stmt->bind_param('sii', $status, $idMitra, $id);
+    // Rotate token whenever courier changes or is newly assigned; clear when switched to self-pickup
+    if ($idMitra === null) {
+        $nextToken = null;
+    } elseif ((int) ($existing['id_mitra'] ?? 0) !== $idMitra || empty($existing['delivery_token'])) {
+        $nextToken = generate_delivery_token();
+    } else {
+        $nextToken = (string) $existing['delivery_token'];
+    }
+
+    $stmt = $koneksi->prepare('UPDATE pesanan SET status = ?, id_mitra = ?, delivery_token = ? WHERE id_pesanan = ?');
+    $stmt->bind_param('sisi', $status, $idMitra, $nextToken, $id);
     $stmt->execute();
 
     $returnStatus = post_text('return_status', 20, false);

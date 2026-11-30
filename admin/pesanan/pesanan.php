@@ -217,7 +217,13 @@ include '../../app/views/layout/sidebar.php';
                         <tr>
                             <td>#<?= $oid ?></td>
                             <td><?= e($order['nama_toko']) ?></td>
-                            <td><?= e($order['nama_pemesan']) ?><br><small class="text-muted"><?= e($order['no_telepon']) ?></small></td>
+                            <td>
+                                <?= e($order['nama_pemesan']) ?><br>
+                                <small class="text-muted"><?= e($order['no_telepon']) ?></small>
+                                <?php if (!empty($order['alamat_pengiriman'])): ?>
+                                <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td><?= number_format($itemCount) ?> item</td>
                             <td>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></td>
                             <td>
@@ -319,11 +325,58 @@ include '../../app/views/layout/sidebar.php';
                 </div>
                 <p class="mt-3 mb-1"><strong>Pembayaran:</strong> <?= e($order['metode_pembayaran'] ?: '-') ?></p>
                 <p class="mb-1"><strong>Mitra Pengiriman:</strong> <?= e($order['nama_mitra'] ?: 'Ambil Langsung / Pesan di Tempat') ?></p>
+                <?php if (!empty($order['alamat_pengiriman'])): ?>
+                <p class="mb-1"><strong>Alamat Pengantaran:</strong> <?= e($order['alamat_pengiriman']) ?></p>
+                <?php endif; ?>
                 <p class="mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
+                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
+                    $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
+                ?>
+                <div class="courier-copy-box mt-3">
+                    <label class="form-label small fw-semibold mb-1" for="courierLink<?= $oid ?>">Tautan Konfirmasi Kurir</label>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <input id="courierLink<?= $oid ?>" type="text" class="form-control form-control-sm courier-link-input"
+                            value="<?= e($courierPath) ?>" data-courier-path="<?= e($courierPath) ?>" readonly>
+                        <button type="button" class="btn btn-sm btn-outline-warning btn-copy-courier" data-target="courierLink<?= $oid ?>">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Salin
+                        </button>
+                        <a href="<?= e($courierPath) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-light">
+                            Buka
+                        </a>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+(() => {
+    const inputs = document.querySelectorAll('.courier-link-input[data-courier-path]');
+    inputs.forEach((input) => {
+        try {
+            input.value = new URL(input.dataset.courierPath, window.location.origin).href;
+        } catch (_) {}
+    });
+
+    document.querySelectorAll('.btn-copy-courier').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const target = document.getElementById(btn.dataset.target || '');
+            if (!target) return;
+            try {
+                await navigator.clipboard.writeText(target.value);
+            } catch (_) {
+                target.select();
+                document.execCommand('copy');
+            }
+            const original = btn.innerHTML;
+            btn.textContent = 'Tersalin!';
+            setTimeout(() => { btn.innerHTML = original; }, 1600);
+        });
+    });
+})();
+</script>
 
 <?php include '../../app/views/layout/footer.php'; ?>
