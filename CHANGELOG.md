@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan tautan notifikasi WhatsApp cepat (`wa.me` deep-link) di `public/order_success.php` (konfirmasi pesanan ke toko), `public/cek_pesanan.php` (chat toko), dan modal pesanan `admin/pesanan/pesanan.php` (chat pelanggan & kirim tautan kurir via WA) berbasis helper terpusat di `app/config/security.php`.
+- **Feat:** Tambahkan alasan pembatalan pesanan opsional (`pesanan.alasan_batal`) dan timestamp pembaruan status (`pesanan.status_updated_at`) melalui `database/migrations/2026_11_30_order_cancellation_reason.sql`, ditampilkan di `public/cek_pesanan.php`, `public/kurir.php`, modal admin, serta kolom `export_csv.php`.
+- **Refactor:** Satukan `normalize_phone_digits()`, `phone_variants()`, dan `phones_match()` dari `public/cek_pesanan.php` ke `app/config/security.php`.
+- **Style:** Tambahkan styling `.btn-whatsapp`, `.track-btn-whatsapp`, `.btn-whatsapp-public`, `.track-updated-at`, `.order-cancel-note`, serta perbarui cache-busting CSS ke `?v=20261130c`.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/db_integration_checks.php`, `tests/http_e2e_checks.php`, dan `tests/js_behavior_checks.mjs` untuk memverifikasi helper WhatsApp, alasan pembatalan, `status_updated_at`, dan perilaku JS inline `admin/pesanan/pesanan.php`.
 - **Feat:** Tambahkan runner migrasi SQL CLI idempoten (`database/migrate.php` dengan `schema_migrations`, baseline otomatis, `--check`, dan `--wait`) serta eksekusi otomatis saat startup container melalui `docker/entrypoint.sh` & `Dockerfile`.
 - **Feat:** Tambahkan filter toko (`toko`) bagi super-admin di `admin/pesanan/pesanan.php`, `admin/pesanan/_filters.php`, `admin/pesanan/update_status.php`, dan `admin/pesanan/export_csv.php`.
 - **Feat & Fix:** Tambahkan ringkasan **Omzet Hari Ini**, **Omzet 7 Hari**, dan tabel **Ringkasan Omzet 7 Hari Terakhir** di `admin/dashboard.php`, serta sinkronkan `SET time_zone = '+07:00'` di `app/config/database.php` agar timestamp MySQL selaras dengan zona waktu WIB (`Asia/Jakarta`).

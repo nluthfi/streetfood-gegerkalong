@@ -35,7 +35,8 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [x] **Penerapan/verifikasi migrasi SQL terotomasi saat startup Docker atau skrip CLI ringan** (`database/migrate.php`, `docker/entrypoint.sh`, `Dockerfile`, `.github/workflows/ci.yml`).
 
 ## P3 — Next Product & Quality Wave
-- [ ] **Tautan notifikasi WhatsApp cepat (zero-cost `wa.me` deep-link)** di `public/order_success.php` dan modal pesanan `admin/pesanan/pesanan.php` agar pelanggan & toko dapat langsung mengirim ringkasan pesanan.
-- [ ] **Alasan pembatalan pesanan opsional** (`pesanan.alasan_batal`) dan riwayat pembaruan status agar pelanggan mengetahui alasan pembatalan secara transparan.
+- [x] **Tautan notifikasi WhatsApp cepat (zero-cost `wa.me` deep-link)** di `public/order_success.php`, `public/cek_pesanan.php`, dan modal pesanan `admin/pesanan/pesanan.php` menggunakan helper normalisasi nomor terpusat di `app/config/security.php`.
+- [x] **Alasan pembatalan pesanan opsional** (`pesanan.alasan_batal`) dan timestamp pembaruan status (`pesanan.status_updated_at`) beserta tampilan di `public/cek_pesanan.php`, `public/kurir.php`, modal admin, dan ekspor CSV.
 - [ ] **Uji browser headless penuh (Playwright Chromium)** di GitHub Actions CI untuk memverifikasi rendering visual Bootstrap modal & CSS responsif nyata.
 - [ ] **Audit menyeluruh (`ponytail-audit`)** berkala tiap 6–8 run untuk mendeteksi kode mati, duplikasi baru, atau celah skala.
+- [ ] **Filter/urutkan toko & menu favorit di katalog publik** serta ringkasan cepat item terjual per rentang tanggal pada ekspor laporan admin.
