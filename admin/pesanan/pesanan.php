@@ -371,8 +371,22 @@ include '../../app/views/layout/sidebar.php';
                 <p class="mb-1"><strong>Alamat Pengantaran:</strong> <?= e($order['alamat_pengiriman']) ?></p>
                 <?php endif; ?>
                 <p class="mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
+                <?php
+                $customerWaUrl = whatsapp_url(
+                    $order['no_telepon'] ?? null,
+                    format_order_whatsapp_message($order, $details, false)
+                );
+                ?>
+                <?php if ($customerWaUrl !== null): ?>
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <a href="<?= e($customerWaUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Pelanggan (WA)
+                    </a>
+                </div>
+                <?php endif; ?>
                 <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
                     $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
+                    $courierWaText = "Pengantaran Pesanan #{$oid} ({$order['nama_toko']}) untuk {$order['nama_pemesan']}: {$courierPath}";
                 ?>
                 <div class="courier-copy-box mt-3">
                     <label class="form-label small fw-semibold mb-1" for="courierLink<?= $oid ?>">Tautan Konfirmasi Kurir</label>
@@ -384,6 +398,14 @@ include '../../app/views/layout/sidebar.php';
                         </button>
                         <a href="<?= e($courierPath) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-light">
                             Buka
+                        </a>
+                        <a href="<?= e(whatsapp_share_url($courierWaText)) ?>" target="_blank" rel="noopener"
+                            class="btn btn-sm btn-whatsapp btn-wa-courier"
+                            data-courier-path="<?= e($courierPath) ?>"
+                            data-order-id="<?= $oid ?>"
+                            data-store-name="<?= e($order['nama_toko']) ?>"
+                            data-customer-name="<?= e($order['nama_pemesan']) ?>">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Kirim ke Kurir
                         </a>
                     </div>
                 </div>
@@ -413,6 +435,14 @@ include '../../app/views/layout/sidebar.php';
     inputs.forEach((input) => {
         try {
             input.value = new URL(input.dataset.courierPath, window.location.origin).href;
+        } catch (_) {}
+    });
+
+    document.querySelectorAll('.btn-wa-courier[data-courier-path]').forEach((link) => {
+        try {
+            const fullUrl = new URL(link.dataset.courierPath, window.location.origin).href;
+            const msg = `Pengantaran Pesanan #${link.dataset.orderId} (${link.dataset.storeName}) untuk ${link.dataset.customerName}: ${fullUrl}`;
+            link.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
         } catch (_) {}
     });
 
