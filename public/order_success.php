@@ -119,6 +119,12 @@ $statusText = $statusLabels[$order['status']] ?? $order['status'];
                 <span>Pengiriman / Mitra</span>
                 <strong><?= e(!empty($order['nama_mitra']) ? $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat') ?></strong>
             </div>
+            <?php if (!empty($order['alamat_pengiriman'])): ?>
+            <div class="success-row">
+                <span>Alamat Pengantaran</span>
+                <span><?= e($order['alamat_pengiriman']) ?></span>
+            </div>
+            <?php endif; ?>
             <?php if (!empty($order['catatan'])): ?>
             <div class="success-row">
                 <span>Catatan</span>

@@ -217,6 +217,10 @@ try {
                 <option value="<?= (int) $dp['id_mitra'] ?>"><?= e($dp['nama_mitra']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <div id="deliveryAddressGroup" class="checkout-delivery-group" hidden>
+                <label for="alamat_pengiriman">Alamat Pengantaran <small style="font-weight:400;color:var(--text-muted)">(opsional)</small></label>
+                <input id="alamat_pengiriman" name="alamat_pengiriman" maxlength="255" placeholder="Contoh: Jl. Gegerkalong Girang No. 12, Kos/Gedung...">
+            </div>
             <label for="catatan">Catatan</label>
             <textarea id="catatan" name="catatan" maxlength="500" rows="4" placeholder="Opsional (misal: pedas sedang, tanpa bawang)"></textarea>
             <div class="checkout-actions">
@@ -226,5 +230,22 @@ try {
         </form>
     </div>
 </main>
+<script>
+(() => {
+    const mitraSelect = document.getElementById('id_mitra');
+    const addressGroup = document.getElementById('deliveryAddressGroup');
+    const addressInput = document.getElementById('alamat_pengiriman');
+    if (!mitraSelect || !addressGroup) return;
+
+    const sync = () => {
+        const hasDelivery = mitraSelect.value !== '';
+        addressGroup.hidden = !hasDelivery;
+        if (addressInput) addressInput.disabled = !hasDelivery;
+    };
+
+    mitraSelect.addEventListener('change', sync);
+    sync();
+})();
+</script>
 </body>
 </html>

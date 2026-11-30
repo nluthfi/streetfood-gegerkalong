@@ -28,11 +28,14 @@ try {
 
     $nama = post_text('nama', 100);
     $telepon = validate_phone(post_text('telepon', 30));
+    $rawAlamat = post_text('alamat_pengiriman', 255, false);
     $catatan = post_text('catatan', 500, false);
     $rawMetode = trim((string) ($_POST['id_metode'] ?? ''));
     $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
     $idMetode = $rawMetode !== '' ? post_int('id_metode') : null;
     $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
+    $alamatPengiriman = ($idMitra !== null && $rawAlamat !== '') ? $rawAlamat : null;
+    $deliveryToken = $idMitra !== null ? generate_delivery_token() : null;
 
     if ($idMetode !== null) {
         $mStmt = $koneksi->prepare('SELECT 1 FROM metode_toko WHERE id_toko = ? AND id_metode = ? LIMIT 1');
@@ -73,9 +76,9 @@ try {
 
     $koneksi->begin_transaction();
     $inTransaction = true;
-    $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, alamat_pengiriman, catatan, total, status, delivery_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $status = 'baru';
-    $stmt->bind_param('iiisssis', $idToko, $idMitra, $idMetode, $nama, $telepon, $catatan, $total, $status);
+    $stmt->bind_param('iiissssiss', $idToko, $idMitra, $idMetode, $nama, $telepon, $alamatPengiriman, $catatan, $total, $status, $deliveryToken);
     $stmt->execute();
     $idPesanan = $koneksi->insert_id;
 
