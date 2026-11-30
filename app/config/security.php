@@ -474,3 +474,23 @@ function csv_safe_cell(mixed $value): string
 
     return $text;
 }
+
+/**
+ * Generates a 32-hex cryptographic token for lightweight courier order access.
+ */
+function generate_delivery_token(): string
+{
+    return bin2hex(random_bytes(16));
+}
+
+/**
+ * Returns the single allowed next order status for a courier, or null when terminal/locked.
+ */
+function courier_allowed_next_status(string $currentStatus): ?string
+{
+    return match ($currentStatus) {
+        'baru', 'diproses' => 'dikirim',
+        'dikirim' => 'selesai',
+        default => null,
+    };
+}
