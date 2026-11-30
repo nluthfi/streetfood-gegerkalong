@@ -30,6 +30,12 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [x] **Workflow CI GitHub Actions** (`.github/workflows/ci.yml` menjalankan `php -l`, `security_checks.php`, dan `db_integration_checks.php` di container MySQL 8.0).
 - [x] **Uji HTTP end-to-end terautentikasi (checkout → pesanan → update status → cek_pesanan)** pada runner CLI/CI (`tests/http_e2e_checks.php`).
 - [x] **Audit berkala (`ponytail-audit`) dan perbaikan kontras/aksesibilitas UI mobile** pada tabel admin, modal gelap, dan checkout publik.
-- [ ] **Uji browser headless untuk verifikasi JS interaktif** (modal Bootstrap, `reconcileCartWithLiveMenu()`, checkbox massal menu, toggle alamat pengantaran, dan filter katalog).
-- [ ] **Ringkasan omzet harian/mingguan dan filter toko pada ekspor/dashboard admin** jika volume transaksi harian berkembang.
-- [ ] **Penerapan/verifikasi migrasi SQL terotomasi saat startup Docker atau skrip CLI ringan** agar instance existing tidak lupa menjalankan file `database/migrations/*.sql`.
+- [x] **Uji perilaku JS interaktif tanpa dependency eksternal** (`tests/js_behavior_checks.mjs`: `reconcileCartWithLiveMenu()`, filter & sort menu, checkbox massal menu, toggle alamat pengantaran + `pageshow`, dan `isTokoOpen()`).
+- [x] **Ringkasan omzet harian/mingguan dan filter toko pada ekspor/dashboard admin** (`admin/dashboard.php` 7 hari terakhir + `admin/pesanan/pesanan.php` & `export_csv.php` filter `toko`, lengkap dengan sinkronisasi `time_zone = '+07:00'` di `app/config/database.php`).
+- [x] **Penerapan/verifikasi migrasi SQL terotomasi saat startup Docker atau skrip CLI ringan** (`database/migrate.php`, `docker/entrypoint.sh`, `Dockerfile`, `.github/workflows/ci.yml`).
+
+## P3 — Next Product & Quality Wave
+- [ ] **Tautan notifikasi WhatsApp cepat (zero-cost `wa.me` deep-link)** di `public/order_success.php` dan modal pesanan `admin/pesanan/pesanan.php` agar pelanggan & toko dapat langsung mengirim ringkasan pesanan.
+- [ ] **Alasan pembatalan pesanan opsional** (`pesanan.alasan_batal`) dan riwayat pembaruan status agar pelanggan mengetahui alasan pembatalan secara transparan.
+- [ ] **Uji browser headless penuh (Playwright Chromium)** di GitHub Actions CI untuk memverifikasi rendering visual Bootstrap modal & CSS responsif nyata.
+- [ ] **Audit menyeluruh (`ponytail-audit`)** berkala tiap 6–8 run untuk mendeteksi kode mati, duplikasi baru, atau celah skala.

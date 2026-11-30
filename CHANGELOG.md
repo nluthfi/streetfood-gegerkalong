@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan runner migrasi SQL CLI idempoten (`database/migrate.php` dengan `schema_migrations`, baseline otomatis, `--check`, dan `--wait`) serta eksekusi otomatis saat startup container melalui `docker/entrypoint.sh` & `Dockerfile`.
+- **Feat:** Tambahkan filter toko (`toko`) bagi super-admin di `admin/pesanan/pesanan.php`, `admin/pesanan/_filters.php`, `admin/pesanan/update_status.php`, dan `admin/pesanan/export_csv.php`.
+- **Feat & Fix:** Tambahkan ringkasan **Omzet Hari Ini**, **Omzet 7 Hari**, dan tabel **Ringkasan Omzet 7 Hari Terakhir** di `admin/dashboard.php`, serta sinkronkan `SET time_zone = '+07:00'` di `app/config/database.php` agar timestamp MySQL selaras dengan zona waktu WIB (`Asia/Jakarta`).
+- **Style:** Tambahkan styling `.revenue-bar-track`/`.revenue-bar-fill`, sinkronisasi `pageshow` untuk alamat pengantaran di `public/checkout.php`, dan seragamkan cache-busting `?v=20261130b` pada aset CSS.
+- **Tests & CI:** Tambahkan `tests/js_behavior_checks.mjs` (verifikasi kompilasi + perilaku DOM/state JS tanpa dependency eksternal), perluas `tests/security_checks.php`, `tests/db_integration_checks.php`, dan `tests/http_e2e_checks.php`, serta aktifkan verifikasi migrasi dan JS di `.github/workflows/ci.yml`.
 - **Feat:** Tambahkan aksi massal ketersediaan menu (*bulk toggle*) di `admin/menu/menu.php` (`admin/menu/bulk_availability.php` + helper `admin/menu/_filters.php`) lengkap dengan isolasi kepemilikan toko dan preservasi filter aktif.
 - **Feat:** Tambahkan input opsional alamat pengantaran (`pesanan.alamat_pengiriman` via `database/migrations/2026_11_30_delivery_tracking.sql`) saat pelanggan memilih mitra pengiriman di `public/checkout.php`, beserta tampilannya di `public/order_success.php`, `public/cek_pesanan.php`, `admin/pesanan/pesanan.php` (pencarian + modal), dan `admin/pesanan/export_csv.php`.
 - **Feat & Security:** Tambahkan tautan konfirmasi pengiriman ringan untuk kurir (`public/kurir.php`) berbasis token kriptografis `pesanan.delivery_token` dengan transisi status monotonik (`courier_allowed_next_status()`), rotasi/pencabutan otomatis saat mitra diubah di `admin/pesanan/update_status.php`, serta tombol salin tautan di modal detail pesanan.

@@ -14,8 +14,8 @@ Aplikasi web direktori kuliner, pemesanan, dan manajemen UMKM street food di kaw
 
 ### 2. Panel Admin & Pemilik Toko (`admin/`)
 - **Autentikasi & Multi-User (`admin/auth/`)**: Login berbasis peran (`admin` platform & `toko` pemilik UMKM) dengan verifikasi hash password (`password_verify`), regenerasi ID sesi, sinkronisasi status `is_active` per request, perlindungan CSRF, rate limiting persisten, halaman ubah password, serta manajemen akun multi-user + reset password (`admin/auth/users.php`).
-- **Dashboard (`admin/dashboard.php`)**: Ringkasan pesanan baru/aktif, total pendapatan (tidak termasuk pesanan dibatalkan), total ulasan, daftar **Menu Terlaris**, kontrol cepat **Tutup Toko Sementara / Buka Toko Kembali** bagi pemilik toko, serta katalog toko/menu (otomatis ter-scope ke toko milik akun `toko`).
-- **Manajemen Pesanan (`admin/pesanan/`)**: Filter tab status (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`), filter rentang tanggal (`dari`/`sampai`), ringkasan omzet terfilter, ekspor CSV (`export_csv.php`), pencarian ID/pemesan/telepon/alamat/toko, modal rincian item & tautan kurir, penetapan mitra pengiriman, dan pembaruan status pesanan.
+- **Dashboard (`admin/dashboard.php`)**: Ringkasan pesanan baru/aktif, **Omzet Hari Ini**, **Omzet 7 Hari** beserta tabel tren harian, daftar **Menu Terlaris**, kontrol cepat **Tutup Toko Sementara / Buka Toko Kembali** bagi pemilik toko, serta katalog toko/menu (otomatis ter-scope ke toko milik akun `toko`).
+- **Manajemen Pesanan (`admin/pesanan/`)**: Filter tab status (`baru`, `diproses`, `dikirim`, `selesai`, `dibatalkan`), filter toko (super-admin), filter rentang tanggal (`dari`/`sampai`), ringkasan omzet terfilter, ekspor CSV (`export_csv.php`), pencarian ID/pemesan/telepon/alamat/toko, modal rincian item & tautan kurir, penetapan mitra pengiriman, dan pembaruan status pesanan.
 - **Moderasi Ulasan (`admin/ulasan/`)**: Filter ulasan berdasarkan rating, toko, dan kata kunci, melihat distribusi rating, serta menghapus ulasan dengan pembaruan otomatis rata-rata `toko.rating`.
 - **Manajemen Katalog & Master Data**:
   - `admin/toko/`: CRUD toko (jam buka/tutup, status tutup sementara `is_paused`, lokasi, status halal, foto outlet, relasi mitra & metode pembayaran).
@@ -36,9 +36,13 @@ streetfood-gegerkalong/
 │   │   └── security.php    # Helper CSRF, validasi input, upload gambar, dan rate limiting
 │   └── views/layout/       # Header, navigasi atas (sidebar.php), dan footer panel admin
 ├── database/
-│   └── db_streetfood.sql   # Skema tabel lengkap + data awal (seed)
+│   ├── db_streetfood.sql   # Skema tabel lengkap + data awal (seed)
+│   ├── migrate.php         # Runner migrasi SQL CLI idempoten (--check / --wait)
+│   └── migrations/         # Skrip migrasi inkremental SQL
 ├── docker/
-│   └── apache-vhost.conf   # Konfigurasi Apache VirtualHost (DocumentRoot public/, Alias /admin)
+│   ├── apache-vhost.conf   # Konfigurasi Apache VirtualHost (DocumentRoot public/, Alias /admin)
+│   ├── entrypoint.sh       # Menjalankan migrasi DB otomatis sebelum Apache start
+│   └── php.ini             # Konfigurasi PHP produksi/container
 ├── public/                 # Entrypoint publik, aset CSS/gambar, checkout, lacak pesanan, ulasan
 ├── .env.example            # Contoh environment variable untuk Docker Compose
 ├── .htaccess               # Aturan dasar Apache (nonaktifkan directory listing & security headers)
@@ -97,10 +101,12 @@ Beberapa perlindungan yang diterapkan pada repositori ini:
 - **Upload Gambar Tervalidasi**: Pemeriksaan ukuran maksimal 2 MB, MIME type via `finfo`, serta validasi `getimagesize` (`jpg`, `png`, `webp`).
 - **Pembatasan Akses Direktori**: Apache vhost memblokir akses langsung ke `app/`, `database/`, `docker/`, dan `.git`.
 
-Untuk memeriksa sintaks seluruh file PHP dan menjalankan self-check validasi, integrasi database, serta HTTP end-to-end secara lokal:
+Untuk memeriksa sintaks seluruh file PHP, perilaku JS interaktif, status migrasi SQL, serta menjalankan self-check validasi, integrasi database, dan HTTP end-to-end secara lokal:
 ```bash
-find admin app public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+find admin app database public tests index.php -name '*.php' -print0 | xargs -0 -n1 php -l
+node tests/js_behavior_checks.mjs
 php tests/security_checks.php
+DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php database/migrate.php --check
 DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php tests/db_integration_checks.php
 DB_HOST=127.0.0.1 DB_USER=streetfood_app DB_PASSWORD=streetfood_app_password DB_NAME=db_streetfood php tests/http_e2e_checks.php
 ```
