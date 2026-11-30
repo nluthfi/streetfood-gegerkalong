@@ -2128,7 +2128,8 @@ body {
 }
 
 .track-btn-primary,
-.track-btn-secondary {
+.track-btn-secondary,
+.track-btn-whatsapp {
     flex: 1;
     min-width: 160px;
     padding: 12px 18px;
@@ -2779,4 +2780,37 @@ body {
     border-radius: 999px;
     background: linear-gradient(90deg, var(--accent), #fbbf24);
     min-width: 0;
+}
+
+.btn-whatsapp,
+.track-btn-whatsapp,
+.btn-whatsapp-public {
+    background: #16a34a;
+    color: #ffffff !important;
+    border: 1px solid #15803d;
+}
+
+.btn-whatsapp:hover,
+.track-btn-whatsapp:hover,
+.btn-whatsapp-public:hover {
+    background: #15803d;
+    color: #ffffff !important;
+}
+
+.track-updated-at {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 4px 0 0;
+}
+
+.order-cancel-note {
+    display: block;
+    font-size: 12px;
+    color: #fca5a5;
+    max-width: 220px;
+    line-height: 1.35;
+}
+
+.admin-cancel-reason-input {
+    min-width: 170px;
 }
