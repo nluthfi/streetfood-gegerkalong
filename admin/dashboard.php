@@ -12,6 +12,11 @@ $storeName = '';
 $storePaused = false;
 $storeIsOpen = null;
 
+$todayYmd = date('Y-m-d');
+$weekStartYmd = date('Y-m-d', strtotime('-6 days'));
+$todayStart = $todayYmd . ' 00:00:00';
+$weekStart = $weekStartYmd . ' 00:00:00';
+
 if ($storeScopeId !== null) {
     $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
     $storeStmt->bind_param('i', $storeScopeId);
@@ -32,47 +37,6 @@ if ($storeScopeId !== null) {
     $statsStmt->bind_param('ii', $storeScopeId, $storeScopeId);
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
-
-    $orderStmt = $koneksi->prepare("
-        SELECT
-            COUNT(*) AS total_pesanan,
-            COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
-            COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
-            COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan
-        FROM pesanan
-        WHERE id_toko = ?
-    ");
-    $orderStmt->bind_param('i', $storeScopeId);
-    $orderStmt->execute();
-    $orderStats = $orderStmt->get_result()->fetch_assoc();
-
-    $recentStmt = $koneksi->prepare("
-        SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
-        FROM pesanan p
-        JOIN toko t ON t.id_toko = p.id_toko
-        WHERE p.id_toko = ?
-        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
-        LIMIT 8
-    ");
-    $recentStmt->bind_param('i', $storeScopeId);
-    $recentStmt->execute();
-    $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
-    $topMenuStmt = $koneksi->prepare("
-        SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
-               SUM(dp.jumlah) AS qty_sold,
-               SUM(dp.subtotal) AS revenue
-        FROM detail_pesanan dp
-        JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
-        JOIN toko t ON t.id_toko = p.id_toko
-        WHERE p.status <> 'dibatalkan' AND p.id_toko = ?
-        GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
-        ORDER BY qty_sold DESC, revenue DESC
-        LIMIT 5
-    ");
-    $topMenuStmt->bind_param('i', $storeScopeId);
-    $topMenuStmt->execute();
-    $topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 } else {
     $stats = $koneksi->query("
         SELECT
@@ -82,37 +46,102 @@ if ($storeScopeId !== null) {
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
             (SELECT COUNT(*) FROM review) AS total_ulasan
     ")->fetch_assoc();
-
-    $orderStats = $koneksi->query("
-        SELECT
-            COUNT(*) AS total_pesanan,
-            COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
-            COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
-            COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan
-        FROM pesanan
-    ")->fetch_assoc();
-
-    $recentOrders = $koneksi->query("
-        SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
-        FROM pesanan p
-        JOIN toko t ON t.id_toko = p.id_toko
-        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
-        LIMIT 8
-    ")->fetch_all(MYSQLI_ASSOC);
-
-    $topMenus = $koneksi->query("
-        SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
-               SUM(dp.jumlah) AS qty_sold,
-               SUM(dp.subtotal) AS revenue
-        FROM detail_pesanan dp
-        JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
-        JOIN toko t ON t.id_toko = p.id_toko
-        WHERE p.status <> 'dibatalkan'
-        GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
-        ORDER BY qty_sold DESC, revenue DESC
-        LIMIT 5
-    ")->fetch_all(MYSQLI_ASSOC);
 }
+
+$scopeWhere = $storeScopeId !== null ? 'WHERE id_toko = ?' : '';
+$scopeJoinWhere = $storeScopeId !== null ? 'WHERE p.id_toko = ?' : '';
+
+$orderStmt = $koneksi->prepare("
+    SELECT
+        COUNT(*) AS total_pesanan,
+        COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
+        COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
+        COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS today_orders,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS today_revenue,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS week_orders,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS week_revenue
+    FROM pesanan
+    {$scopeWhere}
+");
+if ($storeScopeId !== null) {
+    $orderStmt->bind_param('ssssi', $todayStart, $todayStart, $weekStart, $weekStart, $storeScopeId);
+} else {
+    $orderStmt->bind_param('ssss', $todayStart, $todayStart, $weekStart, $weekStart);
+}
+$orderStmt->execute();
+$orderStats = $orderStmt->get_result()->fetch_assoc();
+
+$dailyStmt = $koneksi->prepare("
+    SELECT DATE(tanggal_pesanan) AS hari,
+           COUNT(*) AS total_orders,
+           COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS active_orders,
+           COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS revenue
+    FROM pesanan
+    WHERE tanggal_pesanan >= ?" . ($storeScopeId !== null ? ' AND id_toko = ?' : '') . "
+    GROUP BY DATE(tanggal_pesanan)
+    ORDER BY hari DESC
+");
+if ($storeScopeId !== null) {
+    $dailyStmt->bind_param('si', $weekStart, $storeScopeId);
+} else {
+    $dailyStmt->bind_param('s', $weekStart);
+}
+$dailyStmt->execute();
+$dailyByDate = [];
+foreach ($dailyStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $dRow) {
+    $dailyByDate[(string) $dRow['hari']] = $dRow;
+}
+
+$dailySummary = [];
+$maxDailyRevenue = 0;
+for ($i = 0; $i < 7; $i++) {
+    $ymd = date('Y-m-d', strtotime("-{$i} days"));
+    $row = $dailyByDate[$ymd] ?? null;
+    $rev = (int) ($row['revenue'] ?? 0);
+    if ($rev > $maxDailyRevenue) {
+        $maxDailyRevenue = $rev;
+    }
+    $dailySummary[] = [
+        'ymd' => $ymd,
+        'label' => $i === 0 ? 'Hari Ini (' . date('d/m', strtotime($ymd)) . ')' : date('D, d/m/Y', strtotime($ymd)),
+        'total_orders' => (int) ($row['total_orders'] ?? 0),
+        'active_orders' => (int) ($row['active_orders'] ?? 0),
+        'revenue' => $rev,
+    ];
+}
+
+$recentStmt = $koneksi->prepare("
+    SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
+    FROM pesanan p
+    JOIN toko t ON t.id_toko = p.id_toko
+    {$scopeJoinWhere}
+    ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
+    LIMIT 8
+");
+if ($storeScopeId !== null) {
+    $recentStmt->bind_param('i', $storeScopeId);
+}
+$recentStmt->execute();
+$recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$topMenuStmt = $koneksi->prepare("
+    SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
+           SUM(dp.jumlah) AS qty_sold,
+           SUM(dp.subtotal) AS revenue
+    FROM detail_pesanan dp
+    JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+    JOIN toko t ON t.id_toko = p.id_toko
+    WHERE p.status <> 'dibatalkan'" . ($storeScopeId !== null ? ' AND p.id_toko = ?' : '') . "
+    GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
+    ORDER BY qty_sold DESC, revenue DESC
+    LIMIT 5
+");
+if ($storeScopeId !== null) {
+    $topMenuStmt->bind_param('i', $storeScopeId);
+}
+$topMenuStmt->execute();
+$topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
@@ -207,9 +236,20 @@ $errorMessages = [
 
         <article class="dashboard-card">
             <div>
-                <h6>Total Pendapatan</h6>
-                <h3>Rp <?= number_format((int) $orderStats['total_pendapatan'], 0, ',', '.') ?></h3>
-                <span class="dashboard-card-sub">Tidak termasuk dibatalkan</span>
+                <h6>Omzet Hari Ini</h6>
+                <h3>Rp <?= number_format((int) $orderStats['today_revenue'], 0, ',', '.') ?></h3>
+                <span class="dashboard-card-sub"><?= number_format((int) $orderStats['today_orders']) ?> pesanan aktif/selesai</span>
+            </div>
+            <div class="card-icon">
+                <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
+            </div>
+        </article>
+
+        <article class="dashboard-card">
+            <div>
+                <h6>Omzet 7 Hari</h6>
+                <h3>Rp <?= number_format((int) $orderStats['week_revenue'], 0, ',', '.') ?></h3>
+                <span class="dashboard-card-sub"><?= number_format((int) $orderStats['week_orders']) ?> pesanan (Rp <?= number_format((int) $orderStats['total_pendapatan'], 0, ',', '.') ?> total)</span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-sack-dollar" aria-hidden="true"></i>
@@ -282,6 +322,50 @@ $errorMessages = [
         </article>
         <?php endif; ?>
     </div>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Ringkasan Omzet 7 Hari Terakhir</h4>
+                <p>Omzet harian (non-dibatalkan) untuk pemantauan performa mingguan</p>
+            </div>
+            <a href="<?= app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $weekStartYmd, 'sampai' => $todayYmd])) ?>" class="btn btn-outline-secondary">
+                Filter 7 Hari
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>Pesanan</th>
+                        <th>Omzet</th>
+                        <th style="min-width:140px">Proporsi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($dailySummary as $day):
+                        $pct = $maxDailyRevenue > 0 ? (int) round(($day['revenue'] / $maxDailyRevenue) * 100) : 0;
+                        $dayHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $day['ymd'], 'sampai' => $day['ymd']]));
+                    ?>
+                    <tr>
+                        <td>
+                            <a href="<?= e($dayHref) ?>" class="review-store-link"><?= e($day['label']) ?></a>
+                        </td>
+                        <td><?= number_format($day['active_orders']) ?> pesanan</td>
+                        <td><strong>Rp <?= number_format($day['revenue'], 0, ',', '.') ?></strong></td>
+                        <td>
+                            <div class="revenue-bar-track" aria-hidden="true">
+                                <div class="revenue-bar-fill" style="width: <?= $pct ?>%"></div>
+                            </div>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <section class="table-container mt-4">
         <div class="table-header">
