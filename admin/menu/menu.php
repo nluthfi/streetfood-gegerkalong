@@ -135,10 +135,12 @@ $successMessages = [
     'edit' => 'Data menu berhasil diperbarui.',
     'hapus' => 'Data menu berhasil dihapus.',
     'availability' => 'Status ketersediaan menu berhasil diperbarui.',
+    'bulk_availability' => 'Status ketersediaan menu terpilih berhasil diperbarui.',
 ];
 $errorMessages = [
     'used' => 'Menu tidak dapat dihapus karena tercatat dalam riwayat pesanan.',
     'notfound' => 'Data menu tidak ditemukan.',
+    'noselection' => 'Pilih minimal satu menu terlebih dahulu.',
 ];
 
 $addMenuHref = 'tambah_menu.php' . ($storeScopeId === null && $tokoFilter > 0 ? '?toko=' . $tokoFilter : '');
@@ -197,11 +199,32 @@ include '../../app/views/layout/sidebar.php';
             <?php endif; ?>
         </form>
 
+        <form id="bulkMenuForm" action="bulk_availability.php" method="POST" class="bulk-menu-bar mb-3">
+            <?= csrf_field() ?>
+            <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
+            <input type="hidden" name="return_kategori" value="<?= $kategoriFilter ?>">
+            <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
+            <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+            <input type="hidden" name="return_page" value="<?= $page ?>">
+            <span class="bulk-menu-count" id="bulkSelectedCount">0 menu dipilih</span>
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn>
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Tandai Tersedia
+                </button>
+                <button type="submit" name="availability" value="0" class="btn btn-sm btn-outline-warning" data-bulk-btn>
+                    <i class="fa-solid fa-ban" aria-hidden="true"></i> Tandai Habis
+                </button>
+            </div>
+        </form>
+
         <div class="table-responsive">
             <div class="table-scroll">
                 <table class="custom-table">
                     <thead>
                         <tr>
+                            <th style="width: 38px;">
+                                <input type="checkbox" id="selectAllMenus" class="form-check-input" aria-label="Pilih semua menu di halaman ini">
+                            </th>
                             <th>No</th>
                             <th>Nama Menu</th>
                             <th>Kategori</th>
@@ -218,6 +241,11 @@ include '../../app/views/layout/sidebar.php';
                         $isAvailable = (int) ($row['is_available'] ?? 1) === 1;
                     ?>
                         <tr>
+                            <td>
+                                <input type="checkbox" name="ids[]" value="<?= $mid ?>" form="bulkMenuForm"
+                                    class="form-check-input menu-bulk-checkbox"
+                                    aria-label="Pilih <?= e($row['nama_menu']) ?>">
+                            </td>
                             <td><?= $offset + $i + 1 ?></td>
                             <td><?= e($row['nama_menu']) ?></td>
                             <td>
@@ -272,7 +300,7 @@ include '../../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                     <?php if (!$menus): ?>
                         <tr>
-                            <td colspan="8" class="text-center">Tidak ada menu ditemukan.</td>
+                            <td colspan="9" class="text-center">Tidak ada menu ditemukan.</td>
                         </tr>
                     <?php endif; ?>
                     </tbody>
@@ -355,5 +383,30 @@ include '../../app/views/layout/sidebar.php';
     </div>
 </div>
 <?php endforeach; ?>
+
+<script>
+(() => {
+    const selectAll = document.getElementById('selectAllMenus');
+    const boxes = Array.from(document.querySelectorAll('.menu-bulk-checkbox'));
+    const countEl = document.getElementById('bulkSelectedCount');
+    const buttons = Array.from(document.querySelectorAll('[data-bulk-btn]'));
+    if (!selectAll || !countEl) return;
+
+    const sync = () => {
+        const checked = boxes.filter((b) => b.checked).length;
+        countEl.textContent = `${checked} menu dipilih`;
+        buttons.forEach((btn) => { btn.disabled = checked === 0; });
+        selectAll.checked = boxes.length > 0 && checked === boxes.length;
+        selectAll.indeterminate = checked > 0 && checked < boxes.length;
+    };
+
+    selectAll.addEventListener('change', () => {
+        boxes.forEach((b) => { b.checked = selectAll.checked; });
+        sync();
+    });
+    boxes.forEach((b) => b.addEventListener('change', sync));
+    sync();
+})();
+</script>
 
 <?php include '../../app/views/layout/footer.php'; ?>

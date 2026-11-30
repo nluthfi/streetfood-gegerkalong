@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin();
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 try {
     $id = post_int('id');
@@ -24,30 +25,7 @@ try {
     $upd->bind_param('ii', $nextAvailable, $id);
     $upd->execute();
 
-    $query = ['success' => 'availability'];
-    $returnToko = filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT);
-    $returnKategori = filter_input(INPUT_POST, 'return_kategori', FILTER_VALIDATE_INT);
-    $returnStatus = post_text('return_status', 20, false);
-    $returnQ = post_text('return_q', 100, false);
-    $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
-
-    if (current_user_store_id() === null && $returnToko && $returnToko > 0) {
-        $query['toko'] = $returnToko;
-    }
-    if ($returnKategori && $returnKategori > 0) {
-        $query['kategori'] = $returnKategori;
-    }
-    if (in_array($returnStatus, ['tersedia', 'habis'], true)) {
-        $query['status'] = $returnStatus;
-    }
-    if ($returnQ !== '') {
-        $query['q'] = $returnQ;
-    }
-    if ($returnPage && $returnPage >= 2) {
-        $query['page'] = $returnPage;
-    }
-
-    header('Location: ' . app_url('admin/menu/menu.php?' . http_build_query($query)));
+    header('Location: ' . menu_return_target($_POST, current_user_store_id(), ['success' => 'availability']));
     exit;
 } catch (Throwable $error) {
     admin_error($error, 'Status menu gagal diperbarui.');
