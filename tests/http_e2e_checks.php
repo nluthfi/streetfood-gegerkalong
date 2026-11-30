@@ -128,19 +128,22 @@ try {
     }
     e2e_true($ready, 'built-in PHP server responded on /public/health.php');
 
-    // Locate an available menu with its store and optional payment/mitra mappings
+    // Locate an available menu with its store (preferring one with delivery partners) and an out-of-store menu
     $menuRow = $db->query(
         'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
                 t.jam_buka, t.jam_tutup, t.is_paused
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
+         LEFT JOIN toko_mitra tm ON tm.id_toko = t.id_toko
          WHERE m.is_available = 1
-         ORDER BY m.id_menu ASC
+         ORDER BY (tm.id_mitra IS NOT NULL) DESC, m.id_menu ASC
          LIMIT 1'
     )->fetch_assoc();
     e2e_true(is_array($menuRow), 'seed DB contains at least 1 available menu');
     $storeId = (int) $menuRow['id_toko'];
     $menuId = (int) $menuRow['id_menu'];
+    $otherMenuRow = $db->query("SELECT id_menu FROM menu WHERE id_toko <> {$storeId} LIMIT 1")->fetch_assoc();
+    $otherStoreMenuId = $otherMenuRow ? (int) $otherMenuRow['id_menu'] : 0;
     $toggledMenuId = $menuId;
     $originalAvailability = (int) $menuRow['is_available'];
     $testedStoreId = $storeId;
@@ -191,6 +194,7 @@ try {
     e2e_true($checkoutRes['status'] === 200, 'customer checkout GET returns 200');
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
+    $deliveryAddress = 'Jl. Gegerkalong Girang No. 45';
     $orderRes = http_request(
         $baseUrl . '/public/process_order.php',
         [
@@ -201,6 +205,7 @@ try {
             'telepon' => '081234567890',
             'id_metode' => $metodeRow ? (string) $metodeRow['id_metode'] : '',
             'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+            'alamat_pengiriman' => $mitraRow ? $deliveryAddress : '',
             'catatan' => 'Tes E2E otomatis',
         ],
         $customerJar
@@ -212,7 +217,12 @@ try {
     $createdOrderId = (int) $om[1];
 
     $receiptRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $customerJar);
-    e2e_true($receiptRes['status'] === 200 && str_contains($receiptRes['body'], 'Pelanggan E2E'), 'customer session views order_success receipt');
+    e2e_true(
+        $receiptRes['status'] === 200
+            && str_contains($receiptRes['body'], 'Pelanggan E2E')
+            && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
+        'customer session views order_success receipt with delivery address'
+    );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
     e2e_true($idorRes['status'] === 302 && str_contains($idorRes['location'], 'cek_pesanan.php?id=' . $createdOrderId), 'different session redirected from order_success to cek_pesanan');
@@ -224,7 +234,12 @@ try {
         ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
         $anonJar
     );
-    e2e_true($trackPost['status'] === 200 && str_contains($trackPost['body'], 'Menunggu Konfirmasi'), 'cek_pesanan shows initial Menunggu Konfirmasi status');
+    e2e_true(
+        $trackPost['status'] === 200
+            && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
+            && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
+        'cek_pesanan shows initial status and delivery address'
+    );
 
     // 2. Admin login + menu availability toggle blocks checkout then restores
     $adminLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $adminJar);
@@ -340,18 +355,52 @@ try {
 
     $availFilterRes = http_request($baseUrl . '/admin/menu/menu.php?status=tersedia', null, $ownerJar);
     e2e_true($availFilterRes['status'] === 200, 'admin/menu/menu.php availability filter returns 200');
+    $ownerMenuCsrf = extract_csrf($availFilterRes['body'], 'owner admin/menu/menu.php');
+
+    // Bulk menu availability toggle + cross-store isolation
+    $bulkEmptyRes = http_request(
+        $baseUrl . '/admin/menu/bulk_availability.php',
+        ['csrf_token' => $ownerMenuCsrf, 'availability' => '0'],
+        $ownerJar
+    );
+    e2e_true($bulkEmptyRes['status'] === 302 && str_contains($bulkEmptyRes['location'], 'error=noselection'), 'bulk_availability requires at least one selected menu');
+
+    if ($otherStoreMenuId > 0) {
+        $bulkCrossStoreRes = http_request(
+            $baseUrl . '/admin/menu/bulk_availability.php',
+            ['csrf_token' => $ownerMenuCsrf, 'availability' => '0', 'ids' => [(string) $otherStoreMenuId]],
+            $ownerJar
+        );
+        e2e_true($bulkCrossStoreRes['status'] === 403, 'bulk_availability blocks cross-store menu updates');
+    }
+
+    $bulkOffRes = http_request(
+        $baseUrl . '/admin/menu/bulk_availability.php',
+        ['csrf_token' => $ownerMenuCsrf, 'availability' => '0', 'ids' => [(string) $menuId]],
+        $ownerJar
+    );
+    e2e_true($bulkOffRes['status'] === 302 && str_contains($bulkOffRes['location'], 'success=bulk_availability'), 'store owner bulk-marks menu sold out');
+
+    $bulkOnRes = http_request(
+        $baseUrl . '/admin/menu/bulk_availability.php',
+        ['csrf_token' => $ownerMenuCsrf, 'availability' => '1', 'ids' => [(string) $menuId]],
+        $ownerJar
+    );
+    e2e_true($bulkOnRes['status'] === 302 && str_contains($bulkOnRes['location'], 'success=bulk_availability'), 'store owner bulk-restores menu availability');
 
     $ownerOrders = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
     e2e_true($ownerOrders['status'] === 200 && str_contains($ownerOrders['body'], '#' . $createdOrderId), 'store owner sees own store order');
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
 
+    $fallbackMitra = $mitraRow ?: $db->query('SELECT id_mitra FROM mitra ORDER BY id_mitra ASC LIMIT 1')->fetch_assoc();
+    $assignedMitraId = $fallbackMitra ? (string) $fallbackMitra['id_mitra'] : '';
     $updateStatus = http_request(
         $baseUrl . '/admin/pesanan/update_status.php',
         [
             'csrf_token' => $orderCsrf,
             'id' => (string) $createdOrderId,
             'status' => 'dikirim',
-            'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+            'id_mitra' => $assignedMitraId,
         ],
         $ownerJar
     );
@@ -372,9 +421,77 @@ try {
     e2e_true(
         $csvRes['status'] === 200
             && str_contains(strtolower($csvRes['headers']), 'text/csv')
-            && str_contains($csvRes['body'], '#' . $createdOrderId),
-        'store owner CSV export returns matching order row'
+            && str_contains($csvRes['body'], '#' . $createdOrderId)
+            && (!$mitraRow || str_contains($csvRes['body'], $deliveryAddress)),
+        'store owner CSV export returns matching order row and delivery address'
     );
+
+    // Courier lightweight link flow (invalid token -> 404, valid token -> complete order -> terminal lock -> token cleared on pickup)
+    $courierInvalid = http_request($baseUrl . '/public/kurir.php?token=invalid', null, $anonJar);
+    e2e_true($courierInvalid['status'] === 404, 'kurir.php rejects malformed token with 404');
+
+    if ($assignedMitraId !== '') {
+        $ownerOrdersAfter = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
+        e2e_true(
+            preg_match('/kurir\.php\?token=([a-f0-9]{32})/', $ownerOrdersAfter['body'], $tm) === 1,
+            'admin/pesanan/pesanan.php exposes courier confirmation link'
+        );
+        $courierToken = $tm[1];
+
+        $courierGet = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
+        e2e_true(
+            $courierGet['status'] === 200
+                && str_contains($courierGet['body'], '#' . $createdOrderId)
+                && str_contains($courierGet['body'], 'Pesanan Tiba'),
+            'kurir.php renders order details and completion button for valid token'
+        );
+        $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
+
+        $courierDone = http_request(
+            $baseUrl . '/public/kurir.php',
+            ['csrf_token' => $courierCsrf, 'token' => $courierToken, 'next_status' => 'selesai'],
+            $anonJar
+        );
+        e2e_true(
+            $courierDone['status'] === 302 && str_contains($courierDone['location'], 'updated=selesai'),
+            'kurir.php transitions dikirim order to selesai'
+        );
+
+        $courierAfterDone = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
+        e2e_true(
+            $courierAfterDone['status'] === 200 && str_contains($courierAfterDone['body'], 'Selesai Terkirim'),
+            'kurir.php shows terminal completion state'
+        );
+
+        $courierRepeat = http_request(
+            $baseUrl . '/public/kurir.php',
+            ['csrf_token' => $courierCsrf, 'token' => $courierToken, 'next_status' => 'selesai'],
+            $anonJar
+        );
+        e2e_true($courierRepeat['status'] === 400, 'kurir.php blocks further status changes on completed order');
+
+        $trackDone = http_request(
+            $baseUrl . '/public/cek_pesanan.php',
+            ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
+            $anonJar
+        );
+        e2e_true($trackDone['status'] === 200 && str_contains($trackDone['body'], 'Selesai'), 'cek_pesanan reflects courier-confirmed Selesai status');
+
+        // Reassigning order to self-pickup revokes the courier token
+        $revokeCourier = http_request(
+            $baseUrl . '/admin/pesanan/update_status.php',
+            [
+                'csrf_token' => $orderCsrf,
+                'id' => (string) $createdOrderId,
+                'status' => 'selesai',
+                'id_mitra' => '',
+            ],
+            $ownerJar
+        );
+        e2e_true($revokeCourier['status'] === 302 && str_contains($revokeCourier['location'], 'success=status'), 'store owner switches order to pickup');
+        $courierRevoked = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
+        e2e_true($courierRevoked['status'] === 404, 'kurir.php revokes token when courier is removed');
+    }
 
     // 4. Admin password reset + live is_active = 0 eviction of active session
     $usersPage = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);

@@ -159,7 +159,17 @@ check_true(csv_safe_cell("Mie\nYamin") === 'Mie Yamin', 'csv_safe_cell normalize
 
 $orderFilters = build_order_filters(5, ['status' => 'dikirim', 'dari' => '2026-11-29', 'sampai' => '2026-11-01', 'q' => '#42']);
 check_true($orderFilters['dari'] === '2026-11-01' && $orderFilters['sampai'] === '2026-11-29', 'build_order_filters swaps inverted dates');
-check_true($orderFilters['types'] === 'isssisss', 'build_order_filters builds expected parameter types');
+check_true($orderFilters['types'] === 'isssissss', 'build_order_filters builds expected parameter types');
 check_true($orderFilters['params'][0] === 5 && $orderFilters['params'][4] === 42, 'build_order_filters scopes store and parses #id');
+
+$tok1 = generate_delivery_token();
+$tok2 = generate_delivery_token();
+check_true(preg_match('/^[a-f0-9]{32}$/', $tok1) === 1 && $tok1 !== $tok2, 'generate_delivery_token returns unique 32-hex tokens');
+check_true(courier_allowed_next_status('baru') === 'dikirim', 'courier can advance baru -> dikirim');
+check_true(courier_allowed_next_status('diproses') === 'dikirim', 'courier can advance diproses -> dikirim');
+check_true(courier_allowed_next_status('dikirim') === 'selesai', 'courier can advance dikirim -> selesai');
+check_true(courier_allowed_next_status('selesai') === null, 'courier cannot change selesai orders');
+check_true(courier_allowed_next_status('dibatalkan') === null, 'courier cannot change dibatalkan orders');
+check_true(courier_allowed_next_status('invalid') === null, 'courier rejects unknown statuses');
 
 echo "All security and validation checks passed.\n";

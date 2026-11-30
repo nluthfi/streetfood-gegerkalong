@@ -97,17 +97,19 @@ try {
     $availCheck->execute();
     db_check_true($availCheck->get_result()->num_rows === 1, 'restored menu reappears when is_available = 1');
 
-    // 4. Transactional order creation with delivery partner & payment method, lookup & status transitions
+    // 4. Transactional order creation with delivery partner, payment method, address, and courier token
     $qty = 3;
     $expectedTotal = $menuPrice * $qty;
     $orderStmt = $db->prepare(
-        'INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, catatan, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, alamat_pengiriman, catatan, total, status, delivery_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $customer = 'Integration Test';
     $phone = '081234567890';
+    $address = 'Jl. Gegerkalong Girang No. 99';
     $notes = 'Tes integrasi';
     $statusBaru = 'baru';
-    $orderStmt->bind_param('iiisssis', $storeId, $mitraId, $metodeId, $customer, $phone, $notes, $expectedTotal, $statusBaru);
+    $deliveryToken = generate_delivery_token();
+    $orderStmt->bind_param('iiissssiss', $storeId, $mitraId, $metodeId, $customer, $phone, $address, $notes, $expectedTotal, $statusBaru, $deliveryToken);
     $orderStmt->execute();
     $orderId = (int) $db->insert_id;
     db_check_true($orderId > 0, 'order insert returns generated id_pesanan');
@@ -119,7 +121,7 @@ try {
     $detailStmt->execute();
 
     $lookupStmt = $db->prepare(
-        'SELECT p.id_pesanan, p.total, p.status, p.id_mitra, p.id_metode, t.nama_toko, m.nama_mitra, b.metode_pembayaran
+        'SELECT p.id_pesanan, p.total, p.status, p.id_mitra, p.id_metode, p.alamat_pengiriman, p.delivery_token, t.nama_toko, m.nama_mitra, b.metode_pembayaran
          FROM pesanan p
          JOIN toko t ON t.id_toko = p.id_toko
          LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
@@ -135,9 +137,11 @@ try {
             && $lookedUp['status'] === 'baru'
             && (int) $lookedUp['id_mitra'] === $mitraId
             && (int) $lookedUp['id_metode'] === $metodeId
+            && $lookedUp['alamat_pengiriman'] === $address
+            && $lookedUp['delivery_token'] === $deliveryToken
             && !empty($lookedUp['nama_mitra'])
             && !empty($lookedUp['metode_pembayaran']),
-        'order lookup returns expected total, delivery partner, payment method, and initial status'
+        'order lookup returns expected total, delivery address, courier token, partner, payment method, and status'
     );
 
     $nextStatus = 'dikirim';
@@ -160,7 +164,9 @@ try {
     $cancelQty = 99;
     $cancelTotal = $menuPrice * $cancelQty;
     $statusCancel = 'dibatalkan';
-    $orderStmt->bind_param('iiisssis', $storeId, $mitraId, $metodeId, $customer, $phone, $notes, $cancelTotal, $statusCancel);
+    $nullAddr = null;
+    $nullToken = null;
+    $orderStmt->bind_param('iiissssiss', $storeId, $mitraId, $metodeId, $customer, $phone, $nullAddr, $notes, $cancelTotal, $statusCancel, $nullToken);
     $orderStmt->execute();
     $cancelledOrderId = (int) $db->insert_id;
     $detailStmt->bind_param('iisiii', $cancelledOrderId, $menuId, $menuRow['nama_menu'], $menuPrice, $cancelQty, $cancelTotal);
