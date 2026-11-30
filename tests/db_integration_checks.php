@@ -145,10 +145,29 @@ try {
     );
 
     $nextStatus = 'dikirim';
-    $updateStmt = $db->prepare('UPDATE pesanan SET status = ? WHERE id_pesanan = ?');
+    $updateStmt = $db->prepare('UPDATE pesanan SET status = ?, status_updated_at = NOW() WHERE id_pesanan = ?');
     $updateStmt->bind_param('si', $nextStatus, $orderId);
     $updateStmt->execute();
     db_check_true($db->affected_rows === 1, 'order status transition to dikirim updates row');
+
+    $cancelReason = 'Bahan baku habis saat uji integrasi';
+    $cancelUpdate = $db->prepare("UPDATE pesanan SET status = 'dibatalkan', alasan_batal = ?, status_updated_at = NOW() WHERE id_pesanan = ?");
+    $cancelUpdate->bind_param('si', $cancelReason, $orderId);
+    $cancelUpdate->execute();
+    $cancelCheck = $db->prepare('SELECT status, alasan_batal, status_updated_at FROM pesanan WHERE id_pesanan = ?');
+    $cancelCheck->bind_param('i', $orderId);
+    $cancelCheck->execute();
+    $cancelRow = $cancelCheck->get_result()->fetch_assoc();
+    db_check_true(
+        is_array($cancelRow)
+            && $cancelRow['status'] === 'dibatalkan'
+            && $cancelRow['alasan_batal'] === $cancelReason
+            && !empty($cancelRow['status_updated_at']),
+        'pesanan.alasan_batal and status_updated_at persist cleanly'
+    );
+    $restoreStatus = $db->prepare("UPDATE pesanan SET status = 'dikirim', alasan_batal = NULL WHERE id_pesanan = ?");
+    $restoreStatus->bind_param('i', $orderId);
+    $restoreStatus->execute();
 
     // 4b. Store pause flag round-trip and top-selling menu aggregation (excluding dibatalkan)
     $pauseStmt = $db->prepare('UPDATE toko SET is_paused = ? WHERE id_toko = ?');

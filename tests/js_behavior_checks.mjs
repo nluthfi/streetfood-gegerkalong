@@ -325,4 +325,63 @@ for (const rel of [
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
 }
 
+// 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite
+{
+    const reasonInput = makeElement({ hidden: true, disabled: true });
+    const form = {
+        querySelector(sel) {
+            return sel === '[data-cancel-reason]' ? reasonInput : null;
+        },
+    };
+    const statusSelect = makeElement({ value: 'baru' });
+    statusSelect.closest = sel => (sel === 'form' ? form : null);
+
+    const courierInput = makeElement({
+        dataset: { courierPath: '/public/kurir.php?token=abcdef1234567890abcdef1234567890' },
+    });
+    const courierWaLink = makeElement({
+        dataset: {
+            courierPath: '/public/kurir.php?token=abcdef1234567890abcdef1234567890',
+            orderId: '12',
+            storeName: 'Warung Tes',
+            customerName: 'Budi',
+        },
+    });
+    courierWaLink.href = '';
+
+    const ctx = {
+        URL,
+        encodeURIComponent,
+        setTimeout,
+        window: { location: { origin: 'https://streetfood.example' } },
+        navigator: { clipboard: { writeText: async () => {} } },
+        document: {
+            getElementById: () => null,
+            querySelectorAll(sel) {
+                if (sel === '[data-status-select]') return [statusSelect];
+                if (sel === '.courier-link-input[data-courier-path]') return [courierInput];
+                if (sel === '.btn-wa-courier[data-courier-path]') return [courierWaLink];
+                if (sel === '.btn-copy-courier') return [];
+                return [];
+            },
+        },
+    };
+
+    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], ctx);
+    assert.equal(reasonInput.hidden, true);
+    assert.equal(reasonInput.disabled, true);
+    assert.equal(courierInput.value, 'https://streetfood.example/public/kurir.php?token=abcdef1234567890abcdef1234567890');
+    assert.match(courierWaLink.href, /^https:\/\/wa\.me\/\?text=.*https%3A%2F%2Fstreetfood\.example%2Fpublic%2Fkurir\.php/);
+
+    statusSelect.value = 'dibatalkan';
+    statusSelect.dispatchEvent('change');
+    assert.equal(reasonInput.hidden, false);
+    assert.equal(reasonInput.disabled, false);
+
+    statusSelect.value = 'diproses';
+    statusSelect.dispatchEvent('change');
+    assert.equal(reasonInput.hidden, true);
+    assert.equal(reasonInput.disabled, true);
+}
+
 console.log('All JS behavior checks passed.');

@@ -417,8 +417,50 @@ try {
     e2e_true($bulkOnRes['status'] === 302 && str_contains($bulkOnRes['location'], 'success=bulk_availability'), 'store owner bulk-restores menu availability');
 
     $ownerOrders = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
-    e2e_true($ownerOrders['status'] === 200 && str_contains($ownerOrders['body'], '#' . $createdOrderId), 'store owner sees own store order');
+    e2e_true(
+        $ownerOrders['status'] === 200
+            && str_contains($ownerOrders['body'], '#' . $createdOrderId)
+            && str_contains($ownerOrders['body'], 'https://wa.me/6281234567890'),
+        'store owner sees own store order and customer WhatsApp deep-link'
+    );
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
+
+    $cancelReason = 'Stok bahan habis E2E';
+    $cancelOrder = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => $orderCsrf,
+            'id' => (string) $createdOrderId,
+            'status' => 'dibatalkan',
+            'alasan_batal' => $cancelReason,
+            'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+        ],
+        $ownerJar
+    );
+    e2e_true($cancelOrder['status'] === 302 && str_contains($cancelOrder['location'], 'success=status'), 'store owner cancels order with reason');
+
+    $trackCancelled = http_request(
+        $baseUrl . '/public/cek_pesanan.php',
+        ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
+        $anonJar
+    );
+    e2e_true(
+        $trackCancelled['status'] === 200
+            && str_contains($trackCancelled['body'], 'Dibatalkan')
+            && str_contains($trackCancelled['body'], $cancelReason)
+            && str_contains($trackCancelled['body'], 'Status diperbarui:'),
+        'cek_pesanan shows cancellation reason and status_updated_at'
+    );
+
+    $cancelCsv = http_request(
+        $baseUrl . '/admin/pesanan/export_csv.php?status=dibatalkan&q=' . rawurlencode('#' . $createdOrderId),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $cancelCsv['status'] === 200 && str_contains($cancelCsv['body'], $cancelReason),
+        'export_csv includes cancellation reason'
+    );
 
     $fallbackMitra = $mitraRow ?: $db->query('SELECT id_mitra FROM mitra ORDER BY id_mitra ASC LIMIT 1')->fetch_assoc();
     $assignedMitraId = $fallbackMitra ? (string) $fallbackMitra['id_mitra'] : '';
@@ -439,7 +481,12 @@ try {
         ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
         $anonJar
     );
-    e2e_true($trackUpdated['status'] === 200 && str_contains($trackUpdated['body'], 'Dalam Pengiriman'), 'cek_pesanan reflects updated dikirim status');
+    e2e_true(
+        $trackUpdated['status'] === 200
+            && str_contains($trackUpdated['body'], 'Dalam Pengiriman')
+            && !str_contains($trackUpdated['body'], $cancelReason),
+        'cek_pesanan reflects updated dikirim status and clears prior cancellation reason'
+    );
 
     $csvRes = http_request(
         $baseUrl . '/admin/pesanan/export_csv.php?status=dikirim&q=' . rawurlencode('#' . $createdOrderId),

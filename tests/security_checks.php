@@ -178,4 +178,45 @@ check_true(courier_allowed_next_status('selesai') === null, 'courier cannot chan
 check_true(courier_allowed_next_status('dibatalkan') === null, 'courier cannot change dibatalkan orders');
 check_true(courier_allowed_next_status('invalid') === null, 'courier rejects unknown statuses');
 
+// Phone normalization and WhatsApp deep-link helpers
+check_true(phones_match('0812-3456-7890', '+62 812 3456 7890'), 'phones_match equates 08 and +62 numbers');
+check_true(!phones_match('081234567890', '081299999999'), 'phones_match rejects different numbers');
+check_true(whatsapp_phone('0812-3456-7890') === '6281234567890', 'whatsapp_phone normalizes 08... to 628...');
+check_true(whatsapp_phone('+62 812 3456 7890') === '6281234567890', 'whatsapp_phone normalizes +62...');
+check_true(whatsapp_phone('12345') === null, 'whatsapp_phone rejects too-short phone');
+
+$waCustomerUrl = whatsapp_url('081234567890', 'Halo tes');
+check_true($waCustomerUrl === 'https://wa.me/6281234567890?text=Halo%20tes', 'whatsapp_url builds encoded wa.me link');
+check_true(whatsapp_url('invalid') === null, 'whatsapp_url returns null for invalid phone');
+check_true(whatsapp_share_url('Link kurir') === 'https://wa.me/?text=Link%20kurir', 'whatsapp_share_url builds share link');
+
+$waStoreMsg = format_order_whatsapp_message(
+    [
+        'id_pesanan' => 77,
+        'nama_toko' => 'Warung Uji',
+        'nama_pemesan' => 'Budi',
+        'no_telepon' => '081234567890',
+        'total' => 30000,
+        'status' => 'baru',
+        'alamat_pengiriman' => 'Jl. Gegerkalong No. 1',
+    ],
+    [['nama_menu' => 'Mie Yamin', 'jumlah' => 2, 'subtotal' => 30000]],
+    true
+);
+check_true(str_contains($waStoreMsg, '#77') && str_contains($waStoreMsg, 'Mie Yamin x2') && str_contains($waStoreMsg, 'Rp 30.000'), 'format_order_whatsapp_message formats store confirmation');
+
+$waCancelMsg = format_order_whatsapp_message(
+    [
+        'id_pesanan' => 77,
+        'nama_toko' => 'Warung Uji',
+        'nama_pemesan' => 'Budi',
+        'total' => 30000,
+        'status' => 'dibatalkan',
+        'alasan_batal' => 'Stok habis',
+    ],
+    [],
+    false
+);
+check_true(str_contains($waCancelMsg, 'Dibatalkan') && str_contains($waCancelMsg, 'Stok habis'), 'format_order_whatsapp_message includes cancellation reason');
+
 echo "All security and validation checks passed.\n";
