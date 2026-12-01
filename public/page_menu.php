@@ -447,7 +447,7 @@ $totalMenuCount = count($menus);
                 <span><?= e($reviewError) ?></span>
             </div>
             <?php endif; ?>
-            <form action="submit_review.php" method="POST" class="review-form">
+            <form id="reviewForm" action="submit_review.php" method="POST" class="review-form">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id_toko" value="<?= (int) $id_toko ?>">
                 <div class="filter-section">
@@ -470,7 +470,7 @@ $totalMenuCount = count($menus);
                     <label for="komentar">Komentar</label>
                     <textarea id="komentar" name="komentar" maxlength="1000" placeholder="Bagikan pengalaman Anda di toko ini..." required></textarea>
                 </div>
-                <button type="submit" class="btn-checkout">Kirim Ulasan</button>
+                <button type="submit" id="reviewSubmitBtn" class="btn-checkout">Kirim Ulasan</button>
             </form>
         </div>
 
@@ -966,6 +966,19 @@ $totalMenuCount = count($menus);
             if (starHint) starHint.textContent = ratingLabels[radio.value] || 'Pilih jumlah bintang';
         });
     });
+
+    const reviewForm = document.getElementById('reviewForm');
+    const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
+    if (reviewForm && reviewSubmitBtn) {
+        reviewForm.addEventListener('submit', (e) => {
+            if (reviewSubmitBtn.disabled) {
+                e.preventDefault();
+                return;
+            }
+            reviewSubmitBtn.disabled = true;
+            reviewSubmitBtn.textContent = 'Mengirim...';
+        });
+    }
 
     // Expandable reviews
     function toggleMoreReviews() {

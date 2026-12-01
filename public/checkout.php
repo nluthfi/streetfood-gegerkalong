@@ -189,7 +189,7 @@ try {
 
     <div class="checkout-card">
         <h2>Data Pemesan</h2>
-        <form class="checkout-form" action="process_order.php" method="POST">
+        <form id="checkoutForm" class="checkout-form" action="process_order.php" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="id_toko" value="<?= (int) $idToko ?>">
             <input type="hidden" name="cart" value="<?= e($normalizedCartJson) ?>">
@@ -220,7 +220,7 @@ try {
             <textarea id="catatan" name="catatan" maxlength="500" rows="4" placeholder="Opsional (misal: pedas sedang, tanpa bawang)"></textarea>
             <div class="checkout-actions">
                 <a href="page_menu.php?id_toko=<?= (int) $idToko ?>">Kembali ke Toko</a>
-                <button type="submit">Buat Pesanan</button>
+                <button type="submit" id="checkoutSubmitBtn">Buat Pesanan</button>
             </div>
         </form>
     </div>
@@ -241,6 +241,24 @@ try {
     mitraSelect.addEventListener('change', sync);
     window.addEventListener('pageshow', sync);
     sync();
+
+    const checkoutForm = document.getElementById('checkoutForm');
+    const submitBtn = document.getElementById('checkoutSubmitBtn');
+    if (checkoutForm && submitBtn) {
+        const defaultLabel = submitBtn.textContent;
+        checkoutForm.addEventListener('submit', (e) => {
+            if (submitBtn.disabled) {
+                e.preventDefault();
+                return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Memproses...';
+        });
+        window.addEventListener('pageshow', () => {
+            submitBtn.disabled = false;
+            submitBtn.textContent = defaultLabel;
+        });
+    }
 })();
 </script>
 </body>
