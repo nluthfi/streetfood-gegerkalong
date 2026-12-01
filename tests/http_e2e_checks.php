@@ -528,9 +528,10 @@ try {
         $catalogPage['status'] === 200
             && str_contains($catalogPage['body'], 'chip-favorit')
             && str_contains($catalogPage['body'], 'store-fav-btn')
+            && str_contains($catalogPage['body'], 'quick-order-form')
             && str_contains($catalogPage['body'], 'value="buka_dulu"')
             && str_contains($catalogPage['body'], 'value="ulasan_desc"'),
-        'public/index.php renders favorite toggle, favorite chip, and open/review sort options'
+        'public/index.php renders favorite toggle, quick order lookup, and open/review sort options'
     );
 
     $storeMenuAfterOrder = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
@@ -538,8 +539,17 @@ try {
         $storeMenuAfterOrder['status'] === 200
             && str_contains($storeMenuAfterOrder['body'], 'storeFavBtn')
             && str_contains($storeMenuAfterOrder['body'], 'chipTerlaris')
+            && str_contains($storeMenuAfterOrder['body'], 'chipTersedia')
+            && str_contains($storeMenuAfterOrder['body'], 'quick-order-form')
             && str_contains($storeMenuAfterOrder['body'], 'menu-bestseller-badge'),
-        'public/page_menu.php renders favorite button, Terlaris filter, and bestseller badge'
+        'public/page_menu.php renders favorite button, Terlaris/Tersedia filters, quick order lookup, and bestseller badge'
+    );
+
+    $prefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . rawurlencode('#' . $createdOrderId), null, $anonJar);
+    e2e_true(
+        $prefillTrack['status'] === 200
+            && str_contains($prefillTrack['body'], 'value="' . $createdOrderId . '"'),
+        'cek_pesanan.php strips # prefix from GET id and prefills order input'
     );
 
     // Courier lightweight link flow (invalid token -> 404, valid token -> complete order -> terminal lock -> token cleared on pickup)
@@ -592,6 +602,28 @@ try {
             $anonJar
         );
         e2e_true($trackDone['status'] === 200 && str_contains($trackDone['body'], 'Selesai'), 'cek_pesanan reflects courier-confirmed Selesai status');
+
+        $mitraFilterOrders = http_request(
+            $baseUrl . '/admin/pesanan/pesanan.php?mitra=' . rawurlencode($assignedMitraId) . '&q=' . rawurlencode('#' . $createdOrderId),
+            null,
+            $ownerJar
+        );
+        e2e_true(
+            $mitraFilterOrders['status'] === 200 && str_contains($mitraFilterOrders['body'], '#' . $createdOrderId),
+            'admin/pesanan/pesanan.php filters orders by selected mitra'
+        );
+
+        $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+        e2e_true(
+            $ownerDash['status'] === 200 && str_contains($ownerDash['body'], 'Performa Mitra Pengiriman'),
+            'admin/dashboard.php renders courier delivery performance section'
+        );
+
+        $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
+        e2e_true(
+            $adminMitraPage['status'] === 200 && str_contains($adminMitraPage['body'], 'Antar (Selesai / Total)'),
+            'admin/mitra/mitra.php renders courier delivery summary columns'
+        );
 
         // Reassigning order to self-pickup revokes the courier token
         $revokeCourier = http_request(

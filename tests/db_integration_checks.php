@@ -218,6 +218,40 @@ try {
         'fetch_order_item_summary includes dibatalkan orders when explicitly filtered'
     );
 
+    // 4b. Courier delivery performance summary & mitra filter (excludes cancelled orders, computes avg minutes)
+    $mitraCreate = $db->prepare('INSERT INTO mitra (nama_mitra, logo) VALUES (?, ?)');
+    $testMitraName = 'KurirUji_' . bin2hex(random_bytes(3));
+    $emptyLogo = '';
+    $mitraCreate->bind_param('ss', $testMitraName, $emptyLogo);
+    $mitraCreate->execute();
+    $testMitraId = (int) $db->insert_id;
+
+    $delivCustomer = 'KurirPelanggan_' . bin2hex(random_bytes(3));
+    $delivInsert = $db->prepare(
+        "INSERT INTO pesanan (id_toko, id_mitra, nama_pemesan, no_telepon, catatan, total, status, tanggal_pesanan, status_updated_at)
+         VALUES (?, ?, ?, '081234567890', 'Antar uji', ?, ?, NOW() - INTERVAL 45 MINUTE, NOW())"
+    );
+    $delivStatusDone = 'selesai';
+    $delivInsert->bind_param('iisis', $storeId, $testMitraId, $delivCustomer, $expectedTotal, $delivStatusDone);
+    $delivInsert->execute();
+
+    $delivStatusCancel = 'dibatalkan';
+    $delivInsert->bind_param('iisis', $storeId, $testMitraId, $delivCustomer, $expectedTotal, $delivStatusCancel);
+    $delivInsert->execute();
+
+    $mitraRows = fetch_mitra_delivery_summary($db, build_order_filters($storeId, ['mitra' => (string) $testMitraId]));
+    db_check_true(
+        count($mitraRows) === 1
+            && (int) $mitraRows[0]['id_mitra'] === $testMitraId
+            && (int) $mitraRows[0]['total_deliveries'] === 1
+            && (int) $mitraRows[0]['completed_deliveries'] === 1
+            && (int) $mitraRows[0]['avg_minutes'] === 45,
+        'fetch_mitra_delivery_summary excludes cancelled orders and computes completion duration in minutes'
+    );
+
+    $directRows = fetch_mitra_delivery_summary($db, build_order_filters($storeId, ['mitra' => 'direct']));
+    db_check_true(count($directRows) === 0, 'fetch_mitra_delivery_summary returns empty for mitra=direct');
+
     // 5. Multi-role users & store-owner account creation round-trip
     $userRow = $db->query("SELECT id_user, role, is_active FROM users WHERE role = 'admin' ORDER BY id_user ASC LIMIT 1")->fetch_assoc();
     db_check_true(is_array($userRow) && (int) $userRow['is_active'] === 1, 'seed database contains active admin user');

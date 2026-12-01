@@ -166,10 +166,20 @@ check_true($orderFilters['types'] === 'isssissss', 'build_order_filters builds e
 check_true($orderFilters['params'][0] === 5 && $orderFilters['params'][4] === 42, 'build_order_filters keeps store scope and ignores toko override');
 check_true($orderFilters['toko'] === 0 && !isset($orderFilters['activeQuery']['toko']), 'build_order_filters omits toko from activeQuery for store-scoped users');
 
-$superFilters = build_order_filters(null, ['toko' => '7', 'status' => 'baru']);
+$superFilters = build_order_filters(null, ['toko' => '7', 'status' => 'baru', 'mitra' => '4']);
 check_true($superFilters['toko'] === 7 && $superFilters['effectiveStoreId'] === 7, 'build_order_filters accepts toko filter for super-admin');
-check_true($superFilters['types'] === 'is' && $superFilters['params'] === [7, 'baru'], 'build_order_filters binds toko and status for super-admin');
-check_true(($superFilters['activeQuery']['toko'] ?? 0) === 7, 'build_order_filters preserves toko in activeQuery');
+check_true($superFilters['mitra'] === '4' && $superFilters['types'] === 'isi' && $superFilters['params'] === [7, 'baru', 4], 'build_order_filters binds toko, status, and mitra for super-admin');
+check_true(($superFilters['activeQuery']['toko'] ?? 0) === 7 && ($superFilters['activeQuery']['mitra'] ?? '') === '4', 'build_order_filters preserves toko and mitra in activeQuery');
+
+$directFilters = build_order_filters(null, ['mitra' => 'direct']);
+check_true($directFilters['mitra'] === 'direct' && str_contains($directFilters['whereSql'], 'p.id_mitra IS NULL'), 'build_order_filters supports mitra=direct');
+check_true($directFilters['types'] === '' && ($directFilters['activeQuery']['mitra'] ?? '') === 'direct', 'build_order_filters preserves mitra=direct without extra bind params');
+
+check_true(format_duration_minutes(null) === '-', 'format_duration_minutes returns - for null');
+check_true(format_duration_minutes(0) === '0 mnt', 'format_duration_minutes formats 0 minutes');
+check_true(format_duration_minutes(45) === '45 mnt', 'format_duration_minutes formats sub-hour minutes');
+check_true(format_duration_minutes(60) === '1 jam', 'format_duration_minutes formats exact hours');
+check_true(format_duration_minutes(95) === '1 j 35 mnt', 'format_duration_minutes formats hours and minutes');
 check_true(
     str_contains(order_items_where_sql(build_order_filters(null, [])), "p.status <> 'dibatalkan'"),
     'order_items_where_sql excludes cancelled orders when status filter is empty'

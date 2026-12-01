@@ -266,18 +266,26 @@ for (const rel of [
     assert.equal(ids.visibleMenuCount.textContent, '3');
 }
 
-// 3. checkout.php: delivery address visibility/disabled toggle + pageshow sync
+// 3. checkout.php: delivery address visibility/disabled toggle, double-submit guard, + pageshow sync
 {
     const mitraSelect = makeElement({ id: 'id_mitra', value: '' });
     const addressGroup = makeElement({ id: 'deliveryAddressGroup', hidden: true });
     const addressInput = makeElement({ id: 'alamat_pengiriman', value: 'Jl. Setiabudi' });
+    const checkoutForm = makeElement({ id: 'checkoutForm' });
+    const checkoutSubmitBtn = makeElement({ id: 'checkoutSubmitBtn', textContent: 'Buat Pesanan', disabled: false });
     const winListeners = {};
     const ctx = {
         window: {
             addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
         },
         document: {
-            getElementById: id => ({ id_mitra: mitraSelect, deliveryAddressGroup: addressGroup, alamat_pengiriman: addressInput }[id] || null),
+            getElementById: id => ({
+                id_mitra: mitraSelect,
+                deliveryAddressGroup: addressGroup,
+                alamat_pengiriman: addressInput,
+                checkoutForm,
+                checkoutSubmitBtn,
+            }[id] || null),
         },
     };
 
@@ -290,10 +298,21 @@ for (const rel of [
     assert.equal(addressGroup.hidden, false);
     assert.equal(addressInput.disabled, false);
 
+    let prevented = false;
+    checkoutForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, false);
+    assert.equal(checkoutSubmitBtn.disabled, true);
+    assert.equal(checkoutSubmitBtn.textContent, 'Memproses...');
+
+    checkoutForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+
     mitraSelect.value = '';
     (winListeners.pageshow || []).forEach(fn => fn());
     assert.equal(addressGroup.hidden, true);
     assert.equal(addressInput.disabled, true);
+    assert.equal(checkoutSubmitBtn.disabled, false);
+    assert.equal(checkoutSubmitBtn.textContent, 'Buat Pesanan');
 }
 
 // 4. admin/menu/menu.php: bulk checkbox select-all, indeterminate, count, and buttons
