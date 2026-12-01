@@ -40,5 +40,7 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [ ] **Uji browser headless penuh (Playwright Chromium)** di GitHub Actions CI untuk memverifikasi rendering visual Bootstrap modal & CSS responsif nyata.
 - [x] **Audit menyeluruh (`ponytail-audit`)** berkala tiap 6–8 run untuk mendeteksi kode mati, duplikasi baru, atau celah skala (selesai 2026-12-01: perbaikan guard hapus toko berakun `users.id_toko` & penyatuan `public_asset_url()`).
 - [x] **Filter/urutkan toko & menu favorit di katalog publik** serta ringkasan cepat item terjual per rentang tanggal pada ekspor laporan admin (`public/index.php`, `public/page_menu.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/export_csv.php?mode=items`).
-- [ ] **Filter menu "Tersedia Saja" di halaman toko & pencarian kode pesanan cepat di header publik** untuk mempermudah pelanggan saat jam ramai.
-- [ ] **Ringkasan performa mitra pengiriman (jumlah antar & estimasi waktu selesai)** di dashboard/laporan admin untuk mengevaluasi kecepatan layanan kurir.
+- [x] **Filter menu "Tersedia Saja" di halaman toko & pencarian kode pesanan cepat di header publik** untuk mempermudah pelanggan saat jam ramai (`public/page_menu.php`, `public/index.php`, `public/cek_pesanan.php`).
+- [x] **Ringkasan performa mitra pengiriman (jumlah antar & estimasi waktu selesai)** di dashboard/laporan admin (`admin/dashboard.php`, `admin/mitra/mitra.php`, `admin/pesanan/_filters.php`) beserta filter pengiriman/mitra di `admin/pesanan/pesanan.php` & `export_csv.php`.
+- [ ] **Pengurutan/pencarian cepat di halaman daftar ulasan & riwayat pesanan lokal pelanggan (`localStorage`)** agar pelanggan mudah mengakses pesanan terakhir tanpa mencatat ulang kode pesanan.
+- [ ] **Audit berkala (`ponytail-audit`)** berikutnya setelah 6–8 run dari audit 2026-12-01.

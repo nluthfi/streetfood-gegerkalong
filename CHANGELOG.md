@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan chip filter menu **Tersedia Saja** (`?tersedia=1`) di `public/page_menu.php`, pencarian kode pesanan cepat (`#ID Pesanan`) di header publik (`public/index.php`, `public/page_menu.php`), serta normalisasi awalan `#` dan autofokus nomor telepon pada parameter GET `?id=` di `public/cek_pesanan.php`.
+- **Feat:** Tambahkan filter pengiriman/mitra (`mitra=direct` / ID mitra) di `admin/pesanan/_filters.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/update_status.php`, dan `admin/pesanan/export_csv.php`.
+- **Feat:** Tambahkan ringkasan **Performa Mitra Pengiriman** (`fetch_mitra_delivery_summary()` & `format_duration_minutes()`) yang menampilkan total antar, sedang dikirim, selesai, estimasi rata-rata waktu selesai, dan total nilai di `admin/dashboard.php` serta `admin/mitra/mitra.php`.
+- **Fix:** Tambahkan proteksi *double-submit* (serta pemulihan tombol saat `pageshow`) pada form checkout `public/checkout.php` dan form ulasan `public/page_menu.php`.
+- **Style:** Tambahkan styling `.quick-order-form`, `.quick-order-input`, `.rasa-chip-available`, responsivitas mobile header, serta perbarui cache-busting CSS ke `?v=20261201b`.
+- **Tests:** Perluas `tests/js_behavior_checks.mjs`, `tests/security_checks.php`, `tests/db_integration_checks.php`, dan `tests/http_e2e_checks.php` untuk memverifikasi filter `Tersedia Saja`, double-submit guard checkout, filter `mitra`, `format_duration_minutes()`, `fetch_mitra_delivery_summary()`, pencarian kode pesanan cepat, serta panel performa kurir.
 - **Fix & Refactor:** Cegah penghapusan toko yang masih terhubung ke akun `users.id_toko` di `admin/toko/hapus_toko.php` (menghindari akun pemilik toko menjadi yatim), serta satukan encoding URL aset publik melalui `public_asset_url()` di `app/config/app.php` (menghapus duplikasi `fotoUrl()` dan helper inline di `public/index.php`, `public/page_menu.php`, dan `public/checkout.php`).
 - **Feat:** Tambahkan ringkasan total porsi terjual & 5 menu teratas sesuai filter aktif di `admin/pesanan/pesanan.php`, serta ekspor **Rekap Menu CSV** (`admin/pesanan/export_csv.php?mode=items`) menggunakan helper query bersama `fetch_order_item_summary()` dan `order_items_where_sql()` di `admin/pesanan/_filters.php`.
 - **Feat:** Tambahkan fitur **Toko Favorit** (`localStorage` `streetfood_favorite_stores`), chip filter `Favorit`, jumlah ulasan per toko, serta opsi urut **Buka Sekarang Dulu** (`buka_dulu`) dan **Ulasan Terbanyak** (`ulasan_desc`) di `public/index.php`.
