@@ -160,6 +160,14 @@ $statusMeta = [
                     <i class="fas fa-search" aria-hidden="true"></i> Lacak Pesanan
                 </button>
             </form>
+
+            <div id="recentOrdersBox" class="recent-orders-box" hidden>
+                <div class="recent-orders-header">
+                    <span><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Pesanan Terakhir di Perangkat Ini</span>
+                    <button type="button" id="clearRecentOrdersBtn" class="recent-orders-clear">Hapus Riwayat</button>
+                </div>
+                <div id="recentOrdersList" class="recent-orders-list"></div>
+            </div>
         </section>
 
         <?php if ($order):
@@ -311,6 +319,84 @@ $statusMeta = [
         </section>
         <?php endif; ?>
     </main>
+    <script>
+    (() => {
+        const RECENT_KEY = 'streetfood_recent_orders';
+        const verifiedOrder = <?= $order ? json_encode([
+            'id' => (int) $order['id_pesanan'],
+            'toko' => (string) $order['nama_toko'],
+            'total' => (int) $order['total'],
+            'created_at' => date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan'])),
+        ], JSON_UNESCAPED_UNICODE) : 'null' ?>;
+
+        function readRecentOrders() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+                if (!Array.isArray(parsed)) return [];
+                return parsed.filter(o => o && Number.isInteger(Number(o.id)) && Number(o.id) > 0).slice(0, 8);
+            } catch (_) {
+                return [];
+            }
+        }
+
+        if (verifiedOrder && verifiedOrder.id) {
+            try {
+                const next = [verifiedOrder, ...readRecentOrders().filter(o => Number(o.id) !== Number(verifiedOrder.id))].slice(0, 8);
+                localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+            } catch (_) {}
+        }
+
+        const box = document.getElementById('recentOrdersBox');
+        const list = document.getElementById('recentOrdersList');
+        const clearBtn = document.getElementById('clearRecentOrdersBtn');
+        const idInput = document.getElementById('id_pesanan');
+        const phoneInput = document.getElementById('no_telepon');
+
+        function renderRecentOrders() {
+            if (!box || !list) return;
+            const items = readRecentOrders();
+            list.innerHTML = '';
+            if (!items.length) {
+                box.hidden = true;
+                return;
+            }
+            items.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'recent-order-chip';
+                btn.dataset.orderId = String(item.id);
+
+                const codeEl = document.createElement('strong');
+                codeEl.textContent = '#' + String(item.id);
+                btn.appendChild(codeEl);
+
+                const metaEl = document.createElement('span');
+                const totalNum = parseInt(item.total, 10);
+                const totalText = Number.isFinite(totalNum) && totalNum > 0
+                    ? ' · Rp ' + totalNum.toLocaleString('id-ID')
+                    : '';
+                metaEl.textContent = String(item.toko || 'Toko') + totalText;
+                btn.appendChild(metaEl);
+
+                btn.addEventListener('click', () => {
+                    if (idInput) idInput.value = String(item.id);
+                    if (phoneInput) phoneInput.focus();
+                });
+                list.appendChild(btn);
+            });
+            box.hidden = false;
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                try { localStorage.removeItem(RECENT_KEY); } catch (_) {}
+                renderRecentOrders();
+            });
+        }
+
+        renderRecentOrders();
+    })();
+    </script>
 </body>
 
 </html>
