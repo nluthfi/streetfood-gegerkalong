@@ -93,6 +93,7 @@ $port = pick_free_port();
 $baseUrl = "http://127.0.0.1:{$port}";
 $serverProc = null;
 $createdOrderId = 0;
+$createdReviewIds = [];
 $adminUserId = 0;
 $ownerUserId = 0;
 $toggledMenuId = 0;
@@ -220,14 +221,21 @@ try {
     e2e_true(
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
+            && str_contains($receiptRes['body'], 'streetfood_recent_orders')
             && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
-        'customer session views order_success receipt with delivery address'
+        'customer session views order_success receipt with delivery address and recent order storage hook'
     );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
     e2e_true($idorRes['status'] === 302 && str_contains($idorRes['location'], 'cek_pesanan.php?id=' . $createdOrderId), 'different session redirected from order_success to cek_pesanan');
 
     $trackGet = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
+    e2e_true(
+        $trackGet['status'] === 200
+            && str_contains($trackGet['body'], 'recentOrdersBox')
+            && str_contains($trackGet['body'], 'clearRecentOrdersBtn'),
+        'cek_pesanan renders local recent orders container'
+    );
     $trackCsrf = extract_csrf($trackGet['body'], 'cek_pesanan.php');
     $trackPost = http_request(
         $baseUrl . '/public/cek_pesanan.php',
@@ -641,6 +649,86 @@ try {
         e2e_true($courierRevoked['status'] === 404, 'kurir.php revokes token when courier is removed');
     }
 
+    // 3c. Public review controls + store-scoped and sorted admin/ulasan checks
+    $revLowMarker = 'PengulasRendah_' . $suffix;
+    $revHighMarker = 'PengulasTinggi_' . $suffix;
+    $insRev = $db->prepare('INSERT INTO review (id_toko, nama_pengulas, rating, komentar) VALUES (?, ?, ?, ?)');
+    $rLow = 2;
+    $rHigh = 5;
+    $cLow = 'Komentar rating rendah E2E';
+    $cHigh = 'Komentar rating tinggi E2E';
+    $insRev->bind_param('isis', $storeId, $revLowMarker, $rLow, $cLow);
+    $insRev->execute();
+    $revLowId = (int) $db->insert_id;
+    $createdReviewIds[] = $revLowId;
+
+    $insRev->bind_param('isis', $storeId, $revHighMarker, $rHigh, $cHigh);
+    $insRev->execute();
+    $revHighId = (int) $db->insert_id;
+    $createdReviewIds[] = $revHighId;
+
+    $otherRevMarker = 'PengulasTokoLain_' . $suffix;
+    if ($otherStoreRow) {
+        $otherSid = (int) $otherStoreRow['id_toko'];
+        $insRev->bind_param('isis', $otherSid, $otherRevMarker, $rHigh, $cHigh);
+        $insRev->execute();
+        $createdReviewIds[] = (int) $db->insert_id;
+    }
+
+    $storeReviewsPage = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
+    e2e_true(
+        $storeReviewsPage['status'] === 200
+            && str_contains($storeReviewsPage['body'], 'reviewRatingFilter')
+            && str_contains($storeReviewsPage['body'], 'reviewSortSelect'),
+        'public/page_menu.php renders customer review filter and sort controls'
+    );
+
+    $ownerReviewsPage = http_request($baseUrl . '/admin/ulasan/ulasan.php?sort=rating_asc', null, $ownerJar);
+    e2e_true(
+        $ownerReviewsPage['status'] === 200
+            && str_contains($ownerReviewsPage['body'], $revLowMarker)
+            && str_contains($ownerReviewsPage['body'], $revHighMarker)
+            && (!$otherStoreRow || !str_contains($ownerReviewsPage['body'], $otherRevMarker))
+            && !str_contains($ownerReviewsPage['body'], 'hapus_ulasan.php')
+            && strpos($ownerReviewsPage['body'], $revLowMarker) < strpos($ownerReviewsPage['body'], $revHighMarker),
+        'store owner views own sorted reviews without delete controls or other-store reviews'
+    );
+
+    $ownerDelReview = http_request(
+        $baseUrl . '/admin/ulasan/hapus_ulasan.php',
+        ['csrf_token' => $dashCsrf, 'id' => (string) $revLowId],
+        $ownerJar
+    );
+    e2e_true($ownerDelReview['status'] === 403, 'store owner is blocked from deleting customer reviews');
+
+    $adminReviewsPage = http_request(
+        $baseUrl . '/admin/ulasan/ulasan.php?toko=' . $storeId . '&sort=rating_asc&q=' . rawurlencode('E2E'),
+        null,
+        $adminJar
+    );
+    e2e_true(
+        $adminReviewsPage['status'] === 200 && str_contains($adminReviewsPage['body'], $revLowMarker),
+        'super-admin filters reviews by store, keyword, and sort'
+    );
+    $adminReviewCsrf = extract_csrf($adminReviewsPage['body'], 'admin/ulasan/ulasan.php');
+    $adminDelReview = http_request(
+        $baseUrl . '/admin/ulasan/hapus_ulasan.php',
+        [
+            'csrf_token' => $adminReviewCsrf,
+            'id' => (string) $revLowId,
+            'return_toko' => (string) $storeId,
+            'return_sort' => 'rating_asc',
+            'return_q' => 'E2E',
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $adminDelReview['status'] === 302
+            && str_contains($adminDelReview['location'], 'success=hapus')
+            && str_contains($adminDelReview['location'], 'sort=rating_asc'),
+        'super-admin deletes review and preserves active sort in redirect'
+    );
+
     // 4. Admin password reset + live is_active = 0 eviction of active session
     $usersPage = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
     e2e_true($usersPage['status'] === 200, 'admin loads users.php');
@@ -715,6 +803,13 @@ try {
         $delOrder = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');
         $delOrder->bind_param('i', $createdOrderId);
         $delOrder->execute();
+    }
+    foreach ($createdReviewIds as $rid) {
+        if ($rid > 0) {
+            $delRev = $db->prepare('DELETE FROM review WHERE id_review = ?');
+            $delRev->bind_param('i', $rid);
+            $delRev->execute();
+        }
     }
     foreach ([$ownerUserId, $adminUserId] as $uid) {
         if ($uid > 0) {

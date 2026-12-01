@@ -99,6 +99,7 @@ for (const rel of [
     'public/checkout.php',
     'public/index.php',
     'public/order_success.php',
+    'public/cek_pesanan.php',
     'admin/menu/menu.php',
     'admin/pesanan/pesanan.php',
     'admin/auth/users.php',
@@ -145,6 +146,17 @@ for (const rel of [
     const katSec3 = makeElement({ id: 'kat-3', classes: ['kategori-section'], dataset: { katId: '3' } });
     katSec3.appendChild(makeElement({ classes: ['kat-count'] }));
 
+    const reviewCards = [
+        makeElement({ classes: ['review-card'], dataset: { rating: '5', order: '0' } }),
+        makeElement({ classes: ['review-card'], dataset: { rating: '2', order: '1' } }),
+        makeElement({ classes: ['review-card'], dataset: { rating: '4', order: '2' } }),
+        makeElement({ classes: ['review-card'], dataset: { rating: '5', order: '3' } }),
+        makeElement({ classes: ['review-card'], dataset: { rating: '1', order: '4' } }),
+        makeElement({ classes: ['review-card', 'is-hidden-review'], dataset: { rating: '3', order: '5' } }),
+    ];
+    const reviewsList = makeElement({ id: 'reviewsList' });
+    reviewCards.forEach(c => reviewsList.appendChild(c));
+
     const ids = {
         cartCount: makeElement({ id: 'cartCount' }),
         cartItems: makeElement({ id: 'cartItems' }),
@@ -169,6 +181,13 @@ for (const rel of [
         chipTerlaris: makeElement({ id: 'chipTerlaris' }),
         chipTersedia: makeElement({ id: 'chipTersedia' }),
         storeFavBtn: makeElement({ id: 'storeFavBtn' }),
+        reviewsList,
+        reviewRatingFilter: makeElement({ id: 'reviewRatingFilter', value: '0' }),
+        reviewSortSelect: makeElement({ id: 'reviewSortSelect', value: 'newest' }),
+        emptyFilteredReviews: makeElement({ id: 'emptyFilteredReviews', hidden: true }),
+        toggleReviewsBtn: makeElement({ id: 'toggleReviewsBtn', textContent: 'Lihat 1 ulasan lainnya' }),
+        reviewForm: makeElement({ id: 'reviewForm' }),
+        reviewSubmitBtn: makeElement({ id: 'reviewSubmitBtn', textContent: 'Kirim Ulasan' }),
         'kat-list-1': katList1,
         'kat-list-3': katList3,
         'kat-1': katSec1,
@@ -183,6 +202,7 @@ for (const rel of [
     });
 
     const docListeners = {};
+    const winListeners = {};
     const ctx = {
         localStorage: storage,
         URLSearchParams,
@@ -191,6 +211,7 @@ for (const rel of [
         window: {
             location: { pathname: '/public/page_menu.php', hash: '' },
             history: { replaceState() {} },
+            addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
         },
         document: {
             getElementById: id => ids[id] || null,
@@ -202,6 +223,7 @@ for (const rel of [
             querySelectorAll(sel) {
                 if (sel === '.menu-item') return [item1, item2, item3];
                 if (sel === '.kategori-section') return [katSec1, katSec3];
+                if (sel === '#reviewsList .review-card') return reviewCards;
                 if (sel === '.kat-nav-item') return [];
                 if (sel === '.rasa-chip' || sel === '.rasa-chip[data-rasa]') return [];
                 if (sel === '.star-picker input[name="rating"]') return [];
@@ -264,6 +286,29 @@ for (const rel of [
     assert.equal(ids.menuGroupedList.hidden, false);
     assert.equal(ids.menuFlatList.hidden, true);
     assert.equal(ids.visibleMenuCount.textContent, '3');
+
+    // Review filter, sort, expand, and submit pageshow restore
+    ids.reviewSortSelect.value = 'rating_asc';
+    ctx.applyReviewFilterAndSort();
+    assert.deepEqual(reviewsList.children.map(c => c.dataset.order), ['4', '1', '5', '2', '0', '3']);
+    assert.equal(reviewCards[3].classList.contains('is-hidden-review'), true);
+
+    ctx.toggleMoreReviews();
+    assert.equal(reviewCards[3].classList.contains('is-hidden-review'), false);
+    assert.equal(ids.toggleReviewsBtn.textContent, 'Sembunyikan ulasan');
+
+    ids.reviewRatingFilter.value = '5';
+    ctx.applyReviewFilterAndSort();
+    assert.equal(ids.toggleReviewsBtn.hidden, true);
+    assert.equal(ids.emptyFilteredReviews.hidden, true);
+    assert.equal(reviewCards[1].hidden, true);
+    assert.equal(reviewCards[0].hidden, false);
+
+    ids.reviewForm.dispatchEvent('submit', { preventDefault() {} });
+    assert.equal(ids.reviewSubmitBtn.disabled, true);
+    (winListeners.pageshow || []).forEach(fn => fn());
+    assert.equal(ids.reviewSubmitBtn.disabled, false);
+    assert.equal(ids.reviewSubmitBtn.textContent, 'Kirim Ulasan');
 }
 
 // 3. checkout.php: delivery address visibility/disabled toggle, double-submit guard, + pageshow sync
@@ -500,6 +545,67 @@ for (const rel of [
     statusSelect.dispatchEvent('change');
     assert.equal(reasonInput.hidden, true);
     assert.equal(reasonInput.disabled, true);
+}
+
+// 7. order_success.php & cek_pesanan.php: localStorage recent orders save, render, click, and clear
+{
+    const storage = makeStorage({
+        streetfood_cart_toko_2: '{"10":{"qty":1}}',
+    });
+
+    const successScript = extractScripts('public/order_success.php')[0]
+        .replace(/<\?=\s*\(int\)\$toko\s*\?>/, '2')
+        .replace(/<\?=\s*\(int\)\s*\$order\['id_pesanan'\]\s*\?>/, '42')
+        .replace(/<\?=\s*json_encode\(\(string\)\s*\$order\['nama_toko'\][\s\S]*?\?>/, '"Warung Uji"')
+        .replace(/<\?=\s*\(int\)\s*\$order\['total'\]\s*\?>/, '35000')
+        .replace(/<\?=\s*json_encode\(date\([\s\S]*?\?>/, '"01 Dec 2026, 17:00"');
+
+    vm.runInNewContext(successScript, { localStorage: storage });
+    assert.equal(storage.getItem('streetfood_cart_toko_2'), null);
+    const saved = JSON.parse(storage.getItem('streetfood_recent_orders'));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].id, 42);
+    assert.equal(saved[0].toko, 'Warung Uji');
+
+    const box = makeElement({ id: 'recentOrdersBox', hidden: true });
+    const list = makeElement({ id: 'recentOrdersList' });
+    const clearBtn = makeElement({ id: 'clearRecentOrdersBtn' });
+    const idInput = makeElement({ id: 'id_pesanan', value: '' });
+    let phoneFocused = false;
+    const phoneInput = makeElement({ id: 'no_telepon', value: '' });
+    phoneInput.focus = () => { phoneFocused = true; };
+
+    const trackScript = extractScripts('public/cek_pesanan.php')[0].replace(
+        /const verifiedOrder = [\s\S]*?;/,
+        'const verifiedOrder = { id: 99, toko: "Warung Lain", total: 18000, created_at: "01 Dec 2026, 17:05" };'
+    );
+
+    vm.runInNewContext(trackScript, {
+        localStorage: storage,
+        document: {
+            getElementById: id => ({
+                recentOrdersBox: box,
+                recentOrdersList: list,
+                clearRecentOrdersBtn: clearBtn,
+                id_pesanan: idInput,
+                no_telepon: phoneInput,
+            }[id] || null),
+            createElement: () => makeElement(),
+        },
+    });
+
+    assert.equal(box.hidden, false);
+    assert.equal(list.children.length, 2);
+    assert.equal(list.children[0].dataset.orderId, '99');
+    assert.equal(list.children[1].dataset.orderId, '42');
+
+    list.children[1].dispatchEvent('click');
+    assert.equal(idInput.value, '42');
+    assert.equal(phoneFocused, true);
+
+    clearBtn.dispatchEvent('click');
+    assert.equal(storage.getItem('streetfood_recent_orders'), null);
+    assert.equal(box.hidden, true);
 }
 
 console.log('All JS behavior checks passed.');
