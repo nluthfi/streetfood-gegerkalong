@@ -6,6 +6,7 @@ include '../app/views/layout/header.php';
 include '../app/views/layout/sidebar.php';
 include '../app/views/layout/alerts.php';
 include '../app/config/database.php';
+require_once __DIR__ . '/pesanan/_filters.php';
 
 $storeScopeId = current_user_store_id();
 $storeName = '';
@@ -142,6 +143,7 @@ if ($storeScopeId !== null) {
 }
 $topMenuStmt->execute();
 $topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$mitraPerformance = fetch_mitra_delivery_summary($koneksi, build_order_filters($storeScopeId, []));
 
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
@@ -459,6 +461,60 @@ $errorMessages = [
                     <?php if (!$topMenus): ?>
                     <tr>
                         <td colspan="<?= $storeScopeId === null ? 5 : 4 ?>" class="text-center">Belum ada data penjualan menu.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Performa Mitra Pengiriman</h4>
+                <p>Jumlah pengantaran aktif/selesai dan estimasi rata-rata waktu selesai (non-dibatalkan)</p>
+            </div>
+            <?php if ($storeScopeId === null): ?>
+            <a href="<?= app_url('admin/mitra/mitra.php') ?>" class="btn btn-outline-secondary">
+                Kelola Mitra
+            </a>
+            <?php else: ?>
+            <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-outline-secondary">
+                Lihat Pesanan
+            </a>
+            <?php endif; ?>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Mitra</th>
+                        <th>Total Antar</th>
+                        <th>Sedang Dikirim</th>
+                        <th>Selesai</th>
+                        <th>Estimasi Selesai</th>
+                        <th>Total Nilai</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($mitraPerformance as $mPerf): ?>
+                    <tr>
+                        <td>
+                            <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['mitra' => (int) $mPerf['id_mitra']]))) ?>" class="review-store-link">
+                                <?= e($mPerf['nama_mitra']) ?>
+                            </a>
+                        </td>
+                        <td><span class="usage-pill"><?= number_format((int) $mPerf['total_deliveries']) ?> antar</span></td>
+                        <td><?= number_format((int) $mPerf['active_deliveries']) ?></td>
+                        <td><?= number_format((int) $mPerf['completed_deliveries']) ?></td>
+                        <td><?= e(format_duration_minutes($mPerf['avg_minutes'])) ?></td>
+                        <td>Rp <?= number_format((int) $mPerf['total_revenue'], 0, ',', '.') ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$mitraPerformance): ?>
+                    <tr>
+                        <td colspan="6" class="text-center">Belum ada pesanan yang menggunakan mitra pengiriman.</td>
                     </tr>
                     <?php endif; ?>
                 </tbody>

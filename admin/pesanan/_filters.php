@@ -154,3 +154,52 @@ function fetch_order_item_summary(mysqli $db, array $filters): array
     $stmt->execute();
     return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
+
+/**
+ * Formats an average duration in minutes into a concise Indonesian label.
+ */
+function format_duration_minutes($minutes): string
+{
+    if ($minutes === null || $minutes === '') {
+        return '-';
+    }
+    $mins = max(0, (int) round((float) $minutes));
+    if ($mins < 60) {
+        return $mins . ' mnt';
+    }
+    $hours = intdiv($mins, 60);
+    $rem = $mins % 60;
+    return $rem > 0 ? "{$hours} j {$rem} mnt" : "{$hours} jam";
+}
+
+/**
+ * Aggregates delivery counts, active/completed totals, revenue, and avg completion minutes per courier.
+ */
+function fetch_mitra_delivery_summary(mysqli $db, array $filters): array
+{
+    $whereSql = order_items_where_sql($filters) . ' AND p.id_mitra IS NOT NULL';
+    $sql = "SELECT m.id_mitra, m.nama_mitra,
+                   COUNT(*) AS total_deliveries,
+                   COALESCE(SUM(CASE WHEN p.status = 'dikirim' THEN 1 ELSE 0 END), 0) AS active_deliveries,
+                   COALESCE(SUM(CASE WHEN p.status = 'selesai' THEN 1 ELSE 0 END), 0) AS completed_deliveries,
+                   COALESCE(SUM(p.total), 0) AS total_revenue,
+                   ROUND(AVG(CASE
+                       WHEN p.status = 'selesai'
+                        AND p.status_updated_at IS NOT NULL
+                        AND p.status_updated_at >= p.tanggal_pesanan
+                       THEN TIMESTAMPDIFF(MINUTE, p.tanggal_pesanan, p.status_updated_at)
+                   END)) AS avg_minutes
+            FROM pesanan p
+            JOIN mitra m ON m.id_mitra = p.id_mitra
+            JOIN toko t ON t.id_toko = p.id_toko
+            $whereSql
+            GROUP BY m.id_mitra, m.nama_mitra
+            ORDER BY completed_deliveries DESC, total_deliveries DESC, m.nama_mitra ASC";
+    $stmt = $db->prepare($sql);
+    $params = $filters['params'] ?? [];
+    if ($params) {
+        $stmt->bind_param((string) ($filters['types'] ?? ''), ...$params);
+    }
+    $stmt->execute();
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}

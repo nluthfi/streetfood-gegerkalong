@@ -6,6 +6,7 @@ include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/alerts.php';
 include '../../app/views/layout/media.php';
 include '../../app/config/database.php';
+require_once __DIR__ . '/../pesanan/_filters.php';
 
 $result = $koneksi->query(
     'SELECT m.id_mitra, m.nama_mitra, m.logo, COUNT(tm.id_toko) AS jumlah_toko
@@ -15,6 +16,10 @@ $result = $koneksi->query(
      ORDER BY m.nama_mitra ASC, m.id_mitra ASC'
 );
 $mitras = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+$mitraPerfById = [];
+foreach (fetch_mitra_delivery_summary($koneksi, build_order_filters(null, [])) as $perfRow) {
+    $mitraPerfById[(int) $perfRow['id_mitra']] = $perfRow;
+}
 
 $successMessages = [
     'tambah' => 'Data mitra berhasil ditambahkan.',
@@ -56,6 +61,8 @@ $errorMessages = [
                             <th>Logo</th>
                             <th>Nama Mitra</th>
                             <th>Digunakan</th>
+                            <th>Antar (Selesai / Total)</th>
+                            <th>Rata-rata Selesai</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -64,6 +71,9 @@ $errorMessages = [
                         <?php foreach ($mitras as $index => $row):
                             $idMitra = (int) $row['id_mitra'];
                             $jumlahToko = (int) $row['jumlah_toko'];
+                            $perf = $mitraPerfById[$idMitra] ?? null;
+                            $completedDeliv = (int) ($perf['completed_deliveries'] ?? 0);
+                            $totalDeliv = (int) ($perf['total_deliveries'] ?? 0);
                         ?>
                         <tr>
                             <td><?= $index + 1 ?></td>
@@ -72,6 +82,16 @@ $errorMessages = [
                             </td>
                             <td><?= e($row['nama_mitra']) ?></td>
                             <td><span class="usage-pill"><?= number_format($jumlahToko) ?> toko</span></td>
+                            <td>
+                                <?php if ($totalDeliv > 0): ?>
+                                <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['mitra' => $idMitra]))) ?>" class="review-store-link">
+                                    <?= number_format($completedDeliv) ?> / <?= number_format($totalDeliv) ?> antar
+                                </a>
+                                <?php else: ?>
+                                <span class="text-muted">0 antar</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= e(format_duration_minutes($perf['avg_minutes'] ?? null)) ?></td>
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="edit_mitra.php?id=<?= $idMitra ?>" class="btn-action edit" aria-label="Edit mitra <?= e($row['nama_mitra']) ?>">
@@ -90,7 +110,7 @@ $errorMessages = [
                         <?php endforeach; ?>
                         <?php if (!$mitras): ?>
                         <tr>
-                            <td colspan="5" class="text-center">Belum ada data mitra.</td>
+                            <td colspan="7" class="text-center">Belum ada data mitra.</td>
                         </tr>
                         <?php endif; ?>
                     </tbody>
