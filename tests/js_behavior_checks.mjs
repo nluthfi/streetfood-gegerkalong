@@ -38,6 +38,7 @@ function makeClassList(initial = []) {
 function makeElement(opts = {}) {
     const listeners = {};
     const children = [];
+    const attributes = {};
     const el = {
         id: opts.id || '',
         value: opts.value ?? '',
@@ -53,6 +54,8 @@ function makeElement(opts = {}) {
         children,
         classList: makeClassList(opts.classes || []),
         parentElement: opts.parentElement || null,
+        setAttribute(k, v) { attributes[k] = String(v); },
+        getAttribute(k) { return attributes[k] ?? null; },
         appendChild(child) {
             const idx = children.indexOf(child);
             if (idx !== -1) children.splice(idx, 1);
@@ -123,15 +126,15 @@ for (const rel of [
 
     const item1 = makeElement({
         classes: ['menu-item'],
-        dataset: { id: '10', nama: 'Mie Yamin Baru', title: 'mie yamin baru', search: 'mie yamin baru', rasa: 'manis', katId: '1', harga: '22000', foto: 'a.jpg', available: '1', order: '0' },
+        dataset: { id: '10', nama: 'Mie Yamin Baru', title: 'mie yamin baru', search: 'mie yamin baru', rasa: 'manis', katId: '1', harga: '22000', foto: 'a.jpg', available: '1', terlaris: '1', sold: '12', order: '0' },
     });
     const item2 = makeElement({
         classes: ['menu-item'],
-        dataset: { id: '11', nama: 'Baso Kuah', title: 'baso kuah', search: 'baso kuah', rasa: 'asin,berkuah', katId: '1', harga: '18000', foto: 'b.jpg', available: '1', order: '1' },
+        dataset: { id: '11', nama: 'Baso Kuah', title: 'baso kuah', search: 'baso kuah', rasa: 'asin,berkuah', katId: '1', harga: '18000', foto: 'b.jpg', available: '1', terlaris: '1', sold: '25', order: '1' },
     });
     const item3 = makeElement({
         classes: ['menu-item'],
-        dataset: { id: '12', nama: 'Es Habis', title: 'es habis', search: 'es habis', rasa: 'manis', katId: '3', harga: '8000', foto: '', available: '0', order: '2' },
+        dataset: { id: '12', nama: 'Es Habis', title: 'es habis', search: 'es habis', rasa: 'manis', katId: '3', harga: '8000', foto: '', available: '0', terlaris: '0', sold: '0', order: '2' },
     });
 
     const katList1 = makeElement({ id: 'kat-list-1' });
@@ -162,6 +165,8 @@ for (const rel of [
         searchMenuInput: makeElement({ id: 'searchMenuInput' }),
         searchMenuClear: makeElement({ id: 'searchMenuClear' }),
         menuSortSelect: makeElement({ id: 'menuSortSelect' }),
+        chipTerlaris: makeElement({ id: 'chipTerlaris' }),
+        storeFavBtn: makeElement({ id: 'storeFavBtn' }),
         'kat-list-1': katList1,
         'kat-list-3': katList3,
         'kat-1': katSec1,
@@ -233,7 +238,20 @@ for (const rel of [
     assert.equal(ids.menuFlatList.hidden, false);
     assert.deepEqual(ids.menuFlatList.children.map(c => c.dataset.id), ['12', '11', '10']);
 
+    ctx.selectSort('terlaris');
+    assert.deepEqual(ids.menuFlatList.children.map(c => c.dataset.id), ['11', '10', '12']);
+
+    ctx.toggleTerlaris();
+    assert.equal(ids.chipTerlaris.classList.contains('active'), true);
+    assert.equal(ids.visibleMenuCount.textContent, '2');
+    assert.equal(item3.hidden, true);
+
+    ctx.toggleStoreFavorite();
+    assert.equal(ids.storeFavBtn.classList.contains('active'), true);
+    assert.deepEqual(JSON.parse(storage.getItem('streetfood_favorite_stores')), ['2']);
+
     ctx.resetMenuFilters();
+    assert.equal(ids.chipTerlaris.classList.contains('active'), false);
     assert.equal(ids.menuGroupedList.hidden, false);
     assert.equal(ids.menuFlatList.hidden, true);
     assert.equal(ids.visibleMenuCount.textContent, '3');
@@ -313,17 +331,88 @@ for (const rel of [
     assert.equal(btn2.disabled, true);
 }
 
-// 5. public/index.php: isTokoOpen edge cases (24h, overnight, paused)
+// 5. public/index.php: isTokoOpen, store favorites, favorite filter chip, and sort options
 {
     const indexScript = extractScripts('public/index.php')[0];
-    const fnEnd = indexScript.indexOf('function updateAllStatus()');
-    assert.ok(fnEnd > 0);
-    const helperCode = indexScript.slice(indexScript.indexOf('function timeToMin'), fnEnd);
-    const ctx = { Intl, Date };
-    vm.runInNewContext(helperCode, ctx);
+    const card1 = makeElement({
+        classes: ['store-card'],
+        dataset: { id: '1', order: '0', title: 'warung a', nama: 'warung a', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', rating: '4.5', reviewCount: '12', minHarga: '10000' },
+    });
+    const card2 = makeElement({
+        classes: ['store-card'],
+        dataset: { id: '2', order: '1', title: 'warung b', nama: 'warung b', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', rating: '4.2', reviewCount: '3', minHarga: '15000' },
+    });
+    const favBtn1 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '1' } });
+    const favBtn2 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '2' } });
+    const grid = makeElement({ id: 'storesGrid' });
+    const sortEl = makeElement({
+        id: 'sortSelect',
+        value: '',
+        options: [{ value: '' }, { value: 'buka_dulu' }, { value: 'ulasan_desc' }, { value: 'rating_desc' }],
+    });
+    const ids = {
+        searchInput: makeElement({ id: 'searchInput', value: '' }),
+        searchClear: makeElement({ id: 'searchClear' }),
+        sortSelect: sortEl,
+        storesGrid: grid,
+        countVisible: makeElement({ id: 'countVisible' }),
+        emptyState: makeElement({ id: 'emptyState' }),
+        filterDot: makeElement({ id: 'filterDot' }),
+        btnFilter: makeElement({ id: 'btnFilter' }),
+        btnQuickReset: makeElement({ id: 'btnQuickReset' }),
+        statBuka: makeElement({ id: 'statBuka' }),
+        favCountBadge: makeElement({ id: 'favCountBadge' }),
+        'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+        'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
+        'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
+        'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
+        'chip-favorit': makeElement({ id: 'chip-favorit', classes: ['fchip'] }),
+    };
+    const storage = makeStorage();
+    const ctx = {
+        Intl,
+        Date,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        localStorage: storage,
+        window: {
+            location: { pathname: '/public/index.php', search: '' },
+            history: { replaceState() {} },
+        },
+        document: {
+            getElementById: id => ids[id] || null,
+            querySelector: () => null,
+            querySelectorAll(sel) {
+                if (sel === '.store-card') return [card1, card2];
+                if (sel === '.store-fav-btn[data-fav-id]') return [favBtn1, favBtn2];
+                if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit']];
+                return [];
+            },
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(indexScript, ctx);
     assert.equal(ctx.isTokoOpen('00:00:00', '00:00:00', false), true);
     assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
+
+    sortEl.value = 'buka_dulu';
+    ctx.applyFilters(false);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '1']);
+
+    sortEl.value = 'ulasan_desc';
+    ctx.applyFilters(false);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['1', '2']);
+
+    ctx.toggleFavoriteStore(2);
+    assert.equal(ids.favCountBadge.textContent, '1');
+    assert.equal(favBtn2.getAttribute('aria-pressed'), 'true');
+    ctx.toggleChip('favorit');
+    assert.equal(ids.countVisible.textContent, 1);
+    assert.equal(card1.classList.contains('hidden'), true);
+    assert.equal(card2.classList.contains('hidden'), false);
 }
 
 // 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite

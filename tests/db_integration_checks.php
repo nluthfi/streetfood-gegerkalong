@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/security.php';
+require_once __DIR__ . '/../admin/pesanan/_filters.php';
 
 function db_check_true(bool $condition, string $label): void
 {
@@ -202,6 +203,19 @@ try {
     db_check_true(
         (int) $aggStmt->get_result()->fetch_assoc()['qty_sold'] === $qty,
         'top-selling menu aggregation excludes dibatalkan orders'
+    );
+
+    $activeItems = fetch_order_item_summary($db, build_order_filters($storeId, ['q' => $customer]));
+    $activeQtySum = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $activeItems));
+    db_check_true(
+        $activeQtySum === $qty,
+        'fetch_order_item_summary excludes dibatalkan orders by default'
+    );
+    $cancelledItems = fetch_order_item_summary($db, build_order_filters($storeId, ['status' => 'dibatalkan', 'q' => $customer]));
+    $cancelledQtySum = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $cancelledItems));
+    db_check_true(
+        $cancelledQtySum === $cancelQty,
+        'fetch_order_item_summary includes dibatalkan orders when explicitly filtered'
     );
 
     // 5. Multi-role users & store-owner account creation round-trip

@@ -501,6 +501,47 @@ try {
         'store owner CSV export returns matching order row and delivery address'
     );
 
+    $ownerOrdersSummary = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
+    e2e_true(
+        $ownerOrdersSummary['status'] === 200
+            && str_contains($ownerOrdersSummary['body'], 'Item Terjual')
+            && str_contains($ownerOrdersSummary['body'], 'Menu teratas:')
+            && str_contains($ownerOrdersSummary['body'], 'mode=items'),
+        'admin/pesanan/pesanan.php renders filtered item sales summary and item CSV link'
+    );
+
+    $itemsCsvRes = http_request(
+        $baseUrl . '/admin/pesanan/export_csv.php?mode=items&q=' . rawurlencode('#' . $createdOrderId),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $itemsCsvRes['status'] === 200
+            && str_contains(strtolower($itemsCsvRes['headers']), 'text/csv')
+            && str_contains($itemsCsvRes['body'], 'Terjual (Porsi)')
+            && str_contains($itemsCsvRes['body'], (string) $menuRow['nama_menu']),
+        'export_csv mode=items returns aggregated item sales CSV'
+    );
+
+    $catalogPage = http_request($baseUrl . '/public/index.php', null, $anonJar);
+    e2e_true(
+        $catalogPage['status'] === 200
+            && str_contains($catalogPage['body'], 'chip-favorit')
+            && str_contains($catalogPage['body'], 'store-fav-btn')
+            && str_contains($catalogPage['body'], 'value="buka_dulu"')
+            && str_contains($catalogPage['body'], 'value="ulasan_desc"'),
+        'public/index.php renders favorite toggle, favorite chip, and open/review sort options'
+    );
+
+    $storeMenuAfterOrder = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
+    e2e_true(
+        $storeMenuAfterOrder['status'] === 200
+            && str_contains($storeMenuAfterOrder['body'], 'storeFavBtn')
+            && str_contains($storeMenuAfterOrder['body'], 'chipTerlaris')
+            && str_contains($storeMenuAfterOrder['body'], 'menu-bestseller-badge'),
+        'public/page_menu.php renders favorite button, Terlaris filter, and bestseller badge'
+    );
+
     // Courier lightweight link flow (invalid token -> 404, valid token -> complete order -> terminal lock -> token cleared on pickup)
     $courierInvalid = http_request($baseUrl . '/public/kurir.php?token=invalid', null, $anonJar);
     e2e_true($courierInvalid['status'] === 404, 'kurir.php rejects malformed token with 404');
@@ -572,6 +613,17 @@ try {
     $usersPage = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
     e2e_true($usersPage['status'] === 200, 'admin loads users.php');
     $usersCsrf = extract_csrf($usersPage['body'], 'admin/auth/users.php');
+
+    // Deleting a store with an assigned owner account is blocked cleanly
+    $deleteUsedStore = http_request(
+        $baseUrl . '/admin/toko/hapus_toko.php',
+        ['csrf_token' => $usersCsrf, 'id' => (string) $storeId],
+        $adminJar
+    );
+    e2e_true(
+        $deleteUsedStore['status'] === 302 && str_contains($deleteUsedStore['location'], 'error=used'),
+        'admin/toko/hapus_toko.php refuses deleting store with linked accounts or records'
+    );
 
     $resetRes = http_request(
         $baseUrl . '/admin/auth/proses_user.php',

@@ -66,6 +66,9 @@ check_true(post_int_list('ids') === [], 'post_int_list handles scalar');
 check_true(e('<script>') === '&lt;script&gt;', 'e escapes HTML');
 check_true(asset_url('https://cdn.example.com/a.jpg', 'makanan') === 'https://cdn.example.com/a.jpg', 'asset_url keeps remote URL');
 check_true(asset_url('foto menu.jpg', 'makanan') === '/public/assets/images/makanan/foto%20menu.jpg', 'asset_url encodes local filename');
+check_true(public_asset_url('', 'pict') === '', 'public_asset_url returns empty string for blank path');
+check_true(public_asset_url('https://cdn.example.com/b.jpg', 'pict') === 'https://cdn.example.com/b.jpg', 'public_asset_url keeps remote URL');
+check_true(public_asset_url('foto toko.jpg', 'pict') === 'assets/images/pict/foto%20toko.jpg', 'public_asset_url encodes local filename');
 
 // Store open/close logic (regular, overnight, 24h, unknown)
 check_true(is_store_open(null, '21:00:00', '12:00') === null, 'is_store_open null when missing');
@@ -167,6 +170,14 @@ $superFilters = build_order_filters(null, ['toko' => '7', 'status' => 'baru']);
 check_true($superFilters['toko'] === 7 && $superFilters['effectiveStoreId'] === 7, 'build_order_filters accepts toko filter for super-admin');
 check_true($superFilters['types'] === 'is' && $superFilters['params'] === [7, 'baru'], 'build_order_filters binds toko and status for super-admin');
 check_true(($superFilters['activeQuery']['toko'] ?? 0) === 7, 'build_order_filters preserves toko in activeQuery');
+check_true(
+    str_contains(order_items_where_sql(build_order_filters(null, [])), "p.status <> 'dibatalkan'"),
+    'order_items_where_sql excludes cancelled orders when status filter is empty'
+);
+check_true(
+    !str_contains(order_items_where_sql(build_order_filters(null, ['status' => 'dibatalkan'])), "p.status <> 'dibatalkan'"),
+    'order_items_where_sql keeps cancelled orders when status=dibatalkan is explicitly selected'
+);
 
 $tok1 = generate_delivery_token();
 $tok2 = generate_delivery_token();
