@@ -97,3 +97,42 @@ function build_order_filters(?int $storeScopeId, array $query): array
         'activeQuery' => $activeQuery,
     ];
 }
+
+/**
+ * Builds the WHERE clause for item breakdown queries, excluding cancelled orders unless explicitly filtered.
+ */
+function order_items_where_sql(array $filters): string
+{
+    $whereSql = (string) ($filters['whereSql'] ?? '');
+    if (($filters['status'] ?? '') !== '') {
+        return $whereSql;
+    }
+
+    return $whereSql !== ''
+        ? $whereSql . " AND p.status <> 'dibatalkan'"
+        : "WHERE p.status <> 'dibatalkan'";
+}
+
+/**
+ * Aggregates sold menu quantities and revenues for orders matching build_order_filters().
+ */
+function fetch_order_item_summary(mysqli $db, array $filters): array
+{
+    $whereSql = order_items_where_sql($filters);
+    $sql = "SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
+                   COALESCE(SUM(dp.jumlah), 0) AS qty_sold,
+                   COALESCE(SUM(dp.subtotal), 0) AS revenue
+            FROM detail_pesanan dp
+            JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+            JOIN toko t ON t.id_toko = p.id_toko
+            $whereSql
+            GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
+            ORDER BY qty_sold DESC, revenue DESC, dp.nama_menu ASC";
+    $stmt = $db->prepare($sql);
+    $params = $filters['params'] ?? [];
+    if ($params) {
+        $stmt->bind_param((string) ($filters['types'] ?? ''), ...$params);
+    }
+    $stmt->execute();
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}

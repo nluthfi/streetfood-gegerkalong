@@ -6,6 +6,31 @@ require_once __DIR__ . '/_filters.php';
 
 $storeScopeId = current_user_store_id();
 $filters = build_order_filters($storeScopeId, $_GET);
+$mode = trim((string) ($_GET['mode'] ?? 'orders'));
+
+if ($mode === 'items') {
+    $items = fetch_order_item_summary($koneksi, $filters);
+    $filename = 'rekap-menu-pesanan-' . date('Ymd-His') . '.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['Nama Menu', 'Toko', 'Terjual (Porsi)', 'Total Penjualan (Rp)'], ',', '"', '\\');
+    foreach ($items as $item) {
+        $row = [
+            (string) $item['nama_menu'],
+            (string) $item['nama_toko'],
+            (string) (int) $item['qty_sold'],
+            (string) (int) $item['revenue'],
+        ];
+        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
+    }
+    fclose($out);
+    exit;
+}
+
 $whereSql = $filters['whereSql'];
 $params = $filters['params'];
 $types = $filters['types'];

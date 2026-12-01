@@ -124,6 +124,10 @@ $successMessages = [
 ];
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
+$exportItemsHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'items']));
+$itemSummary = fetch_order_item_summary($koneksi, $filters);
+$totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $itemSummary));
+$topFilteredItems = array_slice($itemSummary, 0, 5);
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -139,9 +143,14 @@ include '../../app/views/layout/sidebar.php';
                 <h4>Pesanan</h4>
                 <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
             </div>
-            <a href="<?= e($exportHref) ?>" class="btn btn-outline-success">
-                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e($exportItemsHref) ?>" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-list-ol" aria-hidden="true"></i> Rekap Menu CSV
+                </a>
+                <a href="<?= e($exportHref) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
+                </a>
+            </div>
         </div>
 
         <div class="order-summary-strip" aria-label="Ringkasan penjualan sesuai filter">
@@ -154,10 +163,26 @@ include '../../app/views/layout/sidebar.php';
                 <strong><?= number_format($selesaiCount) ?></strong>
             </div>
             <div class="order-summary-item">
+                <span>Item Terjual<?= $statusFilter === 'dibatalkan' ? ' (Dibatalkan)' : '' ?></span>
+                <strong><?= number_format($totalItemsSold) ?> porsi</strong>
+            </div>
+            <div class="order-summary-item">
                 <span>Omzet (Non-Dibatalkan)</span>
                 <strong>Rp <?= number_format($filteredRevenue, 0, ',', '.') ?></strong>
             </div>
         </div>
+
+        <?php if ($topFilteredItems): ?>
+        <div class="order-items-summary" aria-label="Menu terlaris pada filter aktif">
+            <span class="order-items-summary-label">Menu teratas:</span>
+            <?php foreach ($topFilteredItems as $item): ?>
+            <span class="usage-pill">
+                <?= e($item['nama_menu']) ?> × <?= number_format((int) $item['qty_sold']) ?>
+                (Rp <?= number_format((int) $item['revenue'], 0, ',', '.') ?>)
+            </span>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter status pesanan">
             <?php foreach ($statusLabels as $key => $label):
