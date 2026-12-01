@@ -122,6 +122,7 @@ for (const rel of [
         .replace(/rasa: [^\n]*/, 'rasa: "",')
         .replace(/kat: [^\n]*/, 'kat: 0,')
         .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
         .replace(/sort: [^\n]*/, 'sort: "",');
 
     const item1 = makeElement({
@@ -166,6 +167,7 @@ for (const rel of [
         searchMenuClear: makeElement({ id: 'searchMenuClear' }),
         menuSortSelect: makeElement({ id: 'menuSortSelect' }),
         chipTerlaris: makeElement({ id: 'chipTerlaris' }),
+        chipTersedia: makeElement({ id: 'chipTersedia' }),
         storeFavBtn: makeElement({ id: 'storeFavBtn' }),
         'kat-list-1': katList1,
         'kat-list-3': katList3,
@@ -246,12 +248,19 @@ for (const rel of [
     assert.equal(ids.visibleMenuCount.textContent, '2');
     assert.equal(item3.hidden, true);
 
+    ctx.toggleTerlaris();
+    ctx.toggleTersedia();
+    assert.equal(ids.chipTersedia.classList.contains('active'), true);
+    assert.equal(ids.visibleMenuCount.textContent, '2');
+    assert.equal(item3.hidden, true);
+
     ctx.toggleStoreFavorite();
     assert.equal(ids.storeFavBtn.classList.contains('active'), true);
     assert.deepEqual(JSON.parse(storage.getItem('streetfood_favorite_stores')), ['2']);
 
     ctx.resetMenuFilters();
     assert.equal(ids.chipTerlaris.classList.contains('active'), false);
+    assert.equal(ids.chipTersedia.classList.contains('active'), false);
     assert.equal(ids.menuGroupedList.hidden, false);
     assert.equal(ids.menuFlatList.hidden, true);
     assert.equal(ids.visibleMenuCount.textContent, '3');

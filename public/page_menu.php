@@ -62,6 +62,7 @@ if (!in_array($filter_rasa, $allowedRasa, true)) {
 }
 $filter_kat = isset($_GET['kategori']) ? max(0, (int) $_GET['kategori']) : 0;
 $filter_terlaris = ($_GET['terlaris'] ?? '') === '1';
+$filter_tersedia = ($_GET['tersedia'] ?? '') === '1';
 $allowedSort = ['terlaris', 'harga_asc', 'harga_desc', 'nama_az'];
 $sort_menu = trim((string) ($_GET['sort'] ?? ''));
 if (!in_array($sort_menu, $allowedSort, true)) {
@@ -295,6 +296,12 @@ $totalMenuCount = count($menus);
                 <button type="button" class="rasa-chip rasa-chip-bestseller <?= $filter_terlaris ? 'active' : '' ?>"
                     id="chipTerlaris" onclick="toggleTerlaris()">
                     <i class="fas fa-fire" aria-hidden="true"></i> Terlaris
+                </button>
+                <?php endif; ?>
+                <?php if ($totalMenuCount > 0): ?>
+                <button type="button" class="rasa-chip rasa-chip-available <?= $filter_tersedia ? 'active' : '' ?>"
+                    id="chipTersedia" onclick="toggleTersedia()">
+                    <i class="fas fa-check-circle" aria-hidden="true"></i> Tersedia Saja
                 </button>
                 <?php endif; ?>
 
@@ -552,6 +559,7 @@ $totalMenuCount = count($menus);
         rasa: <?= json_encode($filter_rasa, JSON_UNESCAPED_UNICODE) ?>,
         kat: <?= (int) $filter_kat ?>,
         terlaris: <?= $filter_terlaris ? 'true' : 'false' ?>,
+        tersedia: <?= $filter_tersedia ? 'true' : 'false' ?>,
         sort: <?= json_encode($sort_menu, JSON_UNESCAPED_UNICODE) ?>,
     };
 
@@ -761,6 +769,7 @@ $totalMenuCount = count($menus);
         if (menuState.rasa) params.set('rasa', menuState.rasa);
         if (menuState.kat > 0) params.set('kategori', String(menuState.kat));
         if (menuState.terlaris) params.set('terlaris', '1');
+        if (menuState.tersedia) params.set('tersedia', '1');
         if (menuState.sort) params.set('sort', menuState.sort);
         const newUrl = window.location.pathname + '?' + params.toString() + window.location.hash;
         window.history.replaceState(null, '', newUrl);
@@ -788,6 +797,7 @@ $totalMenuCount = count($menus);
             if (q && !haystack.includes(q)) ok = false;
             if (ok && menuState.rasa && !rasaList.includes(menuState.rasa)) ok = false;
             if (ok && menuState.terlaris && item.dataset.terlaris !== '1') ok = false;
+            if (ok && menuState.tersedia && item.dataset.available !== '1') ok = false;
             if (ok && menuState.kat > 0 && katId !== menuState.kat) ok = false;
 
             item.hidden = !ok;
@@ -853,7 +863,8 @@ $totalMenuCount = count($menus);
                         return itemKat === kId &&
                             (!q || haystack.includes(q)) &&
                             (!menuState.rasa || rasaList.includes(menuState.rasa)) &&
-                            (!menuState.terlaris || item.dataset.terlaris === '1');
+                            (!menuState.terlaris || item.dataset.terlaris === '1') &&
+                            (!menuState.tersedia || item.dataset.available === '1');
                     });
                     btn.hidden = !hasMatchingWithoutKatFilter;
                 }
@@ -864,6 +875,7 @@ $totalMenuCount = count($menus);
             btn.classList.toggle('active', (btn.dataset.rasa || '') === menuState.rasa);
         });
         document.getElementById('chipTerlaris')?.classList.toggle('active', menuState.terlaris);
+        document.getElementById('chipTersedia')?.classList.toggle('active', menuState.tersedia);
 
         const clearBtn = document.getElementById('searchMenuClear');
         if (clearBtn) clearBtn.classList.toggle('show', q !== '');
@@ -880,6 +892,11 @@ $totalMenuCount = count($menus);
 
     function toggleTerlaris() {
         menuState.terlaris = !menuState.terlaris;
+        applyMenuFilters();
+    }
+
+    function toggleTersedia() {
+        menuState.tersedia = !menuState.tersedia;
         applyMenuFilters();
     }
 
@@ -904,6 +921,7 @@ $totalMenuCount = count($menus);
         menuState.rasa = '';
         menuState.kat = 0;
         menuState.terlaris = false;
+        menuState.tersedia = false;
         menuState.sort = '';
         const input = document.getElementById('searchMenuInput');
         if (input) input.value = '';
