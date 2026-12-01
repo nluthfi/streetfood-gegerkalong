@@ -2984,3 +2984,103 @@ body {
         display: none;
     }
 }
+
+.reviews-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.review-filter-select {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    transition: 0.16s ease;
+}
+
+.review-filter-select:focus,
+.review-filter-select:hover {
+    border-color: var(--accent);
+}
+
+.recent-orders-box {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.recent-orders-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.recent-orders-header span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.recent-orders-clear {
+    background: transparent;
+    border: none;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.recent-orders-clear:hover {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.recent-orders-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.recent-order-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.16s ease;
+}
+
+.recent-order-chip strong {
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.recent-order-chip:hover,
+.recent-order-chip:focus-visible {
+    border-color: var(--accent);
+    background: rgba(240, 165, 0, 0.1);
+    outline: none;
+}
