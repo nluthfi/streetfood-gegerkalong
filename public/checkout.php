@@ -163,12 +163,7 @@ try {
     <div class="checkout-card">
         <h2>Ringkasan Pesanan (<?= number_format($totalQty) ?> item)</h2>
         <?php foreach ($items as $item):
-            $imgSrc = '';
-            if (!empty($item['foto_menu'])) {
-                $imgSrc = (str_starts_with($item['foto_menu'], 'http://') || str_starts_with($item['foto_menu'], 'https://'))
-                    ? $item['foto_menu']
-                    : 'assets/images/makanan/' . rawurlencode($item['foto_menu']);
-            }
+            $imgSrc = public_asset_url($item['foto_menu'] ?? '', 'makanan');
         ?>
         <div class="checkout-item">
             <div class="checkout-item-thumb">

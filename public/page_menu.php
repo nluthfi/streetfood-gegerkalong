@@ -137,18 +137,6 @@ $reviewErrorMessages = [
 ];
 $reviewError = $reviewErrorMessages[(string) ($_GET['review_error'] ?? '')] ?? '';
 $rating_text = $toko['rating'] ? number_format((float) $toko['rating'], 1) : '–';
-
-function fotoUrl(?string $val, string $folder): string
-{
-    if (!$val) {
-        return '';
-    }
-    if (str_starts_with($val, 'http://') || str_starts_with($val, 'https://')) {
-        return $val;
-    }
-    return $folder . rawurlencode($val);
-}
-
 $totalMenuCount = count($menus);
 ?>
 <!DOCTYPE html>
@@ -193,7 +181,7 @@ $totalMenuCount = count($menus);
     <div class="content">
         <!-- HERO BANNER -->
         <div class="store-hero">
-            <?php $heroFoto = fotoUrl($toko['foto_outlet'] ?? '', 'assets/images/pict/'); ?>
+            <?php $heroFoto = public_asset_url($toko['foto_outlet'] ?? '', 'pict'); ?>
             <div class="hero-banner-placeholder" id="heroBannerFallback"<?= $heroFoto ? ' hidden' : '' ?>>🍜</div>
             <?php if ($heroFoto): ?>
             <img src="<?= e($heroFoto) ?>" class="hero-banner"
@@ -316,7 +304,7 @@ $totalMenuCount = count($menus);
                     </div>
                     <div class="menu-list" id="kat-list-<?= $kat_id ?>">
                         <?php foreach ($kat_menus as $menu):
-                            $fotoMenu = fotoUrl($menu['foto_menu'] ?? '', 'assets/images/makanan/');
+                            $fotoMenu = public_asset_url($menu['foto_menu'] ?? '', 'makanan');
                             $searchHaystack = mb_strtolower(trim($menu['nama_menu'] . ' ' . ($menu['deskripsi'] ?? '')), 'UTF-8');
                             $rasaItems = array_values(array_filter(array_map('trim', explode(',', (string) ($menu['rasa'] ?? '')))));
                             $isAvailable = (int) ($menu['is_available'] ?? 1) === 1;

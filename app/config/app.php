@@ -43,6 +43,19 @@ function asset_url(string $path, string $directory): string
     return app_url('public/assets/images/' . trim($directory, '/') . '/' . rawurlencode($path));
 }
 
+function public_asset_url(?string $path, string $directory): string
+{
+    $val = trim((string) $path);
+    if ($val === '') {
+        return '';
+    }
+    if (preg_match('/^https?:\/\//i', $val)) {
+        return $val;
+    }
+
+    return 'assets/images/' . trim($directory, '/') . '/' . rawurlencode($val);
+}
+
 function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = null, bool $isPaused = false): ?bool
 {
     if ($isPaused) {

@@ -196,7 +196,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         <!-- Daftar Toko -->
         <div class="stores-grid" id="storesGrid">
             <?php foreach ($rows as $idx => $row):
-                $foto = $row['foto_outlet'] ? (strpos($row['foto_outlet'],'http')===0 ? $row['foto_outlet'] : 'assets/images/pict/'.$row['foto_outlet']) : '';
+                $foto = public_asset_url($row['foto_outlet'] ?? '', 'pict');
                 $mitras = $mitra_map[$row['id_toko']] ?? [];
                 $jam_buka_str  = $row['jam_buka']  ? substr($row['jam_buka'], 0, 5)  : null;
                 $jam_tutup_str = $row['jam_tutup'] ? substr($row['jam_tutup'], 0, 5) : null;
@@ -254,7 +254,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php if ($mitras): ?>
                     <div class="mitra-row">
                         <?php foreach ($mitras as $m):
-                            $mlogo = $m['logo'] ? (strpos($m['logo'],'http')===0 ? $m['logo'] : 'assets/images/logo/'.$m['logo']) : '';
+                            $mlogo = public_asset_url($m['logo'] ?? '', 'logo');
                         ?>
                         <span class="mitra-badge">
                             <?php if ($mlogo): ?><img src="<?= htmlspecialchars($mlogo) ?>" alt=""><?php endif; ?>

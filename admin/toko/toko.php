@@ -119,7 +119,7 @@ $successMessages = [
     'pause' => 'Status operasional toko berhasil diperbarui.',
 ];
 $errorMessages = [
-    'used' => 'Toko tidak dapat dihapus karena masih memiliki menu, ulasan, atau riwayat pesanan.',
+    'used' => 'Toko tidak dapat dihapus karena masih memiliki menu, ulasan, riwayat pesanan, atau akun pemilik toko.',
     'notfound' => 'Data toko tidak ditemukan.',
 ];
 
