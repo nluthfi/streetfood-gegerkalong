@@ -489,10 +489,24 @@ $totalMenuCount = count($menus);
             <div class="no-review"><i class="far fa-comment-dots" aria-hidden="true"
                     style="font-size:32px;opacity:.4;display:block;margin-bottom:8px"></i> Belum ada ulasan</div>
             <?php else: ?>
+            <div class="reviews-controls">
+                <select id="reviewRatingFilter" class="review-filter-select" aria-label="Filter rating ulasan" onchange="applyReviewFilterAndSort()">
+                    <option value="0">Semua Rating</option>
+                    <?php for ($star = 5; $star >= 1; $star--): ?>
+                    <option value="<?= $star ?>"><?= $star ?> ★</option>
+                    <?php endfor; ?>
+                </select>
+                <select id="reviewSortSelect" class="review-filter-select" aria-label="Urutkan ulasan" onchange="applyReviewFilterAndSort()">
+                    <option value="newest">Terbaru</option>
+                    <option value="rating_desc">Rating Tertinggi</option>
+                    <option value="rating_asc">Rating Terendah</option>
+                </select>
+            </div>
+            <div id="reviewsList">
             <?php foreach ($reviews as $idx => $rv):
                 $starCount = max(0, min(5, (int) ($rv['rating'] ?? 0)));
             ?>
-            <div class="review-card<?= $idx >= 5 ? ' is-hidden-review' : '' ?>">
+            <div class="review-card<?= $idx >= 5 ? ' is-hidden-review' : '' ?>" data-rating="<?= $starCount ?>" data-order="<?= $idx ?>">
                 <div class="review-top">
                     <div class="review-avatar"><?= e(mb_strtoupper(mb_substr((string) $rv['nama_pengulas'], 0, 1, 'UTF-8'), 'UTF-8')) ?></div>
                     <div>
@@ -505,6 +519,11 @@ $totalMenuCount = count($menus);
                 <div class="review-text"><?= nl2br(e($rv['komentar'])) ?></div>
             </div>
             <?php endforeach; ?>
+            </div>
+            <div class="no-review" id="emptyFilteredReviews" hidden>
+                <i class="far fa-comment-dots" aria-hidden="true" style="font-size:28px;opacity:.4;display:block;margin-bottom:8px"></i>
+                Tidak ada ulasan dengan rating tersebut
+            </div>
             <?php if (count($reviews) > 5): ?>
             <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()">
                 Lihat <?= count($reviews) - 5 ?> ulasan lainnya
@@ -970,6 +989,7 @@ $totalMenuCount = count($menus);
     const reviewForm = document.getElementById('reviewForm');
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
     if (reviewForm && reviewSubmitBtn) {
+        const defaultReviewLabel = reviewSubmitBtn.textContent;
         reviewForm.addEventListener('submit', (e) => {
             if (reviewSubmitBtn.disabled) {
                 e.preventDefault();
@@ -978,21 +998,65 @@ $totalMenuCount = count($menus);
             reviewSubmitBtn.disabled = true;
             reviewSubmitBtn.textContent = 'Mengirim...';
         });
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('pageshow', () => {
+                reviewSubmitBtn.disabled = false;
+                reviewSubmitBtn.textContent = defaultReviewLabel;
+            });
+        }
     }
 
-    // Expandable reviews
-    function toggleMoreReviews() {
-        const hiddenCards = document.querySelectorAll('.review-card.is-hidden-review');
+    // Filter, sort, and expand customer reviews
+    function applyReviewFilterAndSort() {
+        const list = document.getElementById('reviewsList');
+        if (!list) return;
+        const cards = [...document.querySelectorAll('#reviewsList .review-card')];
+        const ratingVal = parseInt(document.getElementById('reviewRatingFilter')?.value || '0', 10) || 0;
+        const sortVal = document.getElementById('reviewSortSelect')?.value || 'newest';
         const btn = document.getElementById('toggleReviewsBtn');
-        if (!hiddenCards.length || !btn) return;
-        const isExpanded = btn.dataset.expanded === '1';
-        hiddenCards.forEach(card => {
-            card.style.display = isExpanded ? 'none' : 'block';
+        const emptyEl = document.getElementById('emptyFilteredReviews');
+        const isExpanded = btn?.dataset.expanded === '1';
+
+        const matching = [];
+        cards.forEach(card => {
+            const cardRating = parseInt(card.dataset.rating || '0', 10) || 0;
+            const ok = ratingVal === 0 || cardRating === ratingVal;
+            card.hidden = !ok;
+            card.classList.toggle('is-hidden-review', !ok);
+            if (ok) matching.push(card);
         });
-        btn.dataset.expanded = isExpanded ? '0' : '1';
-        btn.textContent = isExpanded
-            ? 'Lihat ' + hiddenCards.length + ' ulasan lainnya'
-            : 'Sembunyikan ulasan';
+
+        matching.sort((a, b) => {
+            const ra = parseInt(a.dataset.rating || '0', 10) || 0;
+            const rb = parseInt(b.dataset.rating || '0', 10) || 0;
+            const oa = parseInt(a.dataset.order || '0', 10) || 0;
+            const ob = parseInt(b.dataset.order || '0', 10) || 0;
+            if (sortVal === 'rating_desc' && rb !== ra) return rb - ra;
+            if (sortVal === 'rating_asc' && ra !== rb) return ra - rb;
+            return oa - ob;
+        });
+
+        matching.forEach((card, idx) => {
+            list.appendChild(card);
+            card.classList.toggle('is-hidden-review', !isExpanded && idx >= 5);
+        });
+
+        if (emptyEl) emptyEl.hidden = matching.length > 0;
+        if (btn) {
+            btn.hidden = matching.length <= 5;
+            if (matching.length > 5) {
+                btn.textContent = isExpanded
+                    ? 'Sembunyikan ulasan'
+                    : 'Lihat ' + (matching.length - 5) + ' ulasan lainnya';
+            }
+        }
+    }
+
+    function toggleMoreReviews() {
+        const btn = document.getElementById('toggleReviewsBtn');
+        if (!btn) return;
+        btn.dataset.expanded = btn.dataset.expanded === '1' ? '0' : '1';
+        applyReviewFilterAndSort();
     }
 
     function reconcileCartWithLiveMenu() {
