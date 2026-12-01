@@ -11,6 +11,7 @@ try {
     $returnToko = filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT);
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
     $returnQ = post_text('return_q', 100, false);
+    $returnSort = post_text('return_sort', 20, false);
 
     $query = [];
     if ($returnRating !== false && $returnRating !== null && $returnRating >= 1 && $returnRating <= 5) {
@@ -21,6 +22,9 @@ try {
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;
+    }
+    if (in_array($returnSort, ['oldest', 'rating_desc', 'rating_asc'], true)) {
+        $query['sort'] = $returnSort;
     }
     if ($returnPage !== false && $returnPage !== null && $returnPage >= 2) {
         $query['page'] = $returnPage;

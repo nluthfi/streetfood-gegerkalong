@@ -1,17 +1,34 @@
 <?php
 require_once '../../app/config/security.php';
-require_admin(['admin']);
+require_admin(['admin', 'toko']);
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
+
+$storeScopeId = current_user_store_id();
 
 $ratingFilter = filter_input(INPUT_GET, 'rating', FILTER_VALIDATE_INT);
 if ($ratingFilter === false || $ratingFilter === null || $ratingFilter < 1 || $ratingFilter > 5) {
     $ratingFilter = 0;
 }
 
-$tokoFilter = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
-if ($tokoFilter === false || $tokoFilter === null || $tokoFilter < 1) {
-    $tokoFilter = 0;
+if ($storeScopeId !== null) {
+    $tokoFilter = $storeScopeId;
+} else {
+    $tokoFilter = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
+    if ($tokoFilter === false || $tokoFilter === null || $tokoFilter < 1) {
+        $tokoFilter = 0;
+    }
+}
+
+$sortOptions = [
+    'newest' => ['label' => 'Terbaru', 'sql' => 'r.tanggal_review DESC, r.id_review DESC'],
+    'oldest' => ['label' => 'Terlama', 'sql' => 'r.tanggal_review ASC, r.id_review ASC'],
+    'rating_desc' => ['label' => 'Rating Tertinggi', 'sql' => 'r.rating DESC, r.tanggal_review DESC, r.id_review DESC'],
+    'rating_asc' => ['label' => 'Rating Terendah', 'sql' => 'r.rating ASC, r.tanggal_review DESC, r.id_review DESC'],
+];
+$sortFilter = trim((string) ($_GET['sort'] ?? 'newest'));
+if (!isset($sortOptions[$sortFilter])) {
+    $sortFilter = 'newest';
 }
 
 $keyword = trim((string) ($_GET['q'] ?? ''));
@@ -26,8 +43,10 @@ $errorMessages = [
     'notfound' => 'Ulasan tidak ditemukan atau sudah dihapus.',
 ];
 
-// Store dropdown options
-$stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
+// Store dropdown options (super-admin only)
+$stores = $storeScopeId === null
+    ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
+    : [];
 
 // Rating distribution counts (scoped to selected store if filtered)
 $ratingCounts = [0 => 0, 5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
@@ -82,6 +101,32 @@ if ($keyword !== '') {
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
+$buildReviewHref = static function (array $overrides = []) use ($ratingFilter, $tokoFilter, $keyword, $sortFilter, $storeScopeId): string {
+    $args = [];
+    $rating = $overrides['rating'] ?? $ratingFilter;
+    $toko = $storeScopeId !== null ? 0 : ($overrides['toko'] ?? $tokoFilter);
+    $q = $overrides['q'] ?? $keyword;
+    $sort = $overrides['sort'] ?? $sortFilter;
+    $targetPage = $overrides['page'] ?? 1;
+
+    if ($rating > 0) {
+        $args['rating'] = $rating;
+    }
+    if ($toko > 0) {
+        $args['toko'] = $toko;
+    }
+    if ($q !== '') {
+        $args['q'] = $q;
+    }
+    if ($sort !== '' && $sort !== 'newest') {
+        $args['sort'] = $sort;
+    }
+    if ($targetPage > 1) {
+        $args['page'] = $targetPage;
+    }
+    return 'ulasan.php' . ($args ? '?' . http_build_query($args) : '');
+};
+
 $countSql = "SELECT COUNT(*) AS total
              FROM review r
              JOIN toko t ON t.id_toko = r.id_toko
@@ -94,25 +139,16 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 if ($page > $totalPages) {
-    $redirectQuery = ['page' => $totalPages];
-    if ($ratingFilter > 0) {
-        $redirectQuery['rating'] = $ratingFilter;
-    }
-    if ($tokoFilter > 0) {
-        $redirectQuery['toko'] = $tokoFilter;
-    }
-    if ($keyword !== '') {
-        $redirectQuery['q'] = $keyword;
-    }
-    header('Location: ulasan.php?' . http_build_query($redirectQuery));
+    header('Location: ' . $buildReviewHref(['page' => $totalPages]));
     exit;
 }
 
+$orderSql = $sortOptions[$sortFilter]['sql'];
 $listSql = "SELECT r.id_review, r.id_toko, r.nama_pengulas, r.rating, r.komentar, r.tanggal_review, t.nama_toko
             FROM review r
             JOIN toko t ON t.id_toko = r.id_toko
             $whereSql
-            ORDER BY r.tanggal_review DESC, r.id_review DESC
+            ORDER BY $orderSql
             LIMIT ? OFFSET ?";
 $listStmt = $koneksi->prepare($listSql);
 $listTypes = $types . 'ii';
@@ -121,33 +157,7 @@ $listStmt->bind_param($listTypes, ...$listParams);
 $listStmt->execute();
 $reviews = $listStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$buildTabHref = static function (int $targetRating) use ($tokoFilter, $keyword): string {
-    $args = [];
-    if ($targetRating > 0) {
-        $args['rating'] = $targetRating;
-    }
-    if ($tokoFilter > 0) {
-        $args['toko'] = $tokoFilter;
-    }
-    if ($keyword !== '') {
-        $args['q'] = $keyword;
-    }
-    return 'ulasan.php' . ($args ? '?' . http_build_query($args) : '');
-};
-
-$buildPageHref = static function (int $targetPage) use ($ratingFilter, $tokoFilter, $keyword): string {
-    $args = ['page' => $targetPage];
-    if ($ratingFilter > 0) {
-        $args['rating'] = $ratingFilter;
-    }
-    if ($tokoFilter > 0) {
-        $args['toko'] = $tokoFilter;
-    }
-    if ($keyword !== '') {
-        $args['q'] = $keyword;
-    }
-    return 'ulasan.php?' . http_build_query($args);
-};
+$hasActiveFilters = $ratingFilter > 0 || ($storeScopeId === null && $tokoFilter > 0) || $keyword !== '' || $sortFilter !== 'newest';
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -160,7 +170,7 @@ include '../../app/views/layout/sidebar.php';
     <div class="table-container">
         <div class="table-header">
             <div>
-                <h4>Moderasi Ulasan Pelanggan</h4>
+                <h4><?= $storeScopeId === null ? 'Moderasi Ulasan Pelanggan' : 'Ulasan Pelanggan Toko' ?></h4>
                 <p>
                     Menampilkan <?= number_format(count($reviews)) ?> dari <?= number_format($totalRows) ?> ulasan
                     <?php if ($avgRating !== null): ?>
@@ -171,12 +181,12 @@ include '../../app/views/layout/sidebar.php';
         </div>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter rating ulasan">
-            <a href="<?= e($buildTabHref(0)) ?>" class="status-tab<?= $ratingFilter === 0 ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => 0, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 0 ? ' active' : '' ?>">
                 <span>Semua</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[0]) ?></span>
             </a>
             <?php for ($star = 5; $star >= 1; $star--): ?>
-            <a href="<?= e($buildTabHref($star)) ?>" class="status-tab<?= $ratingFilter === $star ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => $star, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === $star ? ' active' : '' ?>">
                 <span><?= $star ?> ★</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[$star]) ?></span>
             </a>
@@ -187,7 +197,8 @@ include '../../app/views/layout/sidebar.php';
             <?php if ($ratingFilter > 0): ?>
             <input type="hidden" name="rating" value="<?= $ratingFilter ?>">
             <?php endif; ?>
-            <select name="toko" class="form-select" style="max-width: 280px;" aria-label="Filter berdasarkan toko">
+            <?php if ($storeScopeId === null): ?>
+            <select name="toko" class="form-select" style="max-width: 240px;" aria-label="Filter berdasarkan toko">
                 <option value="0">Semua Toko</option>
                 <?php foreach ($stores as $store):
                     $sid = (int) $store['id_toko'];
@@ -197,9 +208,17 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama pengulas, komentar, atau toko...">
+            <?php endif; ?>
+            <select name="sort" class="form-select" style="max-width: 190px;" aria-label="Urutkan ulasan">
+                <?php foreach ($sortOptions as $sortKey => $sortMeta): ?>
+                <option value="<?= e($sortKey) ?>"<?= $sortFilter === $sortKey ? ' selected' : '' ?>>
+                    <?= e($sortMeta['label']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
+            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="<?= $storeScopeId === null ? 'Cari nama pengulas, komentar, atau toko...' : 'Cari nama pengulas atau komentar...' ?>">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if ($ratingFilter > 0 || $tokoFilter > 0 || $keyword !== ''): ?>
+            <?php if ($hasActiveFilters): ?>
             <a href="ulasan.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
@@ -246,17 +265,20 @@ include '../../app/views/layout/sidebar.php';
                                     <button type="button" class="btn btn-detail" data-bs-toggle="modal" data-bs-target="#reviewModal<?= $rid ?>">
                                         <i class="fa-solid fa-eye" aria-hidden="true"></i> Lihat
                                     </button>
+                                    <?php if ($storeScopeId === null): ?>
                                     <form action="hapus_ulasan.php" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus ulasan ini? Rating toko akan dihitung ulang.')">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $rid ?>">
                                         <input type="hidden" name="return_rating" value="<?= $ratingFilter ?>">
                                         <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
+                                        <input type="hidden" name="return_sort" value="<?= e($sortFilter) ?>">
                                         <input type="hidden" name="return_page" value="<?= $page ?>">
                                         <button type="submit" class="btn-action delete" aria-label="Hapus ulasan dari <?= e($rev['nama_pengulas']) ?>">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                         </button>
                                     </form>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -276,7 +298,7 @@ include '../../app/views/layout/sidebar.php';
             <ul class="pagination flex-wrap">
                 <?php for ($p = 1; $p <= $totalPages; $p++): ?>
                 <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                    <a class="page-link" href="<?= e($buildPageHref($p)) ?>"><?= $p ?></a>
+                    <a class="page-link" href="<?= e($buildReviewHref(['page' => $p])) ?>"><?= $p ?></a>
                 </li>
                 <?php endfor; ?>
             </ul>

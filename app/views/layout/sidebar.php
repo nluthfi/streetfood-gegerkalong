@@ -22,6 +22,7 @@ if ($isSuperAdmin) {
         ['url' => 'admin/toko/edit_toko.php?id=' . (int) $userStoreId, 'match' => '/admin/toko/', 'icon' => 'fa-store', 'label' => 'Toko Saya'],
         ['url' => 'admin/menu/menu.php', 'match' => '/admin/menu/', 'icon' => 'fa-clipboard-list', 'label' => 'Menu'],
         ['url' => 'admin/pesanan/pesanan.php', 'match' => '/admin/pesanan/', 'icon' => 'fa-receipt', 'label' => 'Pesanan'],
+        ['url' => 'admin/ulasan/ulasan.php', 'match' => '/admin/ulasan/', 'icon' => 'fa-star', 'label' => 'Ulasan'],
         ['url' => 'admin/auth/ubah_password.php', 'match' => '/admin/auth/ubah_password.php', 'icon' => 'fa-key', 'label' => 'Ubah Password'],
     ];
 }
