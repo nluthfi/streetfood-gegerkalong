@@ -195,10 +195,13 @@ $totalMenuCount = count($menus);
             </button>
         </div>
         <div class="topbar-right">
-            <a class="btn-nav-link" href="cek_pesanan.php">
-                <i class="fas fa-receipt" aria-hidden="true"></i>
-                <span>Cek Pesanan</span>
-            </a>
+            <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
+                <input type="text" name="id" inputmode="numeric" maxlength="15" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
+                <button type="submit" class="btn-nav-link" title="Cek Status Pesanan">
+                    <i class="fas fa-receipt" aria-hidden="true"></i>
+                    <span>Cek Pesanan</span>
+                </button>
+            </form>
         </div>
     </header>
 

@@ -5,9 +5,9 @@ start_secure_session();
 require_once '../app/config/database.php';
 
 $prefillId = '';
-$rawGetId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-if ($rawGetId && $rawGetId > 0) {
-    $prefillId = (string) $rawGetId;
+$rawGetId = ltrim(trim((string) ($_GET['id'] ?? '')), "# \t\n\r\0\x0B");
+if ($rawGetId !== '' && ctype_digit($rawGetId) && (int) $rawGetId > 0) {
+    $prefillId = (string) (int) $rawGetId;
 }
 
 $inputOrderId = $prefillId;
@@ -154,7 +154,7 @@ $statusMeta = [
                     <input id="no_telepon" name="no_telepon" type="tel"
                         placeholder="Contoh: 081234567890" maxlength="30"
                         pattern="[0-9+() \-]{6,30}"
-                        value="<?= e($inputPhone) ?>" required>
+                        value="<?= e($inputPhone) ?>"<?= ($prefillId !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') ? ' autofocus' : '' ?> required>
                 </div>
                 <button type="submit" class="btn-track-submit">
                     <i class="fas fa-search" aria-hidden="true"></i> Lacak Pesanan
