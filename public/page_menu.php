@@ -61,7 +61,8 @@ if (!in_array($filter_rasa, $allowedRasa, true)) {
     $filter_rasa = '';
 }
 $filter_kat = isset($_GET['kategori']) ? max(0, (int) $_GET['kategori']) : 0;
-$allowedSort = ['harga_asc', 'harga_desc', 'nama_az'];
+$filter_terlaris = ($_GET['terlaris'] ?? '') === '1';
+$allowedSort = ['terlaris', 'harga_asc', 'harga_desc', 'nama_az'];
 $sort_menu = trim((string) ($_GET['sort'] ?? ''));
 if (!in_array($sort_menu, $allowedSort, true)) {
     $sort_menu = '';
@@ -83,6 +84,28 @@ $stmt_m = $koneksi->prepare($menu_sql);
 $stmt_m->bind_param('i', $id_toko);
 $stmt_m->execute();
 $menus = $stmt_m->get_result()->fetch_all(MYSQLI_ASSOC);
+
+// Ambil jumlah porsi terjual per menu (non-dibatalkan) untuk badge & filter Terlaris
+$soldStmt = $koneksi->prepare(
+    "SELECT dp.id_menu, COALESCE(SUM(dp.jumlah), 0) AS qty_sold
+     FROM detail_pesanan dp
+     JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+     WHERE p.id_toko = ? AND p.status <> 'dibatalkan'
+     GROUP BY dp.id_menu
+     HAVING qty_sold > 0
+     ORDER BY qty_sold DESC, dp.id_menu ASC"
+);
+$soldStmt->bind_param('i', $id_toko);
+$soldStmt->execute();
+$soldByMenu = [];
+$topBestsellerIds = [];
+foreach ($soldStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
+    $soldMenuId = (int) $sRow['id_menu'];
+    $soldByMenu[$soldMenuId] = (int) $sRow['qty_sold'];
+    if (count($topBestsellerIds) < 3) {
+        $topBestsellerIds[$soldMenuId] = true;
+    }
+}
 
 // Kelompokkan menu berdasarkan kategori
 $grouped = [];
@@ -202,6 +225,10 @@ $totalMenuCount = count($menus);
                     <?php if ($toko['status_halal'] === 'tersertifikasi'): ?>
                     <span class="halal-tag"><i class="fas fa-leaf" aria-hidden="true"></i> Halal</span>
                     <?php endif; ?>
+                    <button type="button" class="hero-fav-btn" id="storeFavBtn" aria-pressed="false" onclick="toggleStoreFavorite()">
+                        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                        <span>Favorit</span>
+                    </button>
                 </div>
                 <div class="hero-meta">
                     <?php if ($toko['rating']): ?>
@@ -264,9 +291,16 @@ $totalMenuCount = count($menus);
                 <button type="button" class="rasa-chip <?= $filter_rasa === $r ? 'active' : '' ?>"
                     data-rasa="<?= e($r) ?>" onclick="selectRasa('<?= e($r) ?>')"><?= ucfirst($r) ?></button>
                 <?php endforeach; ?>
+                <?php if ($topBestsellerIds): ?>
+                <button type="button" class="rasa-chip rasa-chip-bestseller <?= $filter_terlaris ? 'active' : '' ?>"
+                    id="chipTerlaris" onclick="toggleTerlaris()">
+                    <i class="fas fa-fire" aria-hidden="true"></i> Terlaris
+                </button>
+                <?php endif; ?>
 
                 <select class="sort-wrap" id="menuSortSelect" aria-label="Urutkan menu" onchange="selectSort(this.value)">
                     <option value="" <?= $sort_menu === '' ? 'selected' : '' ?>>Urutkan</option>
+                    <option value="terlaris" <?= $sort_menu === 'terlaris' ? 'selected' : '' ?>>Terlaris</option>
                     <option value="harga_asc" <?= $sort_menu === 'harga_asc' ? 'selected' : '' ?>>Harga Terendah</option>
                     <option value="harga_desc" <?= $sort_menu === 'harga_desc' ? 'selected' : '' ?>>Harga Tertinggi</option>
                     <option value="nama_az" <?= $sort_menu === 'nama_az' ? 'selected' : '' ?>>Nama A-Z</option>
@@ -308,6 +342,8 @@ $totalMenuCount = count($menus);
                             $searchHaystack = mb_strtolower(trim($menu['nama_menu'] . ' ' . ($menu['deskripsi'] ?? '')), 'UTF-8');
                             $rasaItems = array_values(array_filter(array_map('trim', explode(',', (string) ($menu['rasa'] ?? '')))));
                             $isAvailable = (int) ($menu['is_available'] ?? 1) === 1;
+                            $soldQty = $soldByMenu[(int) $menu['id_menu']] ?? 0;
+                            $isBestseller = isset($topBestsellerIds[(int) $menu['id_menu']]);
                         ?>
                         <div class="menu-item<?= $isAvailable ? '' : ' menu-item-unavailable' ?>"
                             data-id="<?= (int) $menu['id_menu'] ?>"
@@ -319,6 +355,8 @@ $totalMenuCount = count($menus);
                             data-harga="<?= (int) $menu['harga'] ?>"
                             data-foto="<?= e($fotoMenu) ?>"
                             data-available="<?= $isAvailable ? '1' : '0' ?>"
+                            data-terlaris="<?= $isBestseller ? '1' : '0' ?>"
+                            data-sold="<?= $soldQty ?>"
                             data-order="<?= $orderIdx++ ?>">
                             <div class="menu-item-img">
                                 <?php if ($fotoMenu): ?>
@@ -330,6 +368,9 @@ $totalMenuCount = count($menus);
                             <div class="menu-item-body">
                                 <h4>
                                     <?= e($menu['nama_menu']) ?>
+                                    <?php if ($isBestseller): ?>
+                                    <span class="menu-bestseller-badge"><i class="fas fa-fire" aria-hidden="true"></i> Terlaris</span>
+                                    <?php endif; ?>
                                     <?php if (!$isAvailable): ?>
                                     <span class="menu-soldout-badge">Habis</span>
                                     <?php endif; ?>
@@ -510,8 +551,39 @@ $totalMenuCount = count($menus);
         search: <?= json_encode($search_menu, JSON_UNESCAPED_UNICODE) ?>,
         rasa: <?= json_encode($filter_rasa, JSON_UNESCAPED_UNICODE) ?>,
         kat: <?= (int) $filter_kat ?>,
+        terlaris: <?= $filter_terlaris ? 'true' : 'false' ?>,
         sort: <?= json_encode($sort_menu, JSON_UNESCAPED_UNICODE) ?>,
     };
+
+    const FAV_STORES_KEY = 'streetfood_favorite_stores';
+    function loadFavoriteStores() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(FAV_STORES_KEY) || '[]');
+            if (Array.isArray(parsed)) {
+                return new Set(parsed.map(String).filter(id => /^\d+$/.test(id)));
+            }
+        } catch (_) {}
+        return new Set();
+    }
+
+    function syncStoreFavoriteBtn() {
+        const btn = document.getElementById('storeFavBtn');
+        if (!btn) return;
+        const isFav = loadFavoriteStores().has(String(STORE_ID));
+        btn.classList.toggle('active', isFav);
+        btn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = isFav ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+    }
+
+    function toggleStoreFavorite() {
+        const favs = loadFavoriteStores();
+        const key = String(STORE_ID);
+        if (favs.has(key)) favs.delete(key);
+        else favs.add(key);
+        try { localStorage.setItem(FAV_STORES_KEY, JSON.stringify([...favs])); } catch (_) {}
+        syncStoreFavoriteBtn();
+    }
 
     let cart = {};
     const CART_KEY = 'streetfood_cart_toko_' + STORE_ID;
@@ -688,6 +760,7 @@ $totalMenuCount = count($menus);
         if (menuState.search) params.set('search_menu', menuState.search);
         if (menuState.rasa) params.set('rasa', menuState.rasa);
         if (menuState.kat > 0) params.set('kategori', String(menuState.kat));
+        if (menuState.terlaris) params.set('terlaris', '1');
         if (menuState.sort) params.set('sort', menuState.sort);
         const newUrl = window.location.pathname + '?' + params.toString() + window.location.hash;
         window.history.replaceState(null, '', newUrl);
@@ -714,6 +787,7 @@ $totalMenuCount = count($menus);
             let ok = true;
             if (q && !haystack.includes(q)) ok = false;
             if (ok && menuState.rasa && !rasaList.includes(menuState.rasa)) ok = false;
+            if (ok && menuState.terlaris && item.dataset.terlaris !== '1') ok = false;
             if (ok && menuState.kat > 0 && katId !== menuState.kat) ok = false;
 
             item.hidden = !ok;
@@ -725,6 +799,11 @@ $totalMenuCount = count($menus);
 
         if (menuState.sort !== '') {
             const sorted = [...matching].sort((a, b) => {
+                if (menuState.sort === 'terlaris') {
+                    const soldDiff = (parseInt(b.dataset.sold || '0', 10) || 0) - (parseInt(a.dataset.sold || '0', 10) || 0);
+                    if (soldDiff !== 0) return soldDiff;
+                    return parseInt(a.dataset.order, 10) - parseInt(b.dataset.order, 10);
+                }
                 if (menuState.sort === 'harga_asc') {
                     return parseInt(a.dataset.harga, 10) - parseInt(b.dataset.harga, 10);
                 }
@@ -773,16 +852,18 @@ $totalMenuCount = count($menus);
                         const itemKat = parseInt(item.dataset.katId || '0', 10);
                         return itemKat === kId &&
                             (!q || haystack.includes(q)) &&
-                            (!menuState.rasa || rasaList.includes(menuState.rasa));
+                            (!menuState.rasa || rasaList.includes(menuState.rasa)) &&
+                            (!menuState.terlaris || item.dataset.terlaris === '1');
                     });
                     btn.hidden = !hasMatchingWithoutKatFilter;
                 }
             });
         }
 
-        document.querySelectorAll('.rasa-chip').forEach(btn => {
+        document.querySelectorAll('.rasa-chip[data-rasa]').forEach(btn => {
             btn.classList.toggle('active', (btn.dataset.rasa || '') === menuState.rasa);
         });
+        document.getElementById('chipTerlaris')?.classList.toggle('active', menuState.terlaris);
 
         const clearBtn = document.getElementById('searchMenuClear');
         if (clearBtn) clearBtn.classList.toggle('show', q !== '');
@@ -794,6 +875,11 @@ $totalMenuCount = count($menus);
 
     function selectRasa(rasa) {
         menuState.rasa = menuState.rasa === rasa && rasa !== '' ? '' : rasa;
+        applyMenuFilters();
+    }
+
+    function toggleTerlaris() {
+        menuState.terlaris = !menuState.terlaris;
         applyMenuFilters();
     }
 
@@ -817,6 +903,7 @@ $totalMenuCount = count($menus);
         menuState.search = '';
         menuState.rasa = '';
         menuState.kat = 0;
+        menuState.terlaris = false;
         menuState.sort = '';
         const input = document.getElementById('searchMenuInput');
         if (input) input.value = '';
@@ -919,6 +1006,7 @@ $totalMenuCount = count($menus);
         if (e.key === 'Escape') closeCart();
     });
 
+    syncStoreFavoriteBtn();
     reconcileCartWithLiveMenu();
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));

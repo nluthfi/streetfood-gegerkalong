@@ -118,6 +118,7 @@ for (const rel of [
         .replace(/search: [^\n]*/, 'search: "",')
         .replace(/rasa: [^\n]*/, 'rasa: "",')
         .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
         .replace(/sort: [^\n]*/, 'sort: "",');
 
     const item1 = makeElement({
@@ -195,7 +196,7 @@ for (const rel of [
                 if (sel === '.menu-item') return [item1, item2, item3];
                 if (sel === '.kategori-section') return [katSec1, katSec3];
                 if (sel === '.kat-nav-item') return [];
-                if (sel === '.rasa-chip') return [];
+                if (sel === '.rasa-chip' || sel === '.rasa-chip[data-rasa]') return [];
                 if (sel === '.star-picker input[name="rating"]') return [];
                 return [];
             },
