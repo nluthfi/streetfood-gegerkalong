@@ -342,6 +342,7 @@ body {
 
 /* STORE CARD */
 .store-card {
+    position: relative;
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -351,6 +352,13 @@ body {
     text-decoration: none;
     display: block;
     color: var(--text);
+}
+
+.store-card-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    height: 100%;
 }
 
 .store-card:hover {
@@ -2813,4 +2821,122 @@ body {
 
 .admin-cancel-reason-input {
     min-width: 170px;
+}
+
+.fchip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.fchip.active .fchip-count {
+    background: rgba(15, 22, 35, 0.2);
+}
+
+.store-fav-btn {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(15, 22, 35, 0.72);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: 0.18s ease;
+    backdrop-filter: blur(4px);
+}
+
+.store-fav-btn:hover {
+    border-color: #fb7185;
+    color: #fb7185;
+    transform: scale(1.06);
+}
+
+.store-fav-btn.active {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(251, 113, 133, 0.65);
+    color: #fb7185;
+}
+
+.hero-fav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    background: rgba(15, 22, 35, 0.68);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    transition: 0.18s ease;
+}
+
+.hero-fav-btn:hover {
+    border-color: #fb7185;
+    color: #fb7185;
+}
+
+.hero-fav-btn.active {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(251, 113, 133, 0.65);
+    color: #fecdd3;
+}
+
+.menu-bestseller-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(240, 165, 0, 0.16);
+    color: var(--accent);
+    border: 1px solid rgba(240, 165, 0, 0.4);
+    vertical-align: middle;
+}
+
+.rasa-chip-bestseller i {
+    color: var(--accent);
+}
+
+.rasa-chip-bestseller.active i {
+    color: inherit;
+}
+
+.order-items-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+}
+
+.order-items-summary-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-right: 4px;
 }
