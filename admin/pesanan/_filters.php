@@ -14,6 +14,13 @@ function build_order_filters(?int $storeScopeId, array $query): array
     $keyword = trim((string) ($query['q'] ?? ''));
     $tokoFilter = ($storeScopeId === null) ? max(0, (int) ($query['toko'] ?? 0)) : 0;
     $effectiveStoreId = $storeScopeId ?? ($tokoFilter > 0 ? $tokoFilter : null);
+    $rawMitra = trim((string) ($query['mitra'] ?? ''));
+    $mitraFilter = '';
+    if ($rawMitra === 'direct') {
+        $mitraFilter = 'direct';
+    } elseif ($rawMitra !== '' && ctype_digit($rawMitra) && (int) $rawMitra > 0) {
+        $mitraFilter = (string) (int) $rawMitra;
+    }
     $dari = validate_date_ymd((string) ($query['dari'] ?? ''));
     $sampai = validate_date_ymd((string) ($query['sampai'] ?? ''));
     if ($dari !== '' && $sampai !== '' && $dari > $sampai) {
@@ -33,6 +40,13 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $where[] = 'p.status = ?';
         $params[] = $status;
         $types .= 's';
+    }
+    if ($mitraFilter === 'direct') {
+        $where[] = 'p.id_mitra IS NULL';
+    } elseif ($mitraFilter !== '') {
+        $where[] = 'p.id_mitra = ?';
+        $params[] = (int) $mitraFilter;
+        $types .= 'i';
     }
     if ($dari !== '') {
         $where[] = 'p.tanggal_pesanan >= ?';
@@ -73,6 +87,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     if ($status !== '') {
         $activeQuery['status'] = $status;
     }
+    if ($mitraFilter !== '') {
+        $activeQuery['mitra'] = $mitraFilter;
+    }
     if ($keyword !== '') {
         $activeQuery['q'] = $keyword;
     }
@@ -88,6 +105,7 @@ function build_order_filters(?int $storeScopeId, array $query): array
         'status' => $status,
         'toko' => $tokoFilter,
         'effectiveStoreId' => $effectiveStoreId,
+        'mitra' => $mitraFilter,
         'q' => $keyword,
         'dari' => $dari,
         'sampai' => $sampai,

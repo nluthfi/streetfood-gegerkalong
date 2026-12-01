@@ -54,6 +54,7 @@ try {
 
     $returnStatus = post_text('return_status', 20, false);
     $returnToko = current_user_store_id() === null ? filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT) : false;
+    $returnMitra = post_text('return_mitra', 20, false);
     $returnQ = post_text('return_q', 100, false);
     $returnDari = validate_date_ymd(post_text('return_dari', 20, false));
     $returnSampai = validate_date_ymd(post_text('return_sampai', 20, false));
@@ -64,6 +65,9 @@ try {
     }
     if (in_array($returnStatus, $allowedStatuses, true)) {
         $query['status'] = $returnStatus;
+    }
+    if ($returnMitra === 'direct' || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
+        $query['mitra'] = $returnMitra;
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;

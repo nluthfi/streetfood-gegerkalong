@@ -10,6 +10,7 @@ $filters = build_order_filters($storeScopeId, $_GET);
 $statusFilter = $filters['status'];
 $tokoFilter = $filters['toko'];
 $effectiveStoreId = $filters['effectiveStoreId'];
+$mitraFilter = $filters['mitra'];
 $keyword = $filters['q'];
 $dateFrom = $filters['dari'];
 $dateTo = $filters['sampai'];
@@ -219,6 +220,18 @@ include '../../app/views/layout/sidebar.php';
                 </select>
             </div>
             <?php endif; ?>
+            <div>
+                <label for="filterMitra" class="form-label small text-muted mb-1">Pengiriman</label>
+                <select id="filterMitra" name="mitra" class="form-select" style="max-width: 190px;" aria-label="Filter berdasarkan mitra pengiriman">
+                    <option value="">Semua Pengiriman</option>
+                    <option value="direct"<?= $mitraFilter === 'direct' ? ' selected' : '' ?>>Ambil Langsung</option>
+                    <?php foreach ($allMitra as $m): ?>
+                    <option value="<?= (int) $m['id_mitra'] ?>"<?= $mitraFilter === (string) (int) $m['id_mitra'] ? ' selected' : '' ?>>
+                        <?= e($m['nama_mitra']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div class="flex-grow-1" style="min-width: 210px;">
                 <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, atau toko..." aria-label="Kata kunci pesanan">
             </div>
@@ -283,6 +296,9 @@ include '../../app/views/layout/sidebar.php';
                                         <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                         <?php if ($storeScopeId === null && $tokoFilter > 0): ?>
                                         <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
+                                        <?php endif; ?>
+                                        <?php if ($mitraFilter !== ''): ?>
+                                        <input type="hidden" name="return_mitra" value="<?= e($mitraFilter) ?>">
                                         <?php endif; ?>
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                         <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">
