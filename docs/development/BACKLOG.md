@@ -38,5 +38,7 @@ Daftar tugas terprioritas hasil evaluasi arsitektur & produk. Jalankan dari atas
 - [x] **Tautan notifikasi WhatsApp cepat (zero-cost `wa.me` deep-link)** di `public/order_success.php`, `public/cek_pesanan.php`, dan modal pesanan `admin/pesanan/pesanan.php` menggunakan helper normalisasi nomor terpusat di `app/config/security.php`.
 - [x] **Alasan pembatalan pesanan opsional** (`pesanan.alasan_batal`) dan timestamp pembaruan status (`pesanan.status_updated_at`) beserta tampilan di `public/cek_pesanan.php`, `public/kurir.php`, modal admin, dan ekspor CSV.
 - [ ] **Uji browser headless penuh (Playwright Chromium)** di GitHub Actions CI untuk memverifikasi rendering visual Bootstrap modal & CSS responsif nyata.
-- [ ] **Audit menyeluruh (`ponytail-audit`)** berkala tiap 6–8 run untuk mendeteksi kode mati, duplikasi baru, atau celah skala.
-- [ ] **Filter/urutkan toko & menu favorit di katalog publik** serta ringkasan cepat item terjual per rentang tanggal pada ekspor laporan admin.
+- [x] **Audit menyeluruh (`ponytail-audit`)** berkala tiap 6–8 run untuk mendeteksi kode mati, duplikasi baru, atau celah skala (selesai 2026-12-01: perbaikan guard hapus toko berakun `users.id_toko` & penyatuan `public_asset_url()`).
+- [x] **Filter/urutkan toko & menu favorit di katalog publik** serta ringkasan cepat item terjual per rentang tanggal pada ekspor laporan admin (`public/index.php`, `public/page_menu.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/export_csv.php?mode=items`).
+- [ ] **Filter menu "Tersedia Saja" di halaman toko & pencarian kode pesanan cepat di header publik** untuk mempermudah pelanggan saat jam ramai.
+- [ ] **Ringkasan performa mitra pengiriman (jumlah antar & estimasi waktu selesai)** di dashboard/laporan admin untuk mengevaluasi kecepatan layanan kurir.

@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Fix & Refactor:** Cegah penghapusan toko yang masih terhubung ke akun `users.id_toko` di `admin/toko/hapus_toko.php` (menghindari akun pemilik toko menjadi yatim), serta satukan encoding URL aset publik melalui `public_asset_url()` di `app/config/app.php` (menghapus duplikasi `fotoUrl()` dan helper inline di `public/index.php`, `public/page_menu.php`, dan `public/checkout.php`).
+- **Feat:** Tambahkan ringkasan total porsi terjual & 5 menu teratas sesuai filter aktif di `admin/pesanan/pesanan.php`, serta ekspor **Rekap Menu CSV** (`admin/pesanan/export_csv.php?mode=items`) menggunakan helper query bersama `fetch_order_item_summary()` dan `order_items_where_sql()` di `admin/pesanan/_filters.php`.
+- **Feat:** Tambahkan fitur **Toko Favorit** (`localStorage` `streetfood_favorite_stores`), chip filter `Favorit`, jumlah ulasan per toko, serta opsi urut **Buka Sekarang Dulu** (`buka_dulu`) dan **Ulasan Terbanyak** (`ulasan_desc`) di `public/index.php`.
+- **Feat:** Tambahkan tombol favorit toko, badge **Terlaris** (Top 3 berdasarkan `detail_pesanan` non-dibatalkan), serta chip filter & opsi urut `Terlaris` di `public/page_menu.php`.
+- **Style:** Tambahkan styling `.store-fav-btn`, `.hero-fav-btn`, `.menu-bestseller-badge`, `.fchip-count`, dan `.order-items-summary` di `public/assets/css/style.css` serta perbarui cache-busting CSS ke `?v=20261201a`.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/db_integration_checks.php`, `tests/http_e2e_checks.php`, dan `tests/js_behavior_checks.mjs` untuk memverifikasi `public_asset_url()`, guard hapus toko berakun, `fetch_order_item_summary()`, ekspor `mode=items`, toko favorit, filter/sort `buka_dulu`/`ulasan_desc`, serta menu `Terlaris`.
 - **Feat:** Tambahkan tautan notifikasi WhatsApp cepat (`wa.me` deep-link) di `public/order_success.php` (konfirmasi pesanan ke toko), `public/cek_pesanan.php` (chat toko), dan modal pesanan `admin/pesanan/pesanan.php` (chat pelanggan & kirim tautan kurir via WA) berbasis helper terpusat di `app/config/security.php`.
 - **Feat:** Tambahkan alasan pembatalan pesanan opsional (`pesanan.alasan_batal`) dan timestamp pembaruan status (`pesanan.status_updated_at`) melalui `database/migrations/2026_11_30_order_cancellation_reason.sql`, ditampilkan di `public/cek_pesanan.php`, `public/kurir.php`, modal admin, serta kolom `export_csv.php`.
 - **Refactor:** Satukan `normalize_phone_digits()`, `phone_variants()`, dan `phones_match()` dari `public/cek_pesanan.php` ke `app/config/security.php`.
