@@ -589,6 +589,9 @@ for (const rel of [
         },
     });
 
+    const receiptJs = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    new vm.Script(receiptJs, { filename: 'public/assets/js/receipt.js' });
+
     const successScript = extractScripts('public/order_success.php')[0]
         .replace(/<\?=\s*\(int\)\$toko\s*\?>/, '2')
         .replace(/<\?=\s*\(int\)\s*\$order\['id_pesanan'\]\s*\?>/, '42')
@@ -596,7 +599,7 @@ for (const rel of [
         .replace(/<\?=\s*\(int\)\s*\$order\['total'\]\s*\?>/, '35000')
         .replace(/<\?=\s*json_encode\(date\([\s\S]*?\?>/, '"01 Dec 2026, 17:00"');
 
-    vm.runInNewContext(successScript, {
+    const successCtx = {
         localStorage: storage,
         setTimeout,
         window: {
@@ -611,7 +614,8 @@ for (const rel of [
                 reorderBtn: successReorderBtn,
             }[id] || null),
         },
-    });
+    };
+    vm.runInNewContext(successScript + '\n' + receiptJs, successCtx);
     assert.equal(storage.getItem('streetfood_cart_toko_2'), null);
     const saved = JSON.parse(storage.getItem('streetfood_recent_orders'));
     assert.equal(saved.length, 1);
@@ -653,7 +657,7 @@ for (const rel of [
         'const verifiedOrder = { id: 99, toko: "Warung Lain", total: 18000, created_at: "01 Dec 2026, 17:05" };'
     );
 
-    vm.runInNewContext(trackScript, {
+    vm.runInNewContext(trackScript + '\n' + receiptJs, {
         localStorage: storage,
         setTimeout,
         window: {
