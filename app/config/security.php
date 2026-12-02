@@ -635,3 +635,27 @@ function format_order_whatsapp_message(array $order, array $details = [], bool $
 
     return implode("\n", $lines);
 }
+
+/**
+ * Builds a sanitized menu-id => item payload for client-side reorder cart prefill.
+ */
+function build_reorder_items_payload(array $details): array
+{
+    $items = [];
+    foreach ($details as $row) {
+        $menuId = (int) ($row['id_menu'] ?? 0);
+        $qty = (int) ($row['jumlah'] ?? 0);
+        if ($menuId < 1 || $qty < 1) {
+            continue;
+        }
+        $prevQty = (int) ($items[$menuId]['qty'] ?? 0);
+        $items[$menuId] = [
+            'nama' => (string) ($row['nama_menu'] ?? ''),
+            'harga' => max(0, (int) ($row['harga_satuan'] ?? 0)),
+            'foto' => '',
+            'qty' => min(99, $prevQty + $qty),
+        ];
+    }
+
+    return $items;
+}

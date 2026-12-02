@@ -33,11 +33,12 @@ if (!$order) {
 }
 
 $detailStmt = $koneksi->prepare(
-    'SELECT nama_menu, harga_satuan, jumlah, subtotal FROM detail_pesanan WHERE id_pesanan = ? ORDER BY id_detail ASC'
+    'SELECT id_menu, nama_menu, harga_satuan, jumlah, subtotal FROM detail_pesanan WHERE id_pesanan = ? ORDER BY id_detail ASC'
 );
 $detailStmt->bind_param('i', $id);
 $detailStmt->execute();
 $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$reorderItems = build_reorder_items_payload($details);
 
 $statusLabels = [
     'baru' => 'Menunggu Konfirmasi',
@@ -170,6 +171,11 @@ $storeWaUrl = whatsapp_url(
             <?php if ($storeWaUrl !== null): ?>
             <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>
             <?php endif; ?>
+            <?php if ($reorderItems): ?>
+            <button type="button" id="reorderBtn" class="btn-reorder"
+                data-store-id="<?= (int) $order['id_toko'] ?>"
+                data-items="<?= e(json_encode($reorderItems, JSON_UNESCAPED_UNICODE)) ?>">Pesan Lagi</button>
+            <?php endif; ?>
             <button type="button" id="printReceiptBtn" class="btn-print-receipt">Cetak / Simpan Struk</button>
             <a class="btn-back-store" href="cek_pesanan.php?id=<?= (int)$order['id_pesanan'] ?>">Lacak Status Pesanan</a>
             <a class="btn-back-home" href="page_menu.php?id_toko=<?= (int)$toko ?>">Kembali ke Toko</a>
@@ -209,6 +215,32 @@ try {
     const printBtn = document.getElementById('printReceiptBtn');
     if (printBtn) {
         printBtn.addEventListener('click', () => window.print());
+    }
+    const reorderBtn = document.getElementById('reorderBtn');
+    if (reorderBtn) {
+        reorderBtn.addEventListener('click', () => {
+            const storeId = parseInt(reorderBtn.dataset.storeId || '0', 10);
+            if (!storeId) return;
+            try {
+                const incoming = JSON.parse(reorderBtn.dataset.items || '{}');
+                const key = 'streetfood_cart_toko_' + storeId;
+                const existing = JSON.parse(localStorage.getItem(key) || '{}');
+                const merged = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? { ...existing } : {};
+                Object.entries(incoming).forEach(([id, item]) => {
+                    const qty = parseInt(item && item.qty, 10) || 0;
+                    if (qty < 1) return;
+                    const prev = merged[id] && typeof merged[id] === 'object' ? (parseInt(merged[id].qty, 10) || 0) : 0;
+                    merged[id] = {
+                        nama: String(item.nama || ''),
+                        harga: parseInt(item.harga, 10) || 0,
+                        foto: String(item.foto || ''),
+                        qty: Math.min(99, prev + qty),
+                    };
+                });
+                localStorage.setItem(key, JSON.stringify(merged));
+            } catch (_) {}
+            window.location.href = 'page_menu.php?id_toko=' + storeId + '#cart';
+        });
     }
 })();
 </script>

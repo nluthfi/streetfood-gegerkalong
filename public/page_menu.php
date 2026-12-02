@@ -1073,6 +1073,7 @@ $totalMenuCount = count($menus);
 
         let removed = 0;
         let updated = 0;
+        let hydrated = false;
         const nextCart = {};
         Object.entries(cart).forEach(([id, item]) => {
             const live = liveMap.get(id);
@@ -1082,13 +1083,17 @@ $totalMenuCount = count($menus);
             }
             if (item.harga !== live.harga || item.nama !== live.nama) {
                 updated++;
+            } else if (item.foto !== live.foto) {
+                hydrated = true;
             }
             nextCart[id] = { nama: live.nama, harga: live.harga, foto: live.foto, qty: item.qty };
         });
 
-        if (removed > 0 || updated > 0) {
+        if (removed > 0 || updated > 0 || hydrated) {
             cart = nextCart;
             persistCart();
+        }
+        if (removed > 0 || updated > 0) {
             const notice = document.getElementById('cartSyncNotice');
             if (notice) {
                 const parts = [];
@@ -1109,6 +1114,9 @@ $totalMenuCount = count($menus);
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));
     applyMenuFilters(false);
+    if (typeof window !== 'undefined' && window.location && window.location.hash === '#cart' && Object.keys(cart).length > 0) {
+        openCart();
+    }
     </script>
 </body>
 

@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $order = $found;
 
                 $detailStmt = $koneksi->prepare(
-                    'SELECT nama_menu, harga_satuan, jumlah, subtotal
+                    'SELECT id_menu, nama_menu, harga_satuan, jumlah, subtotal
                      FROM detail_pesanan
                      WHERE id_pesanan = ?
                      ORDER BY id_detail ASC'
@@ -332,6 +332,7 @@ $statusMeta = [
                 $order['telepon_toko'] ?? null,
                 "Halo *{$order['nama_toko']}*, saya ingin menanyakan status Pesanan *#{$order['id_pesanan']}* atas nama {$order['nama_pemesan']}."
             );
+            $reorderItems = build_reorder_items_payload($details);
             ?>
             <div class="track-actions">
                 <form method="POST" action="cek_pesanan.php" style="flex:1;min-width:160px;display:flex">
@@ -346,6 +347,13 @@ $statusMeta = [
                 <a class="track-btn-whatsapp" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Toko (WA)
                 </a>
+                <?php endif; ?>
+                <?php if ($reorderItems): ?>
+                <button type="button" id="reorderBtn" class="btn-reorder"
+                    data-store-id="<?= (int) $order['id_toko'] ?>"
+                    data-items="<?= e(json_encode($reorderItems, JSON_UNESCAPED_UNICODE)) ?>">
+                    <i class="fas fa-cart-plus" aria-hidden="true"></i> Pesan Lagi
+                </button>
                 <?php endif; ?>
                 <button type="button" id="printReceiptBtn" class="track-btn-secondary">
                     <i class="fas fa-print" aria-hidden="true"></i> Cetak Struk
@@ -482,6 +490,32 @@ $statusMeta = [
         const printBtn = document.getElementById('printReceiptBtn');
         if (printBtn) {
             printBtn.addEventListener('click', () => window.print());
+        }
+        const reorderBtn = document.getElementById('reorderBtn');
+        if (reorderBtn) {
+            reorderBtn.addEventListener('click', () => {
+                const storeId = parseInt(reorderBtn.dataset.storeId || '0', 10);
+                if (!storeId) return;
+                try {
+                    const incoming = JSON.parse(reorderBtn.dataset.items || '{}');
+                    const key = 'streetfood_cart_toko_' + storeId;
+                    const existing = JSON.parse(localStorage.getItem(key) || '{}');
+                    const merged = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? { ...existing } : {};
+                    Object.entries(incoming).forEach(([id, item]) => {
+                        const qty = parseInt(item && item.qty, 10) || 0;
+                        if (qty < 1) return;
+                        const prev = merged[id] && typeof merged[id] === 'object' ? (parseInt(merged[id].qty, 10) || 0) : 0;
+                        merged[id] = {
+                            nama: String(item.nama || ''),
+                            harga: parseInt(item.harga, 10) || 0,
+                            foto: String(item.foto || ''),
+                            qty: Math.min(99, prev + qty),
+                        };
+                    });
+                    localStorage.setItem(key, JSON.stringify(merged));
+                } catch (_) {}
+                window.location.href = 'page_menu.php?id_toko=' + storeId + '#cart';
+            });
         }
 
         renderRecentOrders();
