@@ -287,6 +287,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                         <?php endforeach; ?>
                     </div>
                     <?php endif; ?>
+                    <div class="store-cart-pill" data-cart-store="<?= (int) $row['id_toko'] ?>" hidden></div>
                 </div>
                 </a>
             </article>
@@ -939,11 +940,34 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         applyFilters(true);
     });
 
+    function syncStoreCartBadges() {
+        document.querySelectorAll('.store-cart-pill[data-cart-store]').forEach(el => {
+            const storeId = el.dataset.cartStore || '';
+            let totalQty = 0;
+            try {
+                const parsed = JSON.parse(localStorage.getItem('streetfood_cart_toko_' + storeId) || '{}');
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    Object.values(parsed).forEach(item => {
+                        const qty = parseInt(item && item.qty, 10) || 0;
+                        if (qty > 0) totalQty += Math.min(99, qty);
+                    });
+                }
+            } catch (_) {}
+            el.hidden = totalQty === 0;
+            el.textContent = totalQty > 0 ? totalQty + ' item di keranjang' : '';
+        });
+    }
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeFilter();
     });
 
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('pageshow', syncStoreCartBadges);
+    }
+
     syncFavoriteUI();
+    syncStoreCartBadges();
     hydrateFromUrl();
     applyFilters(false);
     </script>
