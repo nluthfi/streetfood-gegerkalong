@@ -215,7 +215,10 @@ $statusMeta = [
         <section class="track-card track-result" aria-live="polite">
             <div class="track-result-top">
                 <div>
-                    <div class="track-order-id">Pesanan #<?= (int) $order['id_pesanan'] ?></div>
+                    <div class="track-order-id receipt-code-wrap">
+                        <span>Pesanan #<?= (int) $order['id_pesanan'] ?></span>
+                        <button type="button" id="copyOrderCodeBtn" class="btn-copy-code" data-copy-order="#<?= (int) $order['id_pesanan'] ?>">Salin</button>
+                    </div>
                     <h2><?= e($order['nama_toko']) ?></h2>
                     <p class="track-date">
                         <i class="far fa-clock" aria-hidden="true"></i>
@@ -344,6 +347,9 @@ $statusMeta = [
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Toko (WA)
                 </a>
                 <?php endif; ?>
+                <button type="button" id="printReceiptBtn" class="track-btn-secondary">
+                    <i class="fas fa-print" aria-hidden="true"></i> Cetak Struk
+                </button>
                 <a class="track-btn-primary" href="page_menu.php?id_toko=<?= (int) $order['id_toko'] ?>">
                     <i class="fas fa-store" aria-hidden="true"></i> Kunjungi Toko
                 </a>
@@ -459,6 +465,23 @@ $statusMeta = [
             if (closeCancelBtn) {
                 closeCancelBtn.addEventListener('click', () => setCancelOpen(false));
             }
+        }
+
+        const copyBtn = document.getElementById('copyOrderCodeBtn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', async () => {
+                const val = copyBtn.dataset.copyOrder || '';
+                try {
+                    await navigator.clipboard.writeText(val);
+                } catch (_) {}
+                const prev = copyBtn.textContent;
+                copyBtn.textContent = 'Tersalin!';
+                setTimeout(() => { copyBtn.textContent = prev; }, 1600);
+            });
+        }
+        const printBtn = document.getElementById('printReceiptBtn');
+        if (printBtn) {
+            printBtn.addEventListener('click', () => window.print());
         }
 
         renderRecentOrders();

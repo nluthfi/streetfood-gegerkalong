@@ -17,7 +17,7 @@ if (!is_array($recentOrders) || (int) ($recentOrders[$id] ?? 0) !== $toko) {
 }
 
 $stmt = $koneksi->prepare(
-    'SELECT p.*, t.nama_toko, t.no_telepon AS telepon_toko, m.nama_mitra, b.metode_pembayaran
+    'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko, m.nama_mitra, b.metode_pembayaran
      FROM pesanan p
      JOIN toko t ON t.id_toko = p.id_toko
      LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
@@ -99,7 +99,14 @@ $storeWaUrl = whatsapp_url(
         <div class="success-meta">
             <div class="success-row">
                 <span>Nomor Pesanan</span>
-                <strong>#<?= (int)$order['id_pesanan'] ?></strong>
+                <span class="receipt-code-wrap">
+                    <strong>#<?= (int)$order['id_pesanan'] ?></strong>
+                    <button type="button" id="copyOrderCodeBtn" class="btn-copy-code" data-copy-order="#<?= (int)$order['id_pesanan'] ?>">Salin</button>
+                </span>
+            </div>
+            <div class="success-row">
+                <span>Waktu Pesan</span>
+                <strong><?= e(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan']))) ?> WIB</strong>
             </div>
             <div class="success-row">
                 <span>Pemesan</span>
@@ -127,6 +134,12 @@ $storeWaUrl = whatsapp_url(
             <div class="success-row">
                 <span>Alamat Pengantaran</span>
                 <span><?= e($order['alamat_pengiriman']) ?></span>
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($order['lokasi_toko'])): ?>
+            <div class="success-row">
+                <span>Lokasi Toko</span>
+                <span><?= e($order['lokasi_toko']) ?></span>
             </div>
             <?php endif; ?>
             <?php if (!empty($order['catatan'])): ?>
@@ -157,6 +170,7 @@ $storeWaUrl = whatsapp_url(
             <?php if ($storeWaUrl !== null): ?>
             <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>
             <?php endif; ?>
+            <button type="button" id="printReceiptBtn" class="btn-print-receipt">Cetak / Simpan Struk</button>
             <a class="btn-back-store" href="cek_pesanan.php?id=<?= (int)$order['id_pesanan'] ?>">Lacak Status Pesanan</a>
             <a class="btn-back-home" href="page_menu.php?id_toko=<?= (int)$toko ?>">Kembali ke Toko</a>
             <a class="btn-back-home" href="index.php">Daftar Toko</a>
@@ -177,6 +191,26 @@ try {
     const next = [entry, ...(Array.isArray(current) ? current : []).filter(o => o && Number(o.id) !== entry.id)].slice(0, 8);
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 } catch (_) {}
+
+(() => {
+    if (typeof document === 'undefined') return;
+    const copyBtn = document.getElementById('copyOrderCodeBtn');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+            const val = copyBtn.dataset.copyOrder || '';
+            try {
+                await navigator.clipboard.writeText(val);
+            } catch (_) {}
+            const prev = copyBtn.textContent;
+            copyBtn.textContent = 'Tersalin!';
+            setTimeout(() => { copyBtn.textContent = prev; }, 1600);
+        });
+    }
+    const printBtn = document.getElementById('printReceiptBtn');
+    if (printBtn) {
+        printBtn.addEventListener('click', () => window.print());
+    }
+})();
 </script>
 </body>
 </html>
