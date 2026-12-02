@@ -15,12 +15,14 @@ try {
         exit;
     }
 
-    $usedStmt = $koneksi->prepare('SELECT 1 FROM toko_mitra WHERE id_mitra = ? LIMIT 1');
-    $usedStmt->bind_param('i', $id);
-    $usedStmt->execute();
-    if ($usedStmt->get_result()->num_rows > 0) {
-        header('Location: ' . app_url('admin/mitra/mitra.php?error=used'));
-        exit;
+    foreach (['toko_mitra', 'pesanan'] as $table) {
+        $usedStmt = $koneksi->prepare("SELECT 1 FROM `{$table}` WHERE id_mitra = ? LIMIT 1");
+        $usedStmt->bind_param('i', $id);
+        $usedStmt->execute();
+        if ($usedStmt->get_result()->num_rows > 0) {
+            header('Location: ' . app_url('admin/mitra/mitra.php?error=used'));
+            exit;
+        }
     }
 
     $stmt = $koneksi->prepare('DELETE FROM mitra WHERE id_mitra = ?');

@@ -15,12 +15,14 @@ try {
         exit;
     }
 
-    $usedStmt = $koneksi->prepare('SELECT 1 FROM metode_toko WHERE id_metode = ? LIMIT 1');
-    $usedStmt->bind_param('i', $id);
-    $usedStmt->execute();
-    if ($usedStmt->get_result()->num_rows > 0) {
-        header('Location: ' . app_url('admin/bayar/bayar.php?error=used'));
-        exit;
+    foreach (['metode_toko', 'pesanan'] as $table) {
+        $usedStmt = $koneksi->prepare("SELECT 1 FROM `{$table}` WHERE id_metode = ? LIMIT 1");
+        $usedStmt->bind_param('i', $id);
+        $usedStmt->execute();
+        if ($usedStmt->get_result()->num_rows > 0) {
+            header('Location: ' . app_url('admin/bayar/bayar.php?error=used'));
+            exit;
+        }
     }
 
     $stmt = $koneksi->prepare('DELETE FROM bayar WHERE id_metode = ?');

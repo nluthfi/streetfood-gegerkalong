@@ -22,7 +22,7 @@ $successMessages = [
     'hapus' => 'Metode pembayaran berhasil dihapus.',
 ];
 $errorMessages = [
-    'used' => 'Metode pembayaran tidak dapat dihapus karena masih digunakan oleh toko.',
+    'used' => 'Metode pembayaran tidak dapat dihapus karena masih digunakan oleh toko atau riwayat pesanan.',
     'notfound' => 'Metode pembayaran tidak ditemukan.',
 ];
 ?>

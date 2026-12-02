@@ -27,7 +27,7 @@ $successMessages = [
     'hapus' => 'Data mitra berhasil dihapus.',
 ];
 $errorMessages = [
-    'used' => 'Mitra tidak dapat dihapus karena masih digunakan oleh toko.',
+    'used' => 'Mitra tidak dapat dihapus karena masih digunakan oleh toko atau riwayat pesanan.',
     'notfound' => 'Data mitra tidak ditemukan.',
 ];
 ?>
