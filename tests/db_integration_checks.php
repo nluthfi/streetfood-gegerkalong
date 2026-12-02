@@ -211,6 +211,17 @@ try {
         $activeQtySum === $qty,
         'fetch_order_item_summary excludes dibatalkan orders by default'
     );
+    $menuSearchFilters = build_order_filters($storeId, ['q' => (string) $menuRow['nama_menu']]);
+    $menuSearchStmt = $db->prepare(
+        "SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$menuSearchFilters['whereSql']}"
+    );
+    $menuSearchStmt->bind_param($menuSearchFilters['types'], ...$menuSearchFilters['params']);
+    $menuSearchStmt->execute();
+    $menuSearchIds = array_column($menuSearchStmt->get_result()->fetch_all(MYSQLI_ASSOC), 'id_pesanan');
+    db_check_true(
+        in_array($orderId, array_map('intval', $menuSearchIds), true),
+        'build_order_filters matches orders by ordered detail_pesanan.nama_menu'
+    );
     $cancelledItems = fetch_order_item_summary($db, build_order_filters($storeId, ['status' => 'dibatalkan', 'q' => $customer]));
     $cancelledQtySum = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $cancelledItems));
     db_check_true(

@@ -311,15 +311,26 @@ for (const rel of [
     assert.equal(ids.reviewSubmitBtn.textContent, 'Kirim Ulasan');
 }
 
-// 3. checkout.php: delivery address visibility/disabled toggle, double-submit guard, + pageshow sync
+// 3. checkout.php: delivery address visibility/disabled toggle, profile autofill, double-submit guard, + pageshow sync
 {
     const mitraSelect = makeElement({ id: 'id_mitra', value: '' });
     const addressGroup = makeElement({ id: 'deliveryAddressGroup', hidden: true });
-    const addressInput = makeElement({ id: 'alamat_pengiriman', value: 'Jl. Setiabudi' });
+    const addressInput = makeElement({ id: 'alamat_pengiriman', value: '' });
+    const namaInput = makeElement({ id: 'nama', value: '' });
+    const telInput = makeElement({ id: 'telepon', value: '' });
+    const rememberBox = makeElement({ id: 'rememberCustomerProfile', checked: false });
     const checkoutForm = makeElement({ id: 'checkoutForm' });
     const checkoutSubmitBtn = makeElement({ id: 'checkoutSubmitBtn', textContent: 'Buat Pesanan', disabled: false });
+    const storage = makeStorage({
+        streetfood_customer_profile: JSON.stringify({
+            nama: 'Rani',
+            telepon: '081299988877',
+            alamat: 'Jl. Gegerkalong Girang 10',
+        }),
+    });
     const winListeners = {};
     const ctx = {
+        localStorage: storage,
         window: {
             addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
         },
@@ -328,6 +339,9 @@ for (const rel of [
                 id_mitra: mitraSelect,
                 deliveryAddressGroup: addressGroup,
                 alamat_pengiriman: addressInput,
+                nama: namaInput,
+                telepon: telInput,
+                rememberCustomerProfile: rememberBox,
                 checkoutForm,
                 checkoutSubmitBtn,
             }[id] || null),
@@ -335,6 +349,10 @@ for (const rel of [
     };
 
     vm.runInNewContext(extractScripts('public/checkout.php')[0], ctx);
+    assert.equal(namaInput.value, 'Rani');
+    assert.equal(telInput.value, '081299988877');
+    assert.equal(addressInput.value, 'Jl. Gegerkalong Girang 10');
+    assert.equal(rememberBox.checked, true);
     assert.equal(addressGroup.hidden, true);
     assert.equal(addressInput.disabled, true);
 
@@ -343,11 +361,17 @@ for (const rel of [
     assert.equal(addressGroup.hidden, false);
     assert.equal(addressInput.disabled, false);
 
+    namaInput.value = 'Rani Baru';
     let prevented = false;
     checkoutForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
     assert.equal(prevented, false);
     assert.equal(checkoutSubmitBtn.disabled, true);
     assert.equal(checkoutSubmitBtn.textContent, 'Memproses...');
+    assert.equal(JSON.parse(storage.getItem('streetfood_customer_profile')).nama, 'Rani Baru');
+
+    rememberBox.checked = false;
+    rememberBox.dispatchEvent('change');
+    assert.equal(storage.getItem('streetfood_customer_profile'), null);
 
     checkoutForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
     assert.equal(prevented, true);
@@ -547,11 +571,15 @@ for (const rel of [
     assert.equal(reasonInput.disabled, true);
 }
 
-// 7. order_success.php & cek_pesanan.php: localStorage recent orders save, render, click, and clear
+// 7. order_success.php & cek_pesanan.php: localStorage recent orders, copy/print receipt, and self-cancel toggle
 {
     const storage = makeStorage({
         streetfood_cart_toko_2: '{"10":{"qty":1}}',
     });
+    let copiedText = '';
+    let printCalls = 0;
+    const successCopyBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#42' } });
+    const successPrintBtn = makeElement({ id: 'printReceiptBtn' });
 
     const successScript = extractScripts('public/order_success.php')[0]
         .replace(/<\?=\s*\(int\)\$toko\s*\?>/, '2')
@@ -560,12 +588,30 @@ for (const rel of [
         .replace(/<\?=\s*\(int\)\s*\$order\['total'\]\s*\?>/, '35000')
         .replace(/<\?=\s*json_encode\(date\([\s\S]*?\?>/, '"01 Dec 2026, 17:00"');
 
-    vm.runInNewContext(successScript, { localStorage: storage });
+    vm.runInNewContext(successScript, {
+        localStorage: storage,
+        setTimeout,
+        window: { print: () => { printCalls += 1; } },
+        navigator: { clipboard: { writeText: async t => { copiedText = t; } } },
+        document: {
+            getElementById: id => ({
+                copyOrderCodeBtn: successCopyBtn,
+                printReceiptBtn: successPrintBtn,
+            }[id] || null),
+        },
+    });
     assert.equal(storage.getItem('streetfood_cart_toko_2'), null);
     const saved = JSON.parse(storage.getItem('streetfood_recent_orders'));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].id, 42);
     assert.equal(saved[0].toko, 'Warung Uji');
+
+    successCopyBtn.dispatchEvent('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(copiedText, '#42');
+    assert.equal(successCopyBtn.textContent, 'Tersalin!');
+    successPrintBtn.dispatchEvent('click');
+    assert.equal(printCalls, 1);
 
     const box = makeElement({ id: 'recentOrdersBox', hidden: true });
     const list = makeElement({ id: 'recentOrdersList' });
@@ -574,6 +620,11 @@ for (const rel of [
     let phoneFocused = false;
     const phoneInput = makeElement({ id: 'no_telepon', value: '' });
     phoneInput.focus = () => { phoneFocused = true; };
+    const toggleCancelBtn = makeElement({ id: 'toggleSelfCancelBtn', hidden: false });
+    const closeCancelBtn = makeElement({ id: 'closeSelfCancelBtn' });
+    const selfCancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
+    const trackCopyBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#99' } });
+    const trackPrintBtn = makeElement({ id: 'printReceiptBtn' });
 
     const trackScript = extractScripts('public/cek_pesanan.php')[0].replace(
         /const verifiedOrder = [\s\S]*?;/,
@@ -582,6 +633,9 @@ for (const rel of [
 
     vm.runInNewContext(trackScript, {
         localStorage: storage,
+        setTimeout,
+        window: { print: () => { printCalls += 1; } },
+        navigator: { clipboard: { writeText: async t => { copiedText = t; } } },
         document: {
             getElementById: id => ({
                 recentOrdersBox: box,
@@ -589,6 +643,11 @@ for (const rel of [
                 clearRecentOrdersBtn: clearBtn,
                 id_pesanan: idInput,
                 no_telepon: phoneInput,
+                toggleSelfCancelBtn: toggleCancelBtn,
+                closeSelfCancelBtn: closeCancelBtn,
+                selfCancelForm,
+                copyOrderCodeBtn: trackCopyBtn,
+                printReceiptBtn: trackPrintBtn,
             }[id] || null),
             createElement: () => makeElement(),
         },
@@ -602,6 +661,20 @@ for (const rel of [
     list.children[1].dispatchEvent('click');
     assert.equal(idInput.value, '42');
     assert.equal(phoneFocused, true);
+
+    toggleCancelBtn.dispatchEvent('click');
+    assert.equal(selfCancelForm.hidden, false);
+    assert.equal(toggleCancelBtn.hidden, true);
+    assert.equal(toggleCancelBtn.getAttribute('aria-expanded'), 'true');
+    closeCancelBtn.dispatchEvent('click');
+    assert.equal(selfCancelForm.hidden, true);
+    assert.equal(toggleCancelBtn.hidden, false);
+
+    trackCopyBtn.dispatchEvent('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(copiedText, '#99');
+    trackPrintBtn.dispatchEvent('click');
+    assert.equal(printCalls, 2);
 
     clearBtn.dispatchEvent('click');
     assert.equal(storage.getItem('streetfood_recent_orders'), null);

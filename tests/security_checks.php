@@ -162,7 +162,8 @@ check_true(csv_safe_cell("Mie\nYamin") === 'Mie Yamin', 'csv_safe_cell normalize
 
 $orderFilters = build_order_filters(5, ['toko' => '99', 'status' => 'dikirim', 'dari' => '2026-11-29', 'sampai' => '2026-11-01', 'q' => '#42']);
 check_true($orderFilters['dari'] === '2026-11-01' && $orderFilters['sampai'] === '2026-11-29', 'build_order_filters swaps inverted dates');
-check_true($orderFilters['types'] === 'isssissss', 'build_order_filters builds expected parameter types');
+check_true($orderFilters['types'] === 'isssisssss', 'build_order_filters builds expected parameter types');
+check_true(str_contains($orderFilters['whereSql'], 'detail_pesanan'), 'build_order_filters searches ordered menu names');
 check_true($orderFilters['params'][0] === 5 && $orderFilters['params'][4] === 42, 'build_order_filters keeps store scope and ignores toko override');
 check_true($orderFilters['toko'] === 0 && !isset($orderFilters['activeQuery']['toko']), 'build_order_filters omits toko from activeQuery for store-scoped users');
 

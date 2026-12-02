@@ -222,8 +222,11 @@ try {
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
             && str_contains($receiptRes['body'], 'streetfood_recent_orders')
+            && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
+            && str_contains($receiptRes['body'], 'printReceiptBtn')
+            && str_contains($receiptRes['body'], 'Waktu Pesan')
             && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
-        'customer session views order_success receipt with delivery address and recent order storage hook'
+        'customer session views order_success receipt with copy/print controls and delivery address'
     );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
@@ -245,9 +248,33 @@ try {
     e2e_true(
         $trackPost['status'] === 200
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
+            && str_contains($trackPost['body'], 'toggleSelfCancelBtn')
             && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
-        'cek_pesanan shows initial status and delivery address'
+        'cek_pesanan shows initial status, self-cancel option, and delivery address'
     );
+
+    // Customer self-cancels unconfirmed 'baru' order, then restore to 'baru' for admin workflow checks
+    $selfCancelRes = http_request(
+        $baseUrl . '/public/cek_pesanan.php',
+        [
+            'csrf_token' => $trackCsrf,
+            'action' => 'cancel_order',
+            'id_pesanan' => '#' . $createdOrderId,
+            'no_telepon' => '081234567890',
+            'alasan_batal' => 'Salah pilih menu E2E',
+        ],
+        $anonJar
+    );
+    e2e_true(
+        $selfCancelRes['status'] === 200
+            && str_contains($selfCancelRes['body'], 'berhasil dibatalkan')
+            && str_contains($selfCancelRes['body'], 'Dibatalkan pelanggan: Salah pilih menu E2E')
+            && !str_contains($selfCancelRes['body'], 'id="toggleSelfCancelBtn"'),
+        'customer self-cancels baru order with reason'
+    );
+    $restoreBaru = $db->prepare("UPDATE pesanan SET status = 'baru', alasan_batal = NULL, status_updated_at = NULL WHERE id_pesanan = ?");
+    $restoreBaru->bind_param('i', $createdOrderId);
+    $restoreBaru->execute();
 
     // 2. Admin login + menu availability toggle blocks checkout then restores
     $adminLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $adminJar);
@@ -328,10 +355,30 @@ try {
     e2e_true(
         $ownerDash['status'] === 200
             && str_contains($ownerDash['body'], 'Menu Terlaris')
-            && str_contains($ownerDash['body'], 'Tutup Toko Sementara'),
-        'store owner dashboard shows top-selling menu analytics and pause button'
+            && str_contains($ownerDash['body'], 'Tutup Toko Sementara')
+            && str_contains($ownerDash['body'], 'quickJamBuka'),
+        'store owner dashboard shows top-selling menu analytics, pause button, and quick hours form'
     );
     $dashCsrf = extract_csrf($ownerDash['body'], 'admin/dashboard.php');
+
+    $updateHoursRes = http_request(
+        $baseUrl . '/admin/toko/update_hours.php',
+        ['csrf_token' => $dashCsrf, 'id' => (string) $storeId, 'jam_buka' => '07:30', 'jam_tutup' => '22:30'],
+        $ownerJar
+    );
+    e2e_true(
+        $updateHoursRes['status'] === 302 && str_contains($updateHoursRes['location'], 'success=store_hours'),
+        'store owner updates own store operating hours from dashboard'
+    );
+    if ($otherStoreRow) {
+        $crossHoursRes = http_request(
+            $baseUrl . '/admin/toko/update_hours.php',
+            ['csrf_token' => $dashCsrf, 'id' => (string) $otherStoreRow['id_toko'], 'jam_buka' => '08:00', 'jam_tutup' => '20:00'],
+            $ownerJar
+        );
+        e2e_true($crossHoursRes['status'] === 403, 'update_hours blocks cross-store schedule updates');
+    }
+    $openStoreStmt->execute();
 
     $pauseRes = http_request(
         $baseUrl . '/admin/toko/toggle_pause.php',
@@ -492,8 +539,37 @@ try {
     e2e_true(
         $trackUpdated['status'] === 200
             && str_contains($trackUpdated['body'], 'Dalam Pengiriman')
-            && !str_contains($trackUpdated['body'], $cancelReason),
-        'cek_pesanan reflects updated dikirim status and clears prior cancellation reason'
+            && !str_contains($trackUpdated['body'], $cancelReason)
+            && !str_contains($trackUpdated['body'], 'id="toggleSelfCancelBtn"'),
+        'cek_pesanan reflects updated dikirim status and hides self-cancel'
+    );
+
+    $blockedSelfCancel = http_request(
+        $baseUrl . '/public/cek_pesanan.php',
+        [
+            'csrf_token' => $trackCsrf,
+            'action' => 'cancel_order',
+            'id_pesanan' => '#' . $createdOrderId,
+            'no_telepon' => '081234567890',
+            'alasan_batal' => 'Terlambat',
+        ],
+        $anonJar
+    );
+    e2e_true(
+        $blockedSelfCancel['status'] === 200
+            && str_contains($blockedSelfCancel['body'], 'tidak dapat dibatalkan')
+            && str_contains($blockedSelfCancel['body'], 'Dalam Pengiriman'),
+        'cek_pesanan rejects customer self-cancellation once order is no longer baru'
+    );
+
+    $menuKeywordOrders = http_request(
+        $baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode((string) $menuRow['nama_menu']),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $menuKeywordOrders['status'] === 200 && str_contains($menuKeywordOrders['body'], '#' . $createdOrderId),
+        'admin/pesanan/pesanan.php finds order when searching by ordered menu name'
     );
 
     $csvRes = http_request(
