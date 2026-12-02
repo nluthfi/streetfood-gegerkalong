@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan fitur **Pesan Lagi** (*one-click reorder*) melalui `build_reorder_items_payload()` di `public/order_success.php` dan `public/cek_pesanan.php` yang mengisi ulang keranjang `localStorage`, langsung membuka drawer `#cart` di `public/page_menu.php`, serta mengisi foto live secara diam-diam di `reconcileCartWithLiveMenu()`.
+- **Feat:** Tambahkan duplikasi menu 1-klik (`Salin`) dari `admin/menu/menu.php` ke `admin/menu/tambah_menu.php?copy=` dan `admin/menu/proses_tambah.php` (termasuk penyalinan aman foto lokal ke berkas baru & guard `can_access_store()`).
+- **Feat:** Tambahkan kartu **Omzet Bulan Ini** (total, rata-rata per pesanan, dan delta persentase vs bulan lalu) di `admin/dashboard.php`, tautan cepat jumlah pesanan per toko di `admin/toko/toko.php`, serta lencana waktu tunggu (`order-wait-badge`) dan tombol 1-klik **Terima & Proses** (`quick_status=diproses`) di `admin/pesanan/pesanan.php` & `admin/pesanan/update_status.php`.
+- **Style:** Tambahkan styling `.btn-reorder`, `.btn-action.copy:hover`, `.delta-pill`, dan `.order-wait-badge` (serta sembunyikan `.btn-reorder` saat cetak `@media print`) di `public/assets/css/style.css` dan perbarui cache-busting CSS ke `?v=20261202b`.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/js_behavior_checks.mjs`, dan `tests/http_e2e_checks.php` untuk memverifikasi `build_reorder_items_payload()`, klik **Pesan Lagi** + auto-open `#cart` + hidrasi foto diam-diam, **Omzet Bulan Ini**, tautan pesanan toko, duplikasi menu beserta isolasi lintas toko, serta `quick_status=diproses`.
 - **Feat:** Tampilkan jadwal jam operasional aktif dan form ubah jam buka/tutup cepat langsung di `admin/dashboard.php` (`admin/toko/update_hours.php`) untuk pemilik toko UMKM, serta tautkan ID pesanan terbaru di dashboard ke halaman manajemen pesanan.
 - **Feat:** Perluas pencarian pesanan di `admin/pesanan/_filters.php` (`build_order_filters()`) agar mendukung pencarian berdasarkan nama menu (`detail_pesanan.nama_menu`) di daftar pesanan maupun ekspor CSV.
 - **Feat:** Tambahkan pembatalan mandiri terverifikasi untuk pesanan berstatus `baru` (sebelum diproses penjual) di `public/cek_pesanan.php` lengkap dengan alasan opsional dan guard atomik `WHERE status = 'baru'`.
