@@ -12,6 +12,8 @@ $storeScopeId = current_user_store_id();
 $storeName = '';
 $storePaused = false;
 $storeIsOpen = null;
+$storeJamBuka = '';
+$storeJamTutup = '';
 
 $todayYmd = date('Y-m-d');
 $weekStartYmd = date('Y-m-d', strtotime('-6 days'));
@@ -25,6 +27,8 @@ if ($storeScopeId !== null) {
     $storeRow = $storeStmt->get_result()->fetch_assoc() ?: [];
     $storeName = (string) ($storeRow['nama_toko'] ?? 'Toko Saya');
     $storePaused = (int) ($storeRow['is_paused'] ?? 0) === 1;
+    $storeJamBuka = !empty($storeRow['jam_buka']) ? substr((string) $storeRow['jam_buka'], 0, 5) : '';
+    $storeJamTutup = !empty($storeRow['jam_tutup']) ? substr((string) $storeRow['jam_tutup'], 0, 5) : '';
     $storeIsOpen = is_store_open($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null, null, $storePaused);
 
     $statsStmt = $koneksi->prepare("
@@ -154,6 +158,7 @@ $statusMeta = [
 ];
 $successMessages = [
     'store_status' => 'Status operasional toko berhasil diperbarui.',
+    'store_hours' => 'Jam operasional toko berhasil diperbarui.',
 ];
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
@@ -169,7 +174,7 @@ $errorMessages = [
                 <h1><?= $storeScopeId !== null ? e($storeName) : 'Dashboard Admin' ?></h1>
                 <p><?= $storeScopeId !== null ? 'Kelola menu, profil toko, dan pesanan masuk untuk toko Anda' : 'Kelola data Street Food Gegerkalong, pesanan masuk, dan katalog kuliner' ?></p>
                 <?php if ($storeScopeId !== null): ?>
-                <div class="mt-2">
+                <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
                     <?php if ($storePaused): ?>
                     <span class="order-status-badge order-status-dibatalkan">Tutup Sementara (Tidak Menerima Pesanan)</span>
                     <?php elseif ($storeIsOpen === true): ?>
@@ -177,7 +182,22 @@ $errorMessages = [
                     <?php elseif ($storeIsOpen === false): ?>
                     <span class="order-status-badge order-status-baru">Tutup (Di Luar Jam Operasional)</span>
                     <?php endif; ?>
+                    <?php if ($storeJamBuka !== '' && $storeJamTutup !== ''): ?>
+                    <span class="usage-pill">
+                        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                        <?= $storeJamBuka === $storeJamTutup ? 'Buka 24 Jam (' . e($storeJamBuka) . ' WIB)' : e($storeJamBuka) . ' – ' . e($storeJamTutup) . ' WIB' ?>
+                    </span>
+                    <?php endif; ?>
                 </div>
+                <form action="<?= app_url('admin/toko/update_hours.php') ?>" method="POST" class="dashboard-hours-form mt-3">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $storeScopeId ?>">
+                    <label for="quickJamBuka" class="dashboard-hours-label">Ubah Jam:</label>
+                    <input id="quickJamBuka" type="time" name="jam_buka" class="form-control form-control-sm" value="<?= e($storeJamBuka) ?>" aria-label="Jam buka toko" required>
+                    <span class="dashboard-hours-sep">–</span>
+                    <input id="quickJamTutup" type="time" name="jam_tutup" class="form-control form-control-sm" value="<?= e($storeJamTutup) ?>" aria-label="Jam tutup toko" required>
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Simpan Jam</button>
+                </form>
                 <?php endif; ?>
             </div>
             <div class="dashboard-quick-actions">
