@@ -15,6 +15,7 @@ $inputPhone = '';
 $order = null;
 $details = [];
 $error = '';
+$successNotice = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cleanOrderInput = ltrim($rawOrderInput, "# \t\n\r\0\x0B");
     $inputOrderId = $cleanOrderInput;
     $inputPhone = trim((string) ($_POST['no_telepon'] ?? ''));
+    $action = trim((string) ($_POST['action'] ?? 'lookup'));
 
     $lookupWindow = 10 * 60;
     if (is_rate_limited('order_lookup', 15, $lookupWindow)) {
@@ -50,6 +52,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($found && phones_match($validatedPhone, (string) $found['no_telepon'])) {
                 clear_rate_limit('order_lookup');
+
+                if ($action === 'cancel_order') {
+                    $rawReason = post_text('alasan_batal', 200, false);
+                    $cancelReason = $rawReason !== ''
+                        ? mb_substr('Dibatalkan pelanggan: ' . $rawReason, 0, 255)
+                        : 'Dibatalkan oleh pelanggan';
+                    $upd = $koneksi->prepare(
+                        "UPDATE pesanan
+                         SET status = 'dibatalkan', alasan_batal = ?, status_updated_at = NOW()
+                         WHERE id_pesanan = ? AND status = 'baru'"
+                    );
+                    $upd->bind_param('si', $cancelReason, $orderId);
+                    $upd->execute();
+
+                    if ($upd->affected_rows === 1) {
+                        $successNotice = 'Pesanan #' . $orderId . ' berhasil dibatalkan.';
+                        $stmt->execute();
+                        $found = $stmt->get_result()->fetch_assoc() ?: $found;
+                    } else {
+                        $error = 'Pesanan tidak dapat dibatalkan karena statusnya sudah berubah.';
+                    }
+                }
+
                 $order = $found;
 
                 $detailStmt = $koneksi->prepare(
@@ -133,6 +158,13 @@ $statusMeta = [
                 <h1><i class="fas fa-receipt" aria-hidden="true"></i> Cek Status Pesanan</h1>
                 <p>Masukkan nomor pesanan dan nomor telepon yang digunakan saat checkout untuk melihat status terbaru.</p>
             </div>
+
+            <?php if ($successNotice !== ''): ?>
+            <div class="review-alert review-alert-success" role="status">
+                <i class="fas fa-check-circle" aria-hidden="true"></i>
+                <span><?= e($successNotice) ?></span>
+            </div>
+            <?php endif; ?>
 
             <?php if ($error !== ''): ?>
             <div class="review-alert review-alert-error" role="alert">
@@ -316,6 +348,26 @@ $statusMeta = [
                     <i class="fas fa-store" aria-hidden="true"></i> Kunjungi Toko
                 </a>
             </div>
+            <?php if ($statusKey === 'baru'): ?>
+            <div class="track-cancel-box">
+                <button type="button" id="toggleSelfCancelBtn" class="btn-cancel-toggle" aria-expanded="false">
+                    <i class="fas fa-times-circle" aria-hidden="true"></i> Batalkan Pesanan
+                </button>
+                <form id="selfCancelForm" method="POST" action="cek_pesanan.php" class="track-cancel-form" hidden>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="cancel_order">
+                    <input type="hidden" name="id_pesanan" value="<?= (int) $order['id_pesanan'] ?>">
+                    <input type="hidden" name="no_telepon" value="<?= e($inputPhone) ?>">
+                    <label for="selfCancelReason">Alasan pembatalan (opsional)</label>
+                    <input id="selfCancelReason" type="text" name="alasan_batal" maxlength="200"
+                        placeholder="Misal: salah pilih menu atau ubah jadwal">
+                    <div class="track-cancel-actions">
+                        <button type="submit" class="btn-cancel-confirm">Konfirmasi Batalkan</button>
+                        <button type="button" id="closeSelfCancelBtn" class="btn-cancel-dismiss">Tidak Jadi</button>
+                    </div>
+                </form>
+            </div>
+            <?php endif; ?>
         </section>
         <?php endif; ?>
     </main>
@@ -392,6 +444,21 @@ $statusMeta = [
                 try { localStorage.removeItem(RECENT_KEY); } catch (_) {}
                 renderRecentOrders();
             });
+        }
+
+        const toggleCancelBtn = document.getElementById('toggleSelfCancelBtn');
+        const closeCancelBtn = document.getElementById('closeSelfCancelBtn');
+        const selfCancelForm = document.getElementById('selfCancelForm');
+        if (toggleCancelBtn && selfCancelForm) {
+            const setCancelOpen = (open) => {
+                selfCancelForm.hidden = !open;
+                toggleCancelBtn.hidden = open;
+                toggleCancelBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            };
+            toggleCancelBtn.addEventListener('click', () => setCancelOpen(true));
+            if (closeCancelBtn) {
+                closeCancelBtn.addEventListener('click', () => setCancelOpen(false));
+            }
         }
 
         renderRecentOrders();
