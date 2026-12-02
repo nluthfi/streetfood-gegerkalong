@@ -218,6 +218,10 @@ try {
             </div>
             <label for="catatan">Catatan</label>
             <textarea id="catatan" name="catatan" maxlength="500" rows="4" placeholder="Opsional (misal: pedas sedang, tanpa bawang)"></textarea>
+            <label class="checkout-remember-row">
+                <input type="checkbox" id="rememberCustomerProfile">
+                <span>Simpan nama, telepon, dan alamat di perangkat ini</span>
+            </label>
             <div class="checkout-actions">
                 <a href="page_menu.php?id_toko=<?= (int) $idToko ?>">Kembali ke Toko</a>
                 <button type="submit" id="checkoutSubmitBtn">Buat Pesanan</button>
@@ -244,12 +248,48 @@ try {
 
     const checkoutForm = document.getElementById('checkoutForm');
     const submitBtn = document.getElementById('checkoutSubmitBtn');
+    const namaInput = document.getElementById('nama');
+    const telInput = document.getElementById('telepon');
+    const rememberBox = document.getElementById('rememberCustomerProfile');
+    const PROFILE_KEY = 'streetfood_customer_profile';
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+            if (namaInput && !namaInput.value && typeof saved.nama === 'string') namaInput.value = saved.nama;
+            if (telInput && !telInput.value && typeof saved.telepon === 'string') telInput.value = saved.telepon;
+            if (addressInput && !addressInput.value && typeof saved.alamat === 'string') addressInput.value = saved.alamat;
+            if (rememberBox) rememberBox.checked = true;
+        }
+    } catch (_) {}
+
+    if (rememberBox) {
+        rememberBox.addEventListener('change', () => {
+            if (!rememberBox.checked) {
+                try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+            }
+        });
+    }
+
     if (checkoutForm && submitBtn) {
         const defaultLabel = submitBtn.textContent;
         checkoutForm.addEventListener('submit', (e) => {
             if (submitBtn.disabled) {
                 e.preventDefault();
                 return;
+            }
+            if (rememberBox) {
+                try {
+                    if (rememberBox.checked) {
+                        localStorage.setItem(PROFILE_KEY, JSON.stringify({
+                            nama: (namaInput ? namaInput.value : '').trim(),
+                            telepon: (telInput ? telInput.value : '').trim(),
+                            alamat: (addressInput ? addressInput.value : '').trim(),
+                        }));
+                    } else {
+                        localStorage.removeItem(PROFILE_KEY);
+                    }
+                } catch (_) {}
             }
             submitBtn.disabled = true;
             submitBtn.textContent = 'Memproses...';
