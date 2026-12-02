@@ -217,8 +217,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             <?php foreach ($rows as $idx => $row):
                 $foto = public_asset_url($row['foto_outlet'] ?? '', 'pict');
                 $mitras = $mitra_map[$row['id_toko']] ?? [];
-                $jam_buka_str  = $row['jam_buka']  ? substr($row['jam_buka'], 0, 5)  : null;
-                $jam_tutup_str = $row['jam_tutup'] ? substr($row['jam_tutup'], 0, 5) : null;
+                $hoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null);
                 $rating = $row['rating'] ? number_format($row['rating'], 1) : null;
                 $reviewCount = (int) ($review_count_map[(int) $row['id_toko']] ?? 0);
                 $min_harga = isset($harga_map[$row['id_toko']]) ? $harga_map[$row['id_toko']] : 0;
@@ -273,9 +272,8 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <div class="card-address"><i
                             class="fas fa-map-marker-alt"></i><span><?= htmlspecialchars($row['lokasi']) ?></span></div>
                     <?php endif; ?>
-                    <?php if ($jam_buka_str): ?>
-                    <div class="card-hours"><i class="fas fa-clock"></i><span><?= $jam_buka_str ?> –
-                            <?= $jam_tutup_str ?></span></div>
+                    <?php if ($hoursLabel !== ''): ?>
+                    <div class="card-hours"><i class="fas fa-clock"></i><span><?= e($hoursLabel) ?></span></div>
                     <?php endif; ?>
                     <?php if ($mitras): ?>
                     <div class="mitra-row">

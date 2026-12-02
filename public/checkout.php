@@ -54,8 +54,7 @@ try {
     $totalQty = 0;
     $storeName = $storeRow['nama_toko'] ?? 'Toko';
     $storeLokasi = $storeRow['lokasi'] ?? '';
-    $jamBuka = !empty($storeRow['jam_buka']) ? substr((string) $storeRow['jam_buka'], 0, 5) : '';
-    $jamTutup = !empty($storeRow['jam_tutup']) ? substr((string) $storeRow['jam_tutup'], 0, 5) : '';
+    $hoursLabel = format_operating_hours($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null);
 
     foreach ($found as $row) {
         $qty = $cartQty[(int) $row['id_menu']];
@@ -137,13 +136,13 @@ try {
     <div class="checkout-card">
         <h1>Checkout</h1>
         <p><?= e($storeName) ?></p>
-        <?php if ($storeLokasi !== '' || ($jamBuka !== '' && $jamTutup !== '')): ?>
+        <?php if ($storeLokasi !== '' || $hoursLabel !== ''): ?>
         <div class="checkout-store-meta">
             <?php if ($storeLokasi !== ''): ?>
             <span><i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i> <?= e($storeLokasi) ?></span>
             <?php endif; ?>
-            <?php if ($jamBuka !== '' && $jamTutup !== ''): ?>
-            <span><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($jamBuka) ?> – <?= e($jamTutup) ?></span>
+            <?php if ($hoursLabel !== ''): ?>
+            <span><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hoursLabel) ?></span>
             <?php endif; ?>
         </div>
         <?php endif; ?>

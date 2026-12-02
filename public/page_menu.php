@@ -19,8 +19,7 @@ if (!$toko) {
     exit;
 }
 
-$jam_buka = $toko['jam_buka'] ? substr($toko['jam_buka'], 0, 5) : null;
-$jam_tutup = $toko['jam_tutup'] ? substr($toko['jam_tutup'], 0, 5) : null;
+$hours_label = format_operating_hours($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null);
 $is_paused = (int) ($toko['is_paused'] ?? 0) === 1;
 $is_buka = is_store_open($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null, null, $is_paused);
 $closed_reason = store_closed_reason($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null, $is_paused);
@@ -242,9 +241,8 @@ $totalMenuCount = count($menus);
                     <div class="meta-item"><i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i>
                         <?= e($toko['lokasi']) ?></div>
                     <?php endif; ?>
-                    <?php if ($jam_buka): ?>
-                    <div class="meta-item"><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($jam_buka) ?> –
-                        <?= e($jam_tutup) ?></div>
+                    <?php if ($hours_label !== ''): ?>
+                    <div class="meta-item"><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hours_label) ?></div>
                     <?php endif; ?>
                     <?php if ($toko['no_telepon']): ?>
                     <div class="meta-item"><i class="fas fa-phone" style="color:var(--green)" aria-hidden="true"></i>

@@ -193,10 +193,11 @@ $errorMessages = [
                     <?php elseif ($storeIsOpen === false): ?>
                     <span class="order-status-badge order-status-baru">Tutup (Di Luar Jam Operasional)</span>
                     <?php endif; ?>
-                    <?php if ($storeJamBuka !== '' && $storeJamTutup !== ''): ?>
+                    <?php $hoursLabel = format_operating_hours($storeJamBuka, $storeJamTutup, true); ?>
+                    <?php if ($hoursLabel !== ''): ?>
                     <span class="usage-pill">
                         <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                        <?= $storeJamBuka === $storeJamTutup ? 'Buka 24 Jam (' . e($storeJamBuka) . ' WIB)' : e($storeJamBuka) . ' – ' . e($storeJamTutup) . ' WIB' ?>
+                        <?= e($hoursLabel) ?>
                     </span>
                     <?php endif; ?>
                 </div>

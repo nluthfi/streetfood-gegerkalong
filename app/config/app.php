@@ -80,6 +80,25 @@ function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = nul
 }
 
 /**
+ * Formats store opening/closing hours cleanly, showing 24-hour label when open and close times match.
+ */
+function format_operating_hours(?string $jamBuka, ?string $jamTutup, bool $withTz = false): string
+{
+    $buka = $jamBuka ? substr(trim($jamBuka), 0, 5) : '';
+    $tutup = $jamTutup ? substr(trim($jamTutup), 0, 5) : '';
+    if ($buka === '' || $tutup === '') {
+        return '';
+    }
+
+    $tz = $withTz ? ' WIB' : '';
+    if ($buka === $tutup) {
+        return $withTz ? "Buka 24 Jam ({$buka} WIB)" : 'Buka 24 Jam';
+    }
+
+    return "{$buka} – {$tutup}{$tz}";
+}
+
+/**
  * Returns a human-readable closed/paused reason when a store cannot accept orders, or null when open.
  */
 function store_closed_reason(?string $jamBuka, ?string $jamTutup, bool $isPaused = false, ?string $nowHm = null): ?string
