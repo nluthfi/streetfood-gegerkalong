@@ -6,7 +6,8 @@ require '../../app/config/database.php';
 
 try {
     $id = post_int('id');
-    $status = post_text('status', 20);
+    $quickStatus = trim((string) ($_POST['quick_status'] ?? ''));
+    $status = $quickStatus !== '' ? $quickStatus : post_text('status', 20);
     $allowedStatuses = ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
     if (!in_array($status, $allowedStatuses, true)) {
         throw new InvalidArgumentException('Status tidak valid.');

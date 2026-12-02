@@ -284,9 +284,20 @@ include '../../app/views/layout/sidebar.php';
                             <td>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></td>
                             <td>
                                 <div class="d-flex flex-column gap-2">
-                                    <span class="order-status-badge order-status-<?= e($order['status']) ?> align-self-start">
-                                        <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
-                                    </span>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="order-status-badge order-status-<?= e($order['status']) ?>">
+                                            <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
+                                        </span>
+                                        <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)):
+                                            $orderTs = strtotime((string) $order['tanggal_pesanan']);
+                                            if ($orderTs !== false && $orderTs <= time()):
+                                                $elapsedMin = (int) floor((time() - $orderTs) / 60);
+                                        ?>
+                                        <small class="order-wait-badge<?= ($order['status'] === 'baru' && $elapsedMin >= 15) ? ' is-overdue' : '' ?>" title="Durasi sejak pesanan masuk">
+                                            <?= e(format_duration_minutes($elapsedMin)) ?> lalu
+                                        </small>
+                                        <?php endif; endif; ?>
+                                    </div>
                                     <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
                                     <small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small>
                                     <?php endif; ?>
@@ -304,6 +315,11 @@ include '../../app/views/layout/sidebar.php';
                                         <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">
                                         <input type="hidden" name="return_sampai" value="<?= e($dateTo) ?>">
                                         <input type="hidden" name="return_page" value="<?= $page ?>">
+                                        <?php if ($order['status'] === 'baru'): ?>
+                                        <button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold align-self-start">
+                                            <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses
+                                        </button>
+                                        <?php endif; ?>
                                         <div class="d-flex gap-1">
                                             <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
                                                 <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
