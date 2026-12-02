@@ -3,6 +3,7 @@ require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
+require_once __DIR__ . '/_filters.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
@@ -24,6 +25,8 @@ if (!can_access_store((int) $menu['id_toko'])) {
     header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
     exit;
 }
+$returnFilters = menu_return_params($_GET, $storeScopeId);
+$backHref = 'menu.php' . ($returnFilters ? '?' . http_build_query($returnFilters) : '');
 
 $kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');
 if ($storeScopeId !== null) {
@@ -60,6 +63,7 @@ include '../../app/views/layout/sidebar.php';
             <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id_menu" value="<?= (int) $menu['id_menu'] ?>">
+                <?php render_menu_return_fields($returnFilters); ?>
 
                 <div class="mb-3">
                     <label for="nama_menu" class="form-label">Nama Menu</label>
@@ -134,7 +138,7 @@ include '../../app/views/layout/sidebar.php';
                         Update
                     </button>
 
-                    <a href="menu.php" class="form-button secondary text-decoration-none">
+                    <a href="<?= e($backHref) ?>" class="form-button secondary text-decoration-none">
                         Kembali
                     </a>
                 </div>

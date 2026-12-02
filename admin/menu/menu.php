@@ -3,6 +3,7 @@ require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
+require_once __DIR__ . '/_filters.php';
 
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 50;
@@ -112,6 +113,7 @@ $stmt->execute();
 $menus = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $rasaByMenu = [];
+$soldByMenu = [];
 if ($menus) {
     $menuIds = array_map(static fn(array $m): int => (int) $m['id_menu'], $menus);
     $placeholders = implode(',', array_fill(0, count($menuIds), '?'));
@@ -128,7 +130,28 @@ if ($menus) {
     foreach ($rasaStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $rRow) {
         $rasaByMenu[(int) $rRow['id_menu']][] = $rRow['nama_rasa'];
     }
+
+    $soldStmt = $koneksi->prepare(
+        "SELECT dp.id_menu, COALESCE(SUM(dp.jumlah), 0) AS qty_sold
+         FROM detail_pesanan dp
+         JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+         WHERE dp.id_menu IN ($placeholders) AND p.status <> 'dibatalkan'
+         GROUP BY dp.id_menu"
+    );
+    $soldStmt->bind_param($rasaTypes, ...$menuIds);
+    $soldStmt->execute();
+    foreach ($soldStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
+        $soldByMenu[(int) $sRow['id_menu']] = (int) $sRow['qty_sold'];
+    }
 }
+
+$activeMenuFilters = menu_return_params([
+    'toko' => $tokoFilter,
+    'kategori' => $kategoriFilter,
+    'status' => $statusFilter,
+    'q' => $keyword,
+    'page' => $page,
+], $storeScopeId);
 
 $successMessages = [
     'tambah' => 'Data menu berhasil ditambahkan.',
@@ -201,11 +224,7 @@ include '../../app/views/layout/sidebar.php';
 
         <form id="bulkMenuForm" action="bulk_availability.php" method="POST" class="bulk-menu-bar mb-3">
             <?= csrf_field() ?>
-            <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
-            <input type="hidden" name="return_kategori" value="<?= $kategoriFilter ?>">
-            <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
-            <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
-            <input type="hidden" name="return_page" value="<?= $page ?>">
+            <?php render_menu_return_fields($activeMenuFilters); ?>
             <span class="bulk-menu-count" id="bulkSelectedCount">0 menu dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
                 <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn>
@@ -247,7 +266,12 @@ include '../../app/views/layout/sidebar.php';
                                     aria-label="Pilih <?= e($row['nama_menu']) ?>">
                             </td>
                             <td><?= $offset + $i + 1 ?></td>
-                            <td><?= e($row['nama_menu']) ?></td>
+                            <td>
+                                <div><?= e($row['nama_menu']) ?></div>
+                                <?php if (($soldByMenu[$mid] ?? 0) > 0): ?>
+                                <small class="text-muted"><?= number_format($soldByMenu[$mid]) ?> terjual</small>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <span class="custom-badge"><?= e($row['kategori_makanan'] ?: '-') ?></span>
                             </td>
@@ -265,11 +289,7 @@ include '../../app/views/layout/sidebar.php';
                                 <form action="toggle_availability.php" method="POST" style="display:inline">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $mid ?>">
-                                    <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
-                                    <input type="hidden" name="return_kategori" value="<?= $kategoriFilter ?>">
-                                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
-                                    <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
-                                    <input type="hidden" name="return_page" value="<?= $page ?>">
+                                    <?php render_menu_return_fields($activeMenuFilters); ?>
                                     <button type="submit"
                                         class="order-status-badge <?= $isAvailable ? 'order-status-selesai' : 'order-status-dibatalkan' ?> border-0"
                                         style="cursor:pointer"
@@ -285,7 +305,7 @@ include '../../app/views/layout/sidebar.php';
                                 </button>
                             </td>
                             <td>
-                                <a href="edit_menu.php?id=<?= $mid ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_menu']) ?>">
+                                <a href="<?= e('edit_menu.php?' . http_build_query(array_merge(['id' => $mid], $activeMenuFilters))) ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_menu']) ?>">
                                     <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 </a>
                                 <a href="tambah_menu.php?copy=<?= $mid ?>" class="btn-action copy" title="Duplikat menu" aria-label="Duplikat <?= e($row['nama_menu']) ?>">
@@ -294,6 +314,7 @@ include '../../app/views/layout/sidebar.php';
                                 <form action="hapus_menu.php" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus data ini?')">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $mid ?>">
+                                    <?php render_menu_return_fields($activeMenuFilters); ?>
                                     <button type="submit" class="btn-action delete" aria-label="Hapus <?= e($row['nama_menu']) ?>">
                                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                     </button>

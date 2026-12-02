@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin();
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 $uploaded = null;
 $inTransaction = false;
@@ -52,7 +53,7 @@ try {
     if ($uploaded) {
         remove_local_upload('../../public/assets/images/makanan', $old['foto_menu']);
     }
-    header('Location: ' . app_url('admin/menu/menu.php?success=edit'));
+    header('Location: ' . menu_return_target($_POST, current_user_store_id(), ['success' => 'edit']));
 } catch (Throwable $error) {
     if ($inTransaction) {
         mysqli_rollback($koneksi);
