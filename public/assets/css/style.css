@@ -3264,7 +3264,8 @@ body {
     .track-cancel-box,
     .recent-orders-box,
     .track-card:not(.track-result),
-    .btn-copy-code {
+    .btn-copy-code,
+    .btn-reorder {
         display: none !important;
     }
 
@@ -3299,4 +3300,73 @@ body {
     .track-status-desc {
         color: #4b5563 !important;
     }
+}
+
+.btn-reorder {
+    flex: 1;
+    min-width: 160px;
+    padding: 13px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--blue, #38bdf8);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: 0.15s ease;
+}
+
+.btn-reorder:hover {
+    background: rgba(56, 189, 248, 0.24);
+    border-color: var(--blue, #38bdf8);
+}
+
+.btn-action.copy:hover {
+    border-color: var(--blue, #38bdf8);
+    color: var(--blue, #38bdf8);
+}
+
+.delta-pill {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.delta-pill.delta-up {
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+}
+
+.delta-pill.delta-down {
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+}
+
+.delta-pill.delta-flat {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+}
+
+.order-wait-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+.order-wait-badge.is-overdue {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.12);
 }
