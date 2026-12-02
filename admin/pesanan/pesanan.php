@@ -319,6 +319,14 @@ include '../../app/views/layout/sidebar.php';
                                         <button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold align-self-start">
                                             <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses
                                         </button>
+                                        <?php elseif ($order['status'] === 'diproses' && !empty($order['id_mitra'])): ?>
+                                        <button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold align-self-start">
+                                            <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim Pesanan
+                                        </button>
+                                        <?php elseif (in_array($order['status'], ['diproses', 'dikirim'], true)): ?>
+                                        <button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold align-self-start">
+                                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai
+                                        </button>
                                         <?php endif; ?>
                                         <div class="d-flex gap-1">
                                             <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
