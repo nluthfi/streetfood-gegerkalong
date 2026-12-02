@@ -441,6 +441,8 @@ for (const rel of [
     });
     const favBtn1 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '1' } });
     const favBtn2 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '2' } });
+    const cartPill1 = makeElement({ classes: ['store-cart-pill'], dataset: { cartStore: '1' }, hidden: true });
+    const cartPill2 = makeElement({ classes: ['store-cart-pill'], dataset: { cartStore: '2' }, hidden: true });
     const grid = makeElement({ id: 'storesGrid' });
     const sortEl = makeElement({
         id: 'sortSelect',
@@ -465,7 +467,12 @@ for (const rel of [
         'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
         'chip-favorit': makeElement({ id: 'chip-favorit', classes: ['fchip'] }),
     };
-    const storage = makeStorage();
+    const storage = makeStorage({
+        streetfood_cart_toko_2: JSON.stringify({
+            '10': { qty: 2 },
+            '11': { qty: 1 },
+        }),
+    });
     const ctx = {
         Intl,
         Date,
@@ -484,6 +491,7 @@ for (const rel of [
             querySelectorAll(sel) {
                 if (sel === '.store-card') return [card1, card2];
                 if (sel === '.store-fav-btn[data-fav-id]') return [favBtn1, favBtn2];
+                if (sel === '.store-cart-pill[data-cart-store]') return [cartPill1, cartPill2];
                 if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit']];
                 return [];
             },
@@ -491,6 +499,9 @@ for (const rel of [
         },
     };
     vm.runInNewContext(indexScript, ctx);
+    assert.equal(cartPill1.hidden, true);
+    assert.equal(cartPill2.hidden, false);
+    assert.equal(cartPill2.textContent, '3 item di keranjang');
     assert.equal(ctx.isTokoOpen('00:00:00', '00:00:00', false), true);
     assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
@@ -575,6 +586,7 @@ for (const rel of [
 {
     const storage = makeStorage({
         streetfood_cart_toko_2: '{"10":{"qty":1}}',
+        streetfood_customer_profile: JSON.stringify({ telepon: '081277766655' }),
     });
     let copiedText = '';
     let printCalls = 0;
@@ -684,6 +696,7 @@ for (const rel of [
     });
 
     assert.equal(box.hidden, false);
+    assert.equal(phoneInput.value, '081277766655');
     assert.equal(list.children.length, 2);
     assert.equal(list.children[0].dataset.orderId, '99');
     assert.equal(list.children[1].dataset.orderId, '42');

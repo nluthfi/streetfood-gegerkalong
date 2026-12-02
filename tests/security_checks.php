@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/security.php';
 require_once __DIR__ . '/../admin/pesanan/_filters.php';
+require_once __DIR__ . '/../admin/menu/_filters.php';
 
 function check_true(bool $condition, string $label): void
 {
@@ -251,5 +252,33 @@ $reorderPayload = build_reorder_items_payload([
 check_true(count($reorderPayload) === 1, 'build_reorder_items_payload filters invalid menu ids and zero qty');
 check_true(($reorderPayload[10]['qty'] ?? 0) === 99, 'build_reorder_items_payload merges duplicate menu rows capped at 99');
 check_true(($reorderPayload[10]['harga'] ?? 0) === 25000 && ($reorderPayload[10]['foto'] ?? null) === '', 'build_reorder_items_payload preserves price and empty foto');
+
+// Operating hours formatting & menu return filter helpers
+check_true(format_operating_hours(null, '21:00:00') === '', 'format_operating_hours returns empty string when missing');
+check_true(format_operating_hours('00:00:00', '00:00:00') === 'Buka 24 Jam', 'format_operating_hours shows 24-hour label');
+check_true(format_operating_hours('00:00:00', '00:00:00', true) === 'Buka 24 Jam (00:00 WIB)', 'format_operating_hours shows 24-hour label with tz');
+check_true(format_operating_hours('08:30:00', '21:30:00') === '08:30 – 21:30', 'format_operating_hours formats regular range');
+check_true(format_operating_hours('08:30:00', '21:30:00', true) === '08:30 – 21:30 WIB', 'format_operating_hours formats regular range with tz');
+
+$menuRet = menu_return_params([
+    'toko' => '5',
+    'kategori' => '2',
+    'status' => 'habis',
+    'q' => 'yamin',
+    'page' => '3',
+], null);
+check_true(
+    $menuRet === ['toko' => 5, 'kategori' => 2, 'status' => 'habis', 'q' => 'yamin', 'page' => 3],
+    'menu_return_params preserves valid super-admin filters'
+);
+$scopedRet = menu_return_params([
+    'return_toko' => '5',
+    'return_status' => 'tersedia',
+    'return_page' => '1',
+], 2, 'return_');
+check_true(
+    $scopedRet === ['status' => 'tersedia'],
+    'menu_return_params drops toko for scoped owners and omits page 1'
+);
 
 echo "All security and validation checks passed.\n";

@@ -236,6 +236,20 @@ try {
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
     e2e_true($idorRes['status'] === 302 && str_contains($idorRes['location'], 'cek_pesanan.php?id=' . $createdOrderId), 'different session redirected from order_success to cek_pesanan');
 
+    $sameSessionTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $customerJar);
+    e2e_true(
+        $sameSessionTrack['status'] === 200
+            && str_contains($sameSessionTrack['body'], 'Menunggu Konfirmasi')
+            && str_contains($sameSessionTrack['body'], 'Pelanggan E2E'),
+        'cek_pesanan auto-loads order tracking for same customer session'
+    );
+
+    $anonPrefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
+    e2e_true(
+        $anonPrefillTrack['status'] === 200 && !str_contains($anonPrefillTrack['body'], 'Pelanggan E2E'),
+        'cek_pesanan does not expose order details without session ownership or phone match'
+    );
+
     $trackGet = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
     e2e_true(
         $trackGet['status'] === 200
@@ -511,6 +525,13 @@ try {
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
 
+    $ordersAfterProses = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
+    e2e_true(
+        $ordersAfterProses['status'] === 200
+            && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai')),
+        'admin/pesanan/pesanan.php renders next one-click progression button after diproses'
+    );
+
     // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard)
     $copyFormRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $menuId, null, $ownerJar);
     e2e_true(
@@ -546,6 +567,69 @@ try {
     $dupMenuRow = $dupMenuStmt->get_result()->fetch_assoc();
     e2e_true(!empty($dupMenuRow['id_menu']), 'duplicated menu row exists in DB');
     $createdMenuId = (int) ($dupMenuRow['id_menu'] ?? 0);
+
+    // Menu sales badge and filter retention on edit/delete
+    $filteredMenuRes = http_request(
+        $baseUrl . '/admin/menu/menu.php?status=tersedia&q=' . rawurlencode((string) $menuRow['nama_menu']),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $filteredMenuRes['status'] === 200 && str_contains($filteredMenuRes['body'], 'terjual'),
+        'admin/menu/menu.php displays sold quantity for ordered menus'
+    );
+
+    $editDupRes = http_request(
+        $baseUrl . '/admin/menu/edit_menu.php?id=' . $createdMenuId . '&status=tersedia&q=' . rawurlencode($dupName),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $editDupRes['status'] === 200
+            && str_contains($editDupRes['body'], 'name="return_status" value="tersedia"')
+            && str_contains($editDupRes['body'], 'name="return_q"'),
+        'edit_menu.php carries active menu filters as hidden return fields'
+    );
+    $saveDupRes = http_request(
+        $baseUrl . '/admin/menu/proses_edit.php',
+        [
+            'csrf_token' => extract_csrf($editDupRes['body'], 'edit_menu'),
+            'id_menu' => (string) $createdMenuId,
+            'nama_menu' => $dupName,
+            'deskripsi' => 'Deskripsi salinan E2E updated',
+            'harga' => '19500',
+            'id_kategori' => '1',
+            'id_toko' => (string) $storeId,
+            'is_available' => '1',
+            'return_status' => 'tersedia',
+            'return_q' => $dupName,
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $saveDupRes['status'] === 302
+            && str_contains($saveDupRes['location'], 'success=edit')
+            && str_contains($saveDupRes['location'], 'status=tersedia'),
+        'proses_edit.php preserves menu filters on redirect'
+    );
+
+    $delDupRes = http_request(
+        $baseUrl . '/admin/menu/hapus_menu.php',
+        [
+            'csrf_token' => $ownerMenuCsrf,
+            'id' => (string) $createdMenuId,
+            'return_status' => 'tersedia',
+            'return_q' => $dupName,
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $delDupRes['status'] === 302
+            && str_contains($delDupRes['location'], 'success=hapus')
+            && str_contains($delDupRes['location'], 'status=tersedia'),
+        'hapus_menu.php preserves menu filters on redirect'
+    );
+    $createdMenuId = 0;
 
     $cancelReason = 'Stok bahan habis E2E';
     $cancelOrder = http_request(
@@ -887,6 +971,29 @@ try {
         $deleteUsedStore['status'] === 302 && str_contains($deleteUsedStore['location'], 'error=used'),
         'admin/toko/hapus_toko.php refuses deleting store with linked accounts or records'
     );
+
+    if ($metodeRow) {
+        $delUsedBayar = http_request(
+            $baseUrl . '/admin/bayar/hapus_bayar.php',
+            ['csrf_token' => $usersCsrf, 'id' => (string) $metodeRow['id_metode']],
+            $adminJar
+        );
+        e2e_true(
+            $delUsedBayar['status'] === 302 && str_contains($delUsedBayar['location'], 'error=used'),
+            'admin/bayar/hapus_bayar.php blocks deleting payment method referenced by stores or orders'
+        );
+    }
+    if ($mitraRow) {
+        $delUsedMitra = http_request(
+            $baseUrl . '/admin/mitra/hapus_mitra.php',
+            ['csrf_token' => $usersCsrf, 'id' => (string) $mitraRow['id_mitra']],
+            $adminJar
+        );
+        e2e_true(
+            $delUsedMitra['status'] === 302 && str_contains($delUsedMitra['location'], 'error=used'),
+            'admin/mitra/hapus_mitra.php blocks deleting courier referenced by stores or orders'
+        );
+    }
 
     $resetRes = http_request(
         $baseUrl . '/admin/auth/proses_user.php',
