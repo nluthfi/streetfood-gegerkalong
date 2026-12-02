@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../app/config/security.php';
+
 function e2e_true(bool $condition, string $label): void
 {
     if (!$condition) {
@@ -93,6 +95,7 @@ $port = pick_free_port();
 $baseUrl = "http://127.0.0.1:{$port}";
 $serverProc = null;
 $createdOrderId = 0;
+$createdMenuId = 0;
 $createdReviewIds = [];
 $adminUserId = 0;
 $ownerUserId = 0;
@@ -224,6 +227,7 @@ try {
             && str_contains($receiptRes['body'], 'streetfood_recent_orders')
             && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
             && str_contains($receiptRes['body'], 'printReceiptBtn')
+            && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
         'customer session views order_success receipt with copy/print controls and delivery address'
@@ -249,8 +253,9 @@ try {
         $trackPost['status'] === 200
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
             && str_contains($trackPost['body'], 'toggleSelfCancelBtn')
+            && str_contains($trackPost['body'], 'reorderBtn')
             && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
-        'cek_pesanan shows initial status, self-cancel option, and delivery address'
+        'cek_pesanan shows initial status, self-cancel option, reorder button, and delivery address'
     );
 
     // Customer self-cancels unconfirmed 'baru' order, then restore to 'baru' for admin workflow checks
@@ -291,8 +296,16 @@ try {
         $adminDash['status'] === 200
             && str_contains($adminDash['body'], 'Omzet Hari Ini')
             && str_contains($adminDash['body'], 'Omzet 7 Hari')
+            && str_contains($adminDash['body'], 'Omzet Bulan Ini')
             && str_contains($adminDash['body'], 'Ringkasan Omzet 7 Hari Terakhir'),
-        'admin dashboard displays daily and 7-day revenue summary'
+        'admin dashboard displays daily, 7-day, and monthly revenue summary'
+    );
+
+    $adminStoresList = http_request($baseUrl . '/admin/toko/toko.php', null, $adminJar);
+    e2e_true(
+        $adminStoresList['status'] === 200
+            && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId),
+        'admin/toko/toko.php renders quick link to store orders'
     );
 
     $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
@@ -475,10 +488,64 @@ try {
     e2e_true(
         $ownerOrders['status'] === 200
             && str_contains($ownerOrders['body'], '#' . $createdOrderId)
+            && str_contains($ownerOrders['body'], 'order-wait-badge')
+            && str_contains($ownerOrders['body'], 'Terima &amp; Proses')
             && str_contains($ownerOrders['body'], 'https://wa.me/6281234567890'),
-        'store owner sees own store order and customer WhatsApp deep-link'
+        'store owner sees own store order, wait-time badge, quick Proses button, and customer WhatsApp deep-link'
     );
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
+
+    // Quick 1-click Terima & Proses transitions baru -> diproses
+    $quickProcessRes = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => $orderCsrf,
+            'id' => (string) $createdOrderId,
+            'status' => 'baru',
+            'quick_status' => 'diproses',
+            'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+        ],
+        $ownerJar
+    );
+    e2e_true($quickProcessRes['status'] === 302 && str_contains($quickProcessRes['location'], 'success=status'), 'quick_status=diproses updates order status');
+    $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
+    e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
+
+    // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard)
+    $copyFormRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $menuId, null, $ownerJar);
+    e2e_true(
+        $copyFormRes['status'] === 200
+            && str_contains($copyFormRes['body'], 'Duplikat Menu')
+            && str_contains($copyFormRes['body'], '(Salinan)')
+            && str_contains($copyFormRes['body'], 'name="copy_from" value="' . $menuId . '"'),
+        'tambah_menu.php?copy= prefills duplicated menu form for store owner'
+    );
+    if ($otherStoreMenuId > 0) {
+        $crossCopyRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $otherStoreMenuId, null, $ownerJar);
+        e2e_true($crossCopyRes['status'] === 302 && str_contains($crossCopyRes['location'], 'error=forbidden'), 'tambah_menu.php?copy= blocks copying another store menu');
+    }
+    $dupName = 'Salinan E2E ' . $suffix;
+    $dupCreateRes = http_request(
+        $baseUrl . '/admin/menu/proses_tambah.php',
+        [
+            'csrf_token' => extract_csrf($copyFormRes['body'], 'tambah_menu copy'),
+            'copy_from' => (string) $menuId,
+            'nama_menu' => $dupName,
+            'deskripsi' => 'Deskripsi salinan E2E',
+            'harga' => '19000',
+            'id_kategori' => '1',
+            'id_toko' => (string) $storeId,
+            'is_available' => '1',
+        ],
+        $ownerJar
+    );
+    e2e_true($dupCreateRes['status'] === 302 && str_contains($dupCreateRes['location'], 'success=tambah'), 'proses_tambah.php duplicates menu without requiring re-upload');
+    $dupMenuStmt = $db->prepare('SELECT id_menu, foto_menu FROM menu WHERE id_toko = ? AND nama_menu = ? LIMIT 1');
+    $dupMenuStmt->bind_param('is', $storeId, $dupName);
+    $dupMenuStmt->execute();
+    $dupMenuRow = $dupMenuStmt->get_result()->fetch_assoc();
+    e2e_true(!empty($dupMenuRow['id_menu']), 'duplicated menu row exists in DB');
+    $createdMenuId = (int) ($dupMenuRow['id_menu'] ?? 0);
 
     $cancelReason = 'Stok bahan habis E2E';
     $cancelOrder = http_request(
@@ -879,6 +946,18 @@ try {
         $delOrder = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');
         $delOrder->bind_param('i', $createdOrderId);
         $delOrder->execute();
+    }
+    if ($createdMenuId > 0) {
+        $selDupPhoto = $db->prepare('SELECT foto_menu FROM menu WHERE id_menu = ?');
+        $selDupPhoto->bind_param('i', $createdMenuId);
+        $selDupPhoto->execute();
+        $dupPhotoRow = $selDupPhoto->get_result()->fetch_assoc();
+        $delMenu = $db->prepare('DELETE FROM menu WHERE id_menu = ?');
+        $delMenu->bind_param('i', $createdMenuId);
+        $delMenu->execute();
+        if (!empty($dupPhotoRow['foto_menu'])) {
+            remove_local_upload(__DIR__ . '/../public/assets/images/makanan', (string) $dupPhotoRow['foto_menu']);
+        }
     }
     foreach ($createdReviewIds as $rid) {
         if ($rid > 0) {

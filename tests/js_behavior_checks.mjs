@@ -578,8 +578,16 @@ for (const rel of [
     });
     let copiedText = '';
     let printCalls = 0;
+    let navigatedHref = '';
     const successCopyBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#42' } });
     const successPrintBtn = makeElement({ id: 'printReceiptBtn' });
+    const successReorderBtn = makeElement({
+        id: 'reorderBtn',
+        dataset: {
+            storeId: '2',
+            items: JSON.stringify({ '10': { nama: 'Mie Yamin', harga: 25000, foto: '', qty: 2 } }),
+        },
+    });
 
     const successScript = extractScripts('public/order_success.php')[0]
         .replace(/<\?=\s*\(int\)\$toko\s*\?>/, '2')
@@ -591,12 +599,16 @@ for (const rel of [
     vm.runInNewContext(successScript, {
         localStorage: storage,
         setTimeout,
-        window: { print: () => { printCalls += 1; } },
+        window: {
+            print: () => { printCalls += 1; },
+            location: { set href(v) { navigatedHref = v; } },
+        },
         navigator: { clipboard: { writeText: async t => { copiedText = t; } } },
         document: {
             getElementById: id => ({
                 copyOrderCodeBtn: successCopyBtn,
                 printReceiptBtn: successPrintBtn,
+                reorderBtn: successReorderBtn,
             }[id] || null),
         },
     });
@@ -612,6 +624,9 @@ for (const rel of [
     assert.equal(successCopyBtn.textContent, 'Tersalin!');
     successPrintBtn.dispatchEvent('click');
     assert.equal(printCalls, 1);
+    successReorderBtn.dispatchEvent('click');
+    assert.equal(navigatedHref, 'page_menu.php?id_toko=2#cart');
+    assert.equal(JSON.parse(storage.getItem('streetfood_cart_toko_2'))['10'].qty, 2);
 
     const box = makeElement({ id: 'recentOrdersBox', hidden: true });
     const list = makeElement({ id: 'recentOrdersList' });
@@ -625,6 +640,13 @@ for (const rel of [
     const selfCancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
     const trackCopyBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#99' } });
     const trackPrintBtn = makeElement({ id: 'printReceiptBtn' });
+    const trackReorderBtn = makeElement({
+        id: 'reorderBtn',
+        dataset: {
+            storeId: '2',
+            items: JSON.stringify({ '10': { nama: 'Mie Yamin', harga: 25000, foto: '', qty: 3 } }),
+        },
+    });
 
     const trackScript = extractScripts('public/cek_pesanan.php')[0].replace(
         /const verifiedOrder = [\s\S]*?;/,
@@ -634,7 +656,10 @@ for (const rel of [
     vm.runInNewContext(trackScript, {
         localStorage: storage,
         setTimeout,
-        window: { print: () => { printCalls += 1; } },
+        window: {
+            print: () => { printCalls += 1; },
+            location: { set href(v) { navigatedHref = v; } },
+        },
         navigator: { clipboard: { writeText: async t => { copiedText = t; } } },
         document: {
             getElementById: id => ({
@@ -648,6 +673,7 @@ for (const rel of [
                 selfCancelForm,
                 copyOrderCodeBtn: trackCopyBtn,
                 printReceiptBtn: trackPrintBtn,
+                reorderBtn: trackReorderBtn,
             }[id] || null),
             createElement: () => makeElement(),
         },
@@ -675,6 +701,74 @@ for (const rel of [
     assert.equal(copiedText, '#99');
     trackPrintBtn.dispatchEvent('click');
     assert.equal(printCalls, 2);
+    trackReorderBtn.dispatchEvent('click');
+    assert.equal(JSON.parse(storage.getItem('streetfood_cart_toko_2'))['10'].qty, 5);
+
+    // 7b. Reorder #cart hash hydrates empty foto silently and auto-opens drawer on page_menu.php
+    const pageMenuRaw = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+    const drawerOverlay = makeElement({ id: 'cartOverlay' });
+    const drawerPanel = makeElement({ id: 'cartDrawer' });
+    const syncNoticeEl = makeElement({ id: 'cartSyncNotice', hidden: true });
+    const liveItem = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '10', nama: 'Mie Yamin', title: 'mie yamin', search: 'mie yamin', rasa: '', katId: '1', harga: '25000', foto: 'hydrated.jpg', available: '1', terlaris: '0', sold: '0', order: '0' },
+    });
+    const reorderStorage = makeStorage({
+        streetfood_cart_toko_2: JSON.stringify({
+            '10': { nama: 'Mie Yamin', harga: 25000, foto: '', qty: 5 },
+        }),
+    });
+    const pageMenuIds = {
+        cartCount: makeElement({ id: 'cartCount' }),
+        cartItems: makeElement({ id: 'cartItems' }),
+        cartTotal: makeElement({ id: 'cartTotal' }),
+        cartTotalDrawer: makeElement({ id: 'cartTotalDrawer' }),
+        cartClearBtn: makeElement({ id: 'cartClearBtn' }),
+        checkoutButton: makeElement({ id: 'checkoutButton' }),
+        cartFloat: makeElement({ id: 'cartFloat' }),
+        cartItemsList: makeElement({ id: 'cartItemsList' }),
+        cartSyncNotice: syncNoticeEl,
+        cartOverlay: drawerOverlay,
+        cartDrawer: drawerPanel,
+        'qty-10': makeElement({ id: 'qty-10' }),
+        menuFlatList: makeElement({ id: 'menuFlatList', hidden: true }),
+        menuGroupedList: makeElement({ id: 'menuGroupedList', hidden: false }),
+        emptyMenu: makeElement({ id: 'emptyMenu', hidden: true }),
+        visibleMenuCount: makeElement({ id: 'visibleMenuCount' }),
+        katNav: makeElement({ id: 'katNav' }),
+        storeFavBtn: makeElement({ id: 'storeFavBtn' }),
+        'kat-list-1': makeElement({ id: 'kat-list-1' }),
+        'kat-1': makeElement({ id: 'kat-1', classes: ['kategori-section'], dataset: { katId: '1' } }),
+    };
+    vm.runInNewContext(pageMenuRaw, {
+        localStorage: reorderStorage,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', hash: '#cart' },
+            history: { replaceState() {} },
+            addEventListener() {},
+        },
+        document: {
+            getElementById: id => pageMenuIds[id] || null,
+            querySelector: sel => (sel === '.menu-item[data-id="10"]' ? liveItem : null),
+            querySelectorAll: sel => (sel === '.menu-item' ? [liveItem] : []),
+            addEventListener() {},
+        },
+    });
+    assert.equal(drawerOverlay.classList.contains('show'), true);
+    assert.equal(drawerPanel.classList.contains('show'), true);
+    assert.equal(syncNoticeEl.hidden, true);
+    assert.equal(JSON.parse(reorderStorage.getItem('streetfood_cart_toko_2'))['10'].foto, 'hydrated.jpg');
 
     clearBtn.dispatchEvent('click');
     assert.equal(storage.getItem('streetfood_recent_orders'), null);

@@ -241,4 +241,15 @@ $waCancelMsg = format_order_whatsapp_message(
 );
 check_true(str_contains($waCancelMsg, 'Dibatalkan') && str_contains($waCancelMsg, 'Stok habis'), 'format_order_whatsapp_message includes cancellation reason');
 
+// Reorder cart payload sanitization
+$reorderPayload = build_reorder_items_payload([
+    ['id_menu' => 10, 'nama_menu' => 'Mie Yamin', 'harga_satuan' => 25000, 'jumlah' => 2],
+    ['id_menu' => 10, 'nama_menu' => 'Mie Yamin', 'harga_satuan' => 25000, 'jumlah' => 98],
+    ['id_menu' => null, 'nama_menu' => 'Menu Dihapus', 'harga_satuan' => 10000, 'jumlah' => 1],
+    ['id_menu' => 15, 'nama_menu' => 'Gratis Invalid', 'harga_satuan' => 5000, 'jumlah' => 0],
+]);
+check_true(count($reorderPayload) === 1, 'build_reorder_items_payload filters invalid menu ids and zero qty');
+check_true(($reorderPayload[10]['qty'] ?? 0) === 99, 'build_reorder_items_payload merges duplicate menu rows capped at 99');
+check_true(($reorderPayload[10]['harga'] ?? 0) === 25000 && ($reorderPayload[10]['foto'] ?? null) === '', 'build_reorder_items_payload preserves price and empty foto');
+
 echo "All security and validation checks passed.\n";
