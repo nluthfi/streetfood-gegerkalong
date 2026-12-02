@@ -65,6 +65,7 @@ $toko = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $totalAllToko = (int) ($koneksi->query('SELECT COUNT(*) AS cnt FROM toko')->fetch_assoc()['cnt'] ?? 0);
 
 $menuCounts = [];
+$orderCounts = [];
 $mitraByToko = [];
 $metodeByToko = [];
 if ($toko) {
@@ -77,6 +78,13 @@ if ($toko) {
     $menuCountStmt->execute();
     foreach ($menuCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $menuCounts[(int) $row['id_toko']] = (int) $row['cnt'];
+    }
+
+    $orderCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM pesanan WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+    $orderCountStmt->bind_param($idTypes, ...$tokoIds);
+    $orderCountStmt->execute();
+    foreach ($orderCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $orderCounts[(int) $row['id_toko']] = (int) $row['cnt'];
     }
 
     $mitraStmt = $koneksi->prepare(
@@ -171,7 +179,7 @@ include '../../app/views/layout/sidebar.php';
                             <th>Nama Toko</th>
                             <th>Jam Operasional</th>
                             <th>Status Halal</th>
-                            <th>Menu</th>
+                            <th>Menu &amp; Pesanan</th>
                             <th>Detail</th>
                             <th>Aksi</th>
                         </tr>
@@ -184,6 +192,7 @@ include '../../app/views/layout/sidebar.php';
                             $jamTutup = $row['jam_tutup'] ? substr((string) $row['jam_tutup'], 0, 5) : '-';
                             $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
                             $menuCount = $menuCounts[$tid] ?? 0;
+                            $orderCount = $orderCounts[$tid] ?? 0;
                         ?>
                         <tr>
                             <td><?= $offset + $idx + 1 ?></td>
@@ -220,9 +229,14 @@ include '../../app/views/layout/sidebar.php';
                                 <span class="badge <?= e($halalInfo['badge']) ?>"><?= e($halalInfo['label']) ?></span>
                             </td>
                             <td>
-                                <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat menu toko ini">
-                                    <?= number_format($menuCount) ?> menu
-                                </a>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat menu toko ini">
+                                        <?= number_format($menuCount) ?> menu
+                                    </a>
+                                    <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat pesanan toko ini">
+                                        <?= number_format($orderCount) ?> pesanan
+                                    </a>
+                                </div>
                             </td>
                             <td>
                                 <button type="button" class="btn btn-detail" data-bs-toggle="modal" data-bs-target="#detail<?= $tid ?>">

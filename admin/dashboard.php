@@ -17,8 +17,11 @@ $storeJamTutup = '';
 
 $todayYmd = date('Y-m-d');
 $weekStartYmd = date('Y-m-d', strtotime('-6 days'));
+$monthStartYmd = date('Y-m-01');
 $todayStart = $todayYmd . ' 00:00:00';
 $weekStart = $weekStartYmd . ' 00:00:00';
+$monthStart = $monthStartYmd . ' 00:00:00';
+$prevMonthStart = date('Y-m-01 00:00:00', strtotime('first day of last month'));
 
 if ($storeScopeId !== null) {
     $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
@@ -65,17 +68,25 @@ $orderStmt = $koneksi->prepare("
         COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS today_orders,
         COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS today_revenue,
         COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS week_orders,
-        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS week_revenue
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS week_revenue,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS month_orders,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS month_revenue,
+        COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND tanggal_pesanan < ? AND status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS prev_month_revenue
     FROM pesanan
     {$scopeWhere}
 ");
 if ($storeScopeId !== null) {
-    $orderStmt->bind_param('ssssi', $todayStart, $todayStart, $weekStart, $weekStart, $storeScopeId);
+    $orderStmt->bind_param('ssssssssi', $todayStart, $todayStart, $weekStart, $weekStart, $monthStart, $monthStart, $prevMonthStart, $monthStart, $storeScopeId);
 } else {
-    $orderStmt->bind_param('ssss', $todayStart, $todayStart, $weekStart, $weekStart);
+    $orderStmt->bind_param('ssssssss', $todayStart, $todayStart, $weekStart, $weekStart, $monthStart, $monthStart, $prevMonthStart, $monthStart);
 }
 $orderStmt->execute();
 $orderStats = $orderStmt->get_result()->fetch_assoc();
+$monthRev = (int) ($orderStats['month_revenue'] ?? 0);
+$prevMonthRev = (int) ($orderStats['prev_month_revenue'] ?? 0);
+$monthOrders = (int) ($orderStats['month_orders'] ?? 0);
+$monthAvg = $monthOrders > 0 ? (int) round($monthRev / $monthOrders) : 0;
+$monthDeltaPct = $prevMonthRev > 0 ? (int) round((($monthRev - $prevMonthRev) / $prevMonthRev) * 100) : null;
 
 $dailyStmt = $koneksi->prepare("
     SELECT DATE(tanggal_pesanan) AS hari,
@@ -277,6 +288,24 @@ $errorMessages = [
                 <i class="fa-solid fa-sack-dollar" aria-hidden="true"></i>
             </div>
         </article>
+
+        <a href="<?= app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd])) ?>" class="dashboard-card dashboard-card-link">
+            <div>
+                <h6>Omzet Bulan Ini</h6>
+                <h3>Rp <?= number_format($monthRev, 0, ',', '.') ?></h3>
+                <span class="dashboard-card-sub">
+                    <?= number_format($monthOrders) ?> pesanan · rata-rata Rp <?= number_format($monthAvg, 0, ',', '.') ?>
+                    <?php if ($monthDeltaPct !== null): ?>
+                    <span class="delta-pill <?= $monthDeltaPct > 0 ? 'delta-up' : ($monthDeltaPct < 0 ? 'delta-down' : 'delta-flat') ?>">
+                        <?= ($monthDeltaPct > 0 ? '+' : '') . $monthDeltaPct ?>% vs bln lalu
+                    </span>
+                    <?php endif; ?>
+                </span>
+            </div>
+            <div class="card-icon">
+                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+            </div>
+        </a>
 
         <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
