@@ -13,6 +13,49 @@ if ($storeScopeId !== null) {
     $preselectedToko = $storeScopeId;
 }
 
+$copyId = filter_input(INPUT_GET, 'copy', FILTER_VALIDATE_INT);
+$copyMenu = null;
+$prefillNama = '';
+$prefillFoto = '';
+$prefillDeskripsi = '';
+$prefillHarga = '';
+$prefillKategori = 0;
+$prefillAvailable = true;
+$prefillRasa = [];
+
+if ($copyId && $copyId > 0) {
+    $copyStmt = $koneksi->prepare('SELECT * FROM menu WHERE id_menu = ? LIMIT 1');
+    $copyStmt->bind_param('i', $copyId);
+    $copyStmt->execute();
+    $copyMenu = $copyStmt->get_result()->fetch_assoc();
+    if (!$copyMenu) {
+        header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+        exit;
+    }
+    if (!can_access_store((int) $copyMenu['id_toko'])) {
+        header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
+        exit;
+    }
+
+    $baseName = trim((string) ($copyMenu['nama_menu'] ?? ''));
+    $prefillNama = mb_substr($baseName . ' (Salinan)', 0, 255, 'UTF-8');
+    $prefillFoto = (string) ($copyMenu['foto_menu'] ?? '');
+    $prefillDeskripsi = trim((string) ($copyMenu['deskripsi'] ?? ''));
+    $prefillHarga = (int) ($copyMenu['harga'] ?? 0);
+    $prefillKategori = (int) ($copyMenu['id_kategori'] ?? 0);
+    $prefillAvailable = (int) ($copyMenu['is_available'] ?? 1) === 1;
+    if ($storeScopeId === null) {
+        $preselectedToko = (int) ($copyMenu['id_toko'] ?? 0);
+    }
+
+    $rasaStmt = $koneksi->prepare('SELECT id_rasa FROM menu_rasa WHERE id_menu = ?');
+    $rasaStmt->bind_param('i', $copyId);
+    $rasaStmt->execute();
+    foreach ($rasaStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $rr) {
+        $prefillRasa[] = (int) $rr['id_rasa'];
+    }
+}
+
 $kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');
 if ($storeScopeId !== null) {
     $tokoStmt = $koneksi->prepare('SELECT id_toko, nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
@@ -32,31 +75,40 @@ include '../../app/views/layout/sidebar.php';
     <div class="form-page">
         <div class="form-card">
             <div class="form-title">
-                <h2>Tambah Menu</h2>
-                <p>Tambahkan menu street food baru</p>
+                <h2><?= $copyMenu ? 'Duplikat Menu' : 'Tambah Menu' ?></h2>
+                <p><?= $copyMenu ? 'Menyalin detail dari menu yang dipilih (unggah foto baru jika ingin mengganti)' : 'Tambahkan menu street food baru' ?></p>
             </div>
 
             <form action="proses_tambah.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
+                <?php if ($copyMenu): ?>
+                <input type="hidden" name="copy_from" value="<?= (int) $copyMenu['id_menu'] ?>">
+                <?php endif; ?>
 
                 <div class="mb-3">
                     <label for="nama_menu" class="form-label">Nama Menu</label>
                     <input type="text" id="nama_menu" name="nama_menu" class="form-control"
-                        maxlength="255" placeholder="Masukkan nama menu" required>
+                        maxlength="255" value="<?= e($prefillNama) ?>" placeholder="Masukkan nama menu" required>
                 </div>
 
-                <?php render_image_upload_field('foto_menu', 'Pilih Foto Menu', 'Preview Foto Menu', null, 'makanan', 'Preview Foto Menu', 'fa-utensils', true, false); ?>
+                <?php
+                if ($copyMenu) {
+                    render_image_upload_field('foto_menu', 'Ganti Foto Menu (opsional)', 'Foto Menu Salinan', $prefillFoto, 'makanan', $prefillNama, 'fa-utensils', false, false);
+                } else {
+                    render_image_upload_field('foto_menu', 'Pilih Foto Menu', 'Preview Foto Menu', null, 'makanan', 'Preview Foto Menu', 'fa-utensils', true, false);
+                }
+                ?>
 
                 <div class="mb-3">
                     <label for="deskripsi" class="form-label">Deskripsi</label>
                     <textarea id="deskripsi" name="deskripsi" class="form-control" rows="3"
-                        maxlength="5000" placeholder="Jelaskan komposisi atau keunggulan menu" required></textarea>
+                        maxlength="5000" placeholder="Jelaskan komposisi atau keunggulan menu" required><?= e($prefillDeskripsi) ?></textarea>
                 </div>
 
                 <div class="mb-3">
                     <label for="harga" class="form-label">Harga (Rp)</label>
                     <input type="number" id="harga" name="harga" class="form-control"
-                        min="100" max="10000000" placeholder="Contoh: 15000" required>
+                        min="100" max="10000000" value="<?= $prefillHarga !== '' ? (int) $prefillHarga : '' ?>" placeholder="Contoh: 15000" required>
                 </div>
 
                 <div class="mb-3">
@@ -64,7 +116,8 @@ include '../../app/views/layout/sidebar.php';
                     <div class="checkbox-container">
                         <?php while ($r = mysqli_fetch_assoc($all_rasa)): ?>
                         <label class="checkbox-card">
-                            <input type="checkbox" name="rasa[]" value="<?= (int) $r['id_rasa'] ?>">
+                            <input type="checkbox" name="rasa[]" value="<?= (int) $r['id_rasa'] ?>"
+                                <?= in_array((int) $r['id_rasa'], $prefillRasa, true) ? 'checked' : '' ?>>
                             <span><?= e(ucfirst($r['nama_rasa'])) ?></span>
                         </label>
                         <?php endwhile; ?>
@@ -76,7 +129,8 @@ include '../../app/views/layout/sidebar.php';
                     <select id="id_kategori" name="id_kategori" class="form-select" required>
                         <option value="">-- Pilih Kategori --</option>
                         <?php while ($k = mysqli_fetch_assoc($kategori)): ?>
-                        <option value="<?= (int) $k['id_kategori'] ?>">
+                        <option value="<?= (int) $k['id_kategori'] ?>"
+                            <?= $prefillKategori === (int) $k['id_kategori'] ? 'selected' : '' ?>>
                             <?= e($k['kategori_makanan']) ?>
                         </option>
                         <?php endwhile; ?>
@@ -101,7 +155,7 @@ include '../../app/views/layout/sidebar.php';
 
                 <div class="mb-4">
                     <label class="checkbox-card">
-                        <input type="checkbox" name="is_available" value="1" checked>
+                        <input type="checkbox" name="is_available" value="1" <?= $prefillAvailable ? 'checked' : '' ?>>
                         <span>Menu tersedia untuk dipesan</span>
                     </label>
                 </div>

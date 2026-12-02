@@ -288,6 +288,9 @@ include '../../app/views/layout/sidebar.php';
                                 <a href="edit_menu.php?id=<?= $mid ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_menu']) ?>">
                                     <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 </a>
+                                <a href="tambah_menu.php?copy=<?= $mid ?>" class="btn-action copy" title="Duplikat menu" aria-label="Duplikat <?= e($row['nama_menu']) ?>">
+                                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                </a>
                                 <form action="hapus_menu.php" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus data ini?')">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $mid ?>">

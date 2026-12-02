@@ -19,7 +19,40 @@ try {
     assert_existing_ids($koneksi, 'toko', 'id_toko', [$toko], 'Toko');
     assert_existing_ids($koneksi, 'rasa', 'id_rasa', $rasa, 'Rasa');
 
-    $uploaded = upload_image($_FILES['foto_menu'] ?? [], '../../public/assets/images/makanan');
+    $uploadDir = '../../public/assets/images/makanan';
+    $copyFrom = filter_input(INPUT_POST, 'copy_from', FILTER_VALIDATE_INT);
+    $uploaded = optional_upload_image('foto_menu', $uploadDir);
+
+    if ($uploaded === null) {
+        if ($copyFrom && $copyFrom > 0) {
+            $srcStmt = $koneksi->prepare('SELECT id_toko, foto_menu FROM menu WHERE id_menu = ? LIMIT 1');
+            $srcStmt->bind_param('i', $copyFrom);
+            $srcStmt->execute();
+            $srcRow = $srcStmt->get_result()->fetch_assoc();
+            if (!$srcRow) {
+                throw new InvalidArgumentException('Menu sumber salinan tidak ditemukan.');
+            }
+            if (!can_access_store((int) $srcRow['id_toko'])) {
+                http_response_code(403);
+                exit('Akses ditolak.');
+            }
+            $srcFoto = trim((string) ($srcRow['foto_menu'] ?? ''));
+            if ($srcFoto === '' || preg_match('/^https?:\/\//i', $srcFoto)) {
+                $uploaded = $srcFoto;
+            } else {
+                $srcPath = $uploadDir . DIRECTORY_SEPARATOR . basename($srcFoto);
+                $ext = strtolower(pathinfo($srcPath, PATHINFO_EXTENSION));
+                if (is_file($srcPath) && in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $newFilename = bin2hex(random_bytes(16)) . '.' . $ext;
+                    $uploaded = copy($srcPath, $uploadDir . DIRECTORY_SEPARATOR . $newFilename) ? $newFilename : '';
+                } else {
+                    $uploaded = '';
+                }
+            }
+        } else {
+            $uploaded = upload_image($_FILES['foto_menu'] ?? [], $uploadDir);
+        }
+    }
 
     mysqli_begin_transaction($koneksi);
     $inTransaction = true;
