@@ -233,7 +233,7 @@ include '../../app/views/layout/sidebar.php';
                 </select>
             </div>
             <div class="flex-grow-1" style="min-width: 210px;">
-                <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, atau toko..." aria-label="Kata kunci pesanan">
+                <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, menu, atau toko..." aria-label="Kata kunci pesanan">
             </div>
             <div>
                 <label for="filterDari" class="form-label small text-muted mb-1">Dari</label>

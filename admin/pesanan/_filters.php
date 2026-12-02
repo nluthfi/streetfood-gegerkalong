@@ -62,21 +62,24 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $cleanId = ltrim($keyword, '#');
         $idMatch = ctype_digit($cleanId) ? (int) $cleanId : 0;
         $like = "%{$keyword}%";
+        $menuExistsSql = 'EXISTS (SELECT 1 FROM detail_pesanan dpq WHERE dpq.id_pesanan = p.id_pesanan AND dpq.nama_menu LIKE ?)';
         if ($idMatch > 0) {
-            $where[] = '(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ?)';
+            $where[] = "(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ? OR {$menuExistsSql})";
             $params[] = $idMatch;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
-            $types .= 'issss';
+            $params[] = $like;
+            $types .= 'isssss';
         } else {
-            $where[] = '(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ?)';
+            $where[] = "(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ? OR {$menuExistsSql})";
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
-            $types .= 'ssss';
+            $params[] = $like;
+            $types .= 'sssss';
         }
     }
 

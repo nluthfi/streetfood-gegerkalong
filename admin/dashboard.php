@@ -404,9 +404,10 @@ $errorMessages = [
                 <tbody>
                     <?php foreach ($recentOrders as $order):
                         $meta = $statusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru'];
+                        $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . (int) $order['id_pesanan']]));
                     ?>
                     <tr>
-                        <td>#<?= (int) $order['id_pesanan'] ?></td>
+                        <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= (int) $order['id_pesanan'] ?></a></td>
                         <td><?= e($order['nama_toko']) ?></td>
                         <td>
                             <?= e($order['nama_pemesan']) ?><br>
