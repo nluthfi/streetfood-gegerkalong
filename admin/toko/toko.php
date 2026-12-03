@@ -330,7 +330,26 @@ include '../../app/views/layout/sidebar.php';
 
                 <div class="detail-item">
                     <span class="detail-label">Nomor Telepon</span>
-                    <span class="detail-value"><?= e($row['no_telepon'] ?: '-') ?></span>
+                    <?php
+                    $storePhone = trim((string) ($row['no_telepon'] ?? ''));
+                    $cleanTel = preg_replace('/[^0-9+]/', '', $storePhone);
+                    $storeWaUrl = whatsapp_url(
+                        $storePhone,
+                        "Halo *{$row['nama_toko']}*, kami dari tim admin Street Food Gegerkalong."
+                    );
+                    ?>
+                    <span class="detail-value d-inline-flex align-items-center gap-2 flex-wrap">
+                        <?php if ($cleanTel !== ''): ?>
+                        <a href="<?= e('tel:' . $cleanTel) ?>" class="review-store-link"><?= e($storePhone) ?></a>
+                        <?php else: ?>
+                        <span>-</span>
+                        <?php endif; ?>
+                        <?php if ($storeWaUrl !== null): ?>
+                        <a href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA
+                        </a>
+                        <?php endif; ?>
+                    </span>
                 </div>
 
                 <div class="detail-item">
