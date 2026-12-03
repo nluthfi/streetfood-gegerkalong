@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Refactor:** Satukan markup paginasi tabel admin melalui `render_admin_pagination()` di `app/views/layout/alerts.php` untuk `admin/pesanan/pesanan.php`, `admin/toko/toko.php`, `admin/menu/menu.php`, dan `admin/ulasan/ulasan.php`.
+- **Feat:** Jadikan kartu metrik utama dan tombol CTA `Kelola Pesanan (N Baru)` di `admin/dashboard.php` sebagai tautan langsung ke daftar pesanan/master data terfilter, serta tambahkan tautan `tel:` dan **Chat WA** pada modal detail toko di `admin/toko/toko.php`.
+- **Feat:** Tambahkan tombol cepat **Reset Filter** (`#btnMenuQuickReset`) dan autofill `#nama_pengulas` dari profil pelanggan (`localStorage`) di `public/page_menu.php`, serta CTA **Beri Ulasan** saat status `selesai` dan auto-refresh 30 detik (khusus `GET` dengan tombol **Jeda/Lanjutkan**) di `public/cek_pesanan.php`.
+- **Style:** Tambahkan styling `.track-btn-review`, `.track-auto-refresh`, dan `.track-auto-refresh-btn` di `public/assets/css/style.css` serta perbarui cache-busting CSS ke `?v=20261203c`.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/js_behavior_checks.mjs`, dan `tests/http_e2e_checks.php` untuk memverifikasi `render_admin_pagination()`, deep-link dashboard, kontak WhatsApp toko, `#btnMenuQuickReset`, autofill pengulas, CTA **Beri Ulasan**, serta kontrol auto-refresh `cek_pesanan.php`.
 - **Feat:** Tambahkan filter saluran pengiriman `mitra=courier` (`Semua Mitra Kurir`, `p.id_mitra IS NOT NULL`) di `admin/pesanan/_filters.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/update_status.php`, dan `admin/dashboard.php` (sekaligus diterapkan di `admin/pesanan/export_csv.php`).
 - **Feat:** Tambahkan filter status operasional toko (`aktif`/`tutup`) beserta ringkasan jumlah toko aktif dan tutup sementara di `admin/toko/toko.php` serta preservasi `return_status` di `admin/toko/toggle_pause.php`.
 - **Feat:** Tambahkan tab ringkasan ketersediaan menu (`Semua`, `Tersedia`, `Habis`) dengan jumlah item di `admin/menu/menu.php`.
