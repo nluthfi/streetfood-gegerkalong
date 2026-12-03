@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/security.php';
+require_once __DIR__ . '/../app/views/layout/alerts.php';
 require_once __DIR__ . '/../admin/pesanan/_filters.php';
 require_once __DIR__ . '/../admin/menu/_filters.php';
 
@@ -279,6 +280,21 @@ $scopedRet = menu_return_params([
 check_true(
     $scopedRet === ['status' => 'tersedia'],
     'menu_return_params drops toko for scoped owners and omits page 1'
+);
+
+ob_start();
+render_admin_pagination(1, 1, static fn(int $p): string => "menu.php?page={$p}");
+$singlePageNav = ob_get_clean();
+check_true($singlePageNav === '', 'render_admin_pagination outputs nothing when totalPages <= 1');
+
+ob_start();
+render_admin_pagination(2, 3, static fn(int $p): string => "pesanan.php?page={$p}&q=a&b", 'Navigasi uji');
+$multiPageNav = ob_get_clean();
+check_true(
+    str_contains($multiPageNav, 'aria-label="Navigasi uji"')
+        && str_contains($multiPageNav, '<li class="page-item active"><a class="page-link" href="pesanan.php?page=2&amp;q=a&amp;b">2</a></li>')
+        && str_contains($multiPageNav, 'pesanan.php?page=3&amp;q=a&amp;b'),
+    'render_admin_pagination renders escaped links and marks active page'
 );
 
 echo "All security and validation checks passed.\n";

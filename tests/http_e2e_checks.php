@@ -241,8 +241,9 @@ try {
     e2e_true(
         $sameSessionTrack['status'] === 200
             && str_contains($sameSessionTrack['body'], 'Menunggu Konfirmasi')
-            && str_contains($sameSessionTrack['body'], 'Pelanggan E2E'),
-        'cek_pesanan auto-loads order tracking for same customer session'
+            && str_contains($sameSessionTrack['body'], 'Pelanggan E2E')
+            && str_contains($sameSessionTrack['body'], 'id="trackAutoRefreshBar"'),
+        'cek_pesanan auto-loads order tracking with auto-refresh bar for same customer session'
     );
 
     $anonPrefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -338,15 +339,19 @@ try {
             && str_contains($adminDash['body'], 'Omzet Hari Ini')
             && str_contains($adminDash['body'], 'Omzet 7 Hari')
             && str_contains($adminDash['body'], 'Omzet Bulan Ini')
-            && str_contains($adminDash['body'], 'Ringkasan Omzet 7 Hari Terakhir'),
-        'admin dashboard displays daily, 7-day, and monthly revenue summary'
+            && str_contains($adminDash['body'], 'Ringkasan Omzet 7 Hari Terakhir')
+            && str_contains($adminDash['body'], 'admin/pesanan/pesanan.php?status=baru')
+            && str_contains($adminDash['body'], 'admin/toko/toko.php')
+            && str_contains($adminDash['body'], 'admin/menu/menu.php'),
+        'admin dashboard displays daily, 7-day, and monthly revenue summary with actionable metric links'
     );
 
     $adminStoresList = http_request($baseUrl . '/admin/toko/toko.php', null, $adminJar);
     e2e_true(
         $adminStoresList['status'] === 200
-            && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId),
-        'admin/toko/toko.php renders quick link to store orders'
+            && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
+            && str_contains($adminStoresList['body'], 'https://wa.me/'),
+        'admin/toko/toko.php renders quick link to store orders and store WhatsApp contact'
     );
 
     $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
@@ -925,7 +930,14 @@ try {
             ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
             $anonJar
         );
-        e2e_true($trackDone['status'] === 200 && str_contains($trackDone['body'], 'Selesai'), 'cek_pesanan reflects courier-confirmed Selesai status');
+        e2e_true(
+            $trackDone['status'] === 200
+                && str_contains($trackDone['body'], 'Selesai')
+                && str_contains($trackDone['body'], 'page_menu.php?id_toko=' . $storeId . '#reviews')
+                && str_contains($trackDone['body'], 'Beri Ulasan')
+                && !str_contains($trackDone['body'], 'id="trackAutoRefreshBar"'),
+            'cek_pesanan reflects Selesai status with Beri Ulasan CTA and no auto-refresh'
+        );
 
         $mitraFilterOrders = http_request(
             $baseUrl . '/admin/pesanan/pesanan.php?mitra=' . rawurlencode($assignedMitraId) . '&q=' . rawurlencode('#' . $createdOrderId),

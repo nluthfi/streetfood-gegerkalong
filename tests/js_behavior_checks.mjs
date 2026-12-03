@@ -188,10 +188,12 @@ for (const rel of [
         katNav: makeElement({ id: 'katNav' }),
         searchMenuInput: makeElement({ id: 'searchMenuInput' }),
         searchMenuClear: makeElement({ id: 'searchMenuClear' }),
+        btnMenuQuickReset: makeElement({ id: 'btnMenuQuickReset', hidden: true }),
         menuSortSelect: makeElement({ id: 'menuSortSelect' }),
         chipTerlaris: makeElement({ id: 'chipTerlaris' }),
         chipTersedia: makeElement({ id: 'chipTersedia' }),
         storeFavBtn: makeElement({ id: 'storeFavBtn' }),
+        nama_pengulas: makeElement({ id: 'nama_pengulas', value: '' }),
         reviewsList,
         reviewRatingFilter: makeElement({ id: 'reviewRatingFilter', value: '0' }),
         reviewSortSelect: makeElement({ id: 'reviewSortSelect', value: 'newest' }),
@@ -210,6 +212,7 @@ for (const rel of [
             '10': { nama: 'Mie Yamin Lama', harga: 20000, foto: 'a.jpg', qty: 2 },
             '12': { nama: 'Es Habis', harga: 8000, foto: '', qty: 1 },
         }),
+        streetfood_customer_profile: JSON.stringify({ nama: 'Siti Pelanggan' }),
     });
 
     const docListeners = {};
@@ -279,8 +282,12 @@ for (const rel of [
     assert.equal(katNavAllBadge.hidden, true);
     assert.equal(katNav1Badge.hidden, true);
 
+    assert.equal(ids.nama_pengulas.value, 'Siti Pelanggan');
+    assert.equal(ids.btnMenuQuickReset.hidden, true);
+
     // Filtering by rasa + sorting switches to flatList in ascending price order, then reset restores grouped
     ctx.selectRasa('berkuah');
+    assert.equal(ids.btnMenuQuickReset.hidden, false);
     assert.equal(ids.visibleMenuCount.textContent, '1');
     assert.equal(item1.hidden, true);
     assert.equal(item2.hidden, false);
@@ -310,6 +317,7 @@ for (const rel of [
     assert.deepEqual(JSON.parse(storage.getItem('streetfood_favorite_stores')), ['2']);
 
     ctx.resetMenuFilters();
+    assert.equal(ids.btnMenuQuickReset.hidden, true);
     assert.equal(ids.chipTerlaris.classList.contains('active'), false);
     assert.equal(ids.chipTersedia.classList.contains('active'), false);
     assert.equal(ids.menuGroupedList.hidden, false);
@@ -692,15 +700,30 @@ for (const rel of [
             items: JSON.stringify({ '10': { nama: 'Mie Yamin', harga: 25000, foto: '', qty: 3 } }),
         },
     });
+    const autoRefreshBar = makeElement({ id: 'trackAutoRefreshBar', dataset: { orderId: '99' } });
+    const autoRefreshText = makeElement({ id: 'trackAutoRefreshText', textContent: 'Memperbarui status otomatis dalam 30 dtk' });
+    const autoRefreshBtn = makeElement({ id: 'toggleAutoRefreshBtn', textContent: 'Jeda' });
 
     const trackScript = extractScripts('public/cek_pesanan.php')[0].replace(
         /const verifiedOrder = [\s\S]*?;/,
         'const verifiedOrder = { id: 99, toko: "Warung Lain", total: 18000, created_at: "01 Dec 2026, 17:05" };'
     );
 
+    let scheduledRefreshCount = 0;
+    let clearedRefreshCount = 0;
     vm.runInNewContext(trackScript + '\n' + receiptJs, {
         localStorage: storage,
-        setTimeout,
+        setTimeout: (fn, ms) => {
+            if (ms === 30000) {
+                scheduledRefreshCount += 1;
+                return scheduledRefreshCount;
+            }
+            return setTimeout(fn, ms);
+        },
+        clearTimeout: (id) => {
+            if (typeof id === 'number') clearedRefreshCount += 1;
+            else clearTimeout(id);
+        },
         window: {
             print: () => { printCalls += 1; },
             location: { set href(v) { navigatedHref = v; } },
@@ -719,10 +742,22 @@ for (const rel of [
                 copyOrderCodeBtn: trackCopyBtn,
                 printReceiptBtn: trackPrintBtn,
                 reorderBtn: trackReorderBtn,
+                trackAutoRefreshBar: autoRefreshBar,
+                trackAutoRefreshText: autoRefreshText,
+                toggleAutoRefreshBtn: autoRefreshBtn,
             }[id] || null),
             createElement: () => makeElement(),
         },
     });
+
+    assert.equal(scheduledRefreshCount, 1);
+    autoRefreshBtn.dispatchEvent('click');
+    assert.equal(autoRefreshBtn.textContent, 'Lanjutkan');
+    assert.equal(autoRefreshText.textContent, 'Pembaruan otomatis dijeda');
+    assert.ok(clearedRefreshCount >= 1);
+    autoRefreshBtn.dispatchEvent('click');
+    assert.equal(autoRefreshBtn.textContent, 'Jeda');
+    assert.equal(scheduledRefreshCount, 2);
 
     assert.equal(box.hidden, false);
     assert.equal(phoneInput.value, '081277766655');
