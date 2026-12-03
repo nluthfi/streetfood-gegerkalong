@@ -68,7 +68,7 @@ try {
     if (in_array($returnStatus, $allowedStatuses, true)) {
         $query['status'] = $returnStatus;
     }
-    if ($returnMitra === 'direct' || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
+    if (in_array($returnMitra, ['direct', 'courier'], true) || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
         $query['mitra'] = $returnMitra;
     }
     if ($returnBayar === 'none' || ($returnBayar !== '' && ctype_digit($returnBayar) && (int) $returnBayar > 0)) {

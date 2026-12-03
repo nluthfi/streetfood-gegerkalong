@@ -16,8 +16,8 @@ function build_order_filters(?int $storeScopeId, array $query): array
     $effectiveStoreId = $storeScopeId ?? ($tokoFilter > 0 ? $tokoFilter : null);
     $rawMitra = trim((string) ($query['mitra'] ?? ''));
     $mitraFilter = '';
-    if ($rawMitra === 'direct') {
-        $mitraFilter = 'direct';
+    if ($rawMitra === 'direct' || $rawMitra === 'courier') {
+        $mitraFilter = $rawMitra;
     } elseif ($rawMitra !== '' && ctype_digit($rawMitra) && (int) $rawMitra > 0) {
         $mitraFilter = (string) (int) $rawMitra;
     }
@@ -50,6 +50,8 @@ function build_order_filters(?int $storeScopeId, array $query): array
     }
     if ($mitraFilter === 'direct') {
         $where[] = 'p.id_mitra IS NULL';
+    } elseif ($mitraFilter === 'courier') {
+        $where[] = 'p.id_mitra IS NOT NULL';
     } elseif ($mitraFilter !== '') {
         $where[] = 'p.id_mitra = ?';
         $params[] = (int) $mitraFilter;

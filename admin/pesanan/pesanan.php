@@ -206,13 +206,10 @@ include '../../app/views/layout/sidebar.php';
             <?php if ($channelSummary): ?>
             <span class="order-items-summary-label ms-1">Pengiriman:</span>
             <?php foreach ($channelSummary as $chRow):
-                if ($chRow['channel_key'] === 'direct') {
-                    $chHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['mitra' => 'direct']));
-                } else {
-                    $chArgs = $activeQuery;
-                    unset($chArgs['mitra']);
-                    $chHref = 'pesanan.php' . ($chArgs ? '?' . http_build_query($chArgs) : '');
-                }
+                $chArgs = array_merge($activeQuery, [
+                    'mitra' => $chRow['channel_key'] === 'direct' ? 'direct' : 'courier',
+                ]);
+                $chHref = 'pesanan.php?' . http_build_query($chArgs);
             ?>
             <a href="<?= e($chHref) ?>" class="usage-pill text-decoration-none">
                 <?= e($chRow['label']) ?> · <?= number_format((int) $chRow['order_count']) ?>
@@ -263,6 +260,7 @@ include '../../app/views/layout/sidebar.php';
                 <select id="filterMitra" name="mitra" class="form-select" style="max-width: 190px;" aria-label="Filter berdasarkan mitra pengiriman">
                     <option value="">Semua Pengiriman</option>
                     <option value="direct"<?= $mitraFilter === 'direct' ? ' selected' : '' ?>>Ambil Langsung</option>
+                    <option value="courier"<?= $mitraFilter === 'courier' ? ' selected' : '' ?>>Semua Mitra Kurir</option>
                     <?php foreach ($allMitra as $m): ?>
                     <option value="<?= (int) $m['id_mitra'] ?>"<?= $mitraFilter === (string) (int) $m['id_mitra'] ? ' selected' : '' ?>>
                         <?= e($m['nama_mitra']) ?>

@@ -622,10 +622,11 @@ $errorMessages = [
                         </thead>
                         <tbody>
                             <?php foreach ($monthChannelSummary as $chRow):
-                                $chQuery = ['dari' => $monthStartYmd, 'sampai' => $todayYmd];
-                                if ($chRow['channel_key'] === 'direct') {
-                                    $chQuery['mitra'] = 'direct';
-                                }
+                                $chQuery = [
+                                    'dari' => $monthStartYmd,
+                                    'sampai' => $todayYmd,
+                                    'mitra' => $chRow['channel_key'] === 'direct' ? 'direct' : 'courier',
+                                ];
                                 $chHref = app_url('admin/pesanan/pesanan.php?' . http_build_query($chQuery));
                             ?>
                             <tr>
