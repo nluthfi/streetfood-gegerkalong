@@ -188,8 +188,7 @@ include '../../app/views/layout/sidebar.php';
                     <tbody>
                         <?php foreach ($toko as $idx => $row):
                             $tid = (int) $row['id_toko'];
-                            $jamBuka = $row['jam_buka'] ? substr((string) $row['jam_buka'], 0, 5) : '-';
-                            $jamTutup = $row['jam_tutup'] ? substr((string) $row['jam_tutup'], 0, 5) : '-';
+                            $hoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null) ?: '-';
                             $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
                             $menuCount = $menuCounts[$tid] ?? 0;
                             $orderCount = $orderCounts[$tid] ?? 0;
@@ -208,7 +207,7 @@ include '../../app/views/layout/sidebar.php';
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div><?= e($jamBuka) ?> – <?= e($jamTutup) ?></div>
+                                <div><?= e($hoursLabel) ?></div>
                                 <form action="toggle_pause.php" method="POST" class="mt-1">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $tid ?>">
