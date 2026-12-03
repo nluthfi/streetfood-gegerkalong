@@ -32,11 +32,15 @@ try {
 
     $query = ['success' => 'pause'];
     $returnHalal = post_text('return_halal', 40, false);
+    $returnStatus = post_text('return_status', 20, false);
     $returnQ = post_text('return_q', 100, false);
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
 
     if (in_array($returnHalal, ['tersertifikasi', 'belum tersertifikasi', 'non halal'], true)) {
         $query['halal'] = $returnHalal;
+    }
+    if (in_array($returnStatus, ['aktif', 'tutup'], true)) {
+        $query['status'] = $returnStatus;
     }
     if ($returnQ !== '') {
         $query['q'] = $returnQ;

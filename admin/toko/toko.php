@@ -9,6 +9,10 @@ $halalFilter = trim((string) ($_GET['halal'] ?? ''));
 if (!in_array($halalFilter, $allowedHalal, true)) {
     $halalFilter = '';
 }
+$statusFilter = trim((string) ($_GET['status'] ?? ''));
+if (!in_array($statusFilter, ['aktif', 'tutup'], true)) {
+    $statusFilter = '';
+}
 $keyword = trim((string) ($_GET['q'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 25;
@@ -21,6 +25,11 @@ if ($halalFilter !== '') {
     $where[] = 'status_halal = ?';
     $params[] = $halalFilter;
     $types .= 's';
+}
+if ($statusFilter === 'aktif') {
+    $where[] = 'is_paused = 0';
+} elseif ($statusFilter === 'tutup') {
+    $where[] = 'is_paused = 1';
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
@@ -39,10 +48,13 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($halalFilter, $keyword): string {
+$buildPageHref = static function (int $targetPage) use ($halalFilter, $statusFilter, $keyword): string {
     $args = ['page' => $targetPage];
     if ($halalFilter !== '') {
         $args['halal'] = $halalFilter;
+    }
+    if ($statusFilter !== '') {
+        $args['status'] = $statusFilter;
     }
     if ($keyword !== '') {
         $args['q'] = $keyword;
@@ -62,7 +74,12 @@ $stmt->bind_param($listTypes, ...$listParams);
 $stmt->execute();
 $toko = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$totalAllToko = (int) ($koneksi->query('SELECT COUNT(*) AS cnt FROM toko')->fetch_assoc()['cnt'] ?? 0);
+$storeStatusStats = $koneksi->query(
+    'SELECT COUNT(*) AS total_cnt, COALESCE(SUM(CASE WHEN is_paused = 1 THEN 1 ELSE 0 END), 0) AS paused_cnt FROM toko'
+)->fetch_assoc() ?: [];
+$totalAllToko = (int) ($storeStatusStats['total_cnt'] ?? 0);
+$pausedAllToko = (int) ($storeStatusStats['paused_cnt'] ?? 0);
+$activeAllToko = max(0, $totalAllToko - $pausedAllToko);
 
 $menuCounts = [];
 $orderCounts = [];
@@ -146,7 +163,7 @@ include '../../app/views/layout/sidebar.php';
         <div class="table-header">
             <div>
                 <h4>Data Toko</h4>
-                <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalRows) ?> toko<?= $totalAllToko !== $totalRows ? ' (' . number_format($totalAllToko) . ' total terdaftar)' : '' ?></p>
+                <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalRows) ?> toko<?= $totalAllToko !== $totalRows ? ' (' . number_format($totalAllToko) . ' total)' : '' ?> · <?= number_format($activeAllToko) ?> aktif, <?= number_format($pausedAllToko) ?> tutup sementara</p>
             </div>
 
             <a href="tambah_toko.php" class="btn btn-primary">
@@ -155,7 +172,7 @@ include '../../app/views/layout/sidebar.php';
         </div>
 
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
-            <select name="halal" class="form-select" style="max-width: 240px;" aria-label="Filter status halal">
+            <select name="halal" class="form-select" style="max-width: 220px;" aria-label="Filter status halal">
                 <option value="">Semua Status Halal</option>
                 <?php foreach ($halalMeta as $key => $meta): ?>
                 <option value="<?= e($key) ?>"<?= $halalFilter === $key ? ' selected' : '' ?>>
@@ -163,9 +180,14 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
+            <select name="status" class="form-select" style="max-width: 200px;" aria-label="Filter status operasional">
+                <option value="">Semua Operasional</option>
+                <option value="aktif"<?= $statusFilter === 'aktif' ? ' selected' : '' ?>>Aktif (<?= number_format($activeAllToko) ?>)</option>
+                <option value="tutup"<?= $statusFilter === 'tutup' ? ' selected' : '' ?>>Tutup Sementara (<?= number_format($pausedAllToko) ?>)</option>
+            </select>
             <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if ($halalFilter !== '' || $keyword !== ''): ?>
+            <?php if ($halalFilter !== '' || $statusFilter !== '' || $keyword !== ''): ?>
             <a href="toko.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
@@ -212,6 +234,7 @@ include '../../app/views/layout/sidebar.php';
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $tid ?>">
                                     <input type="hidden" name="return_halal" value="<?= e($halalFilter) ?>">
+                                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                     <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                     <input type="hidden" name="return_page" value="<?= $page ?>">
                                     <?php $isPaused = (int) ($row['is_paused'] ?? 0) === 1; ?>
