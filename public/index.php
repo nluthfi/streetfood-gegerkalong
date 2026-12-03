@@ -47,9 +47,9 @@ if ($all_toko_ids) {
         $bayar_map[$rb['id_toko']][] = $rb;
     }
 
-    // ambil harga termurah per toko
+    // ambil harga termurah per toko (utamakan menu yang tersedia)
     $r_harga = $koneksi->query(
-        "SELECT id_toko, MIN(harga) as min_harga 
+        "SELECT id_toko, COALESCE(MIN(CASE WHEN is_available = 1 THEN harga END), MIN(harga)) AS min_harga 
          FROM menu 
          WHERE id_toko IN ($ids_str) GROUP BY id_toko"
     );
@@ -274,6 +274,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php endif; ?>
                     <?php if ($hoursLabel !== ''): ?>
                     <div class="card-hours"><i class="fas fa-clock"></i><span><?= e($hoursLabel) ?></span></div>
+                    <?php endif; ?>
+                    <?php if ((int) $min_harga > 0): ?>
+                    <div class="card-price"><i class="fas fa-tag" aria-hidden="true"></i><span>Mulai Rp <?= number_format((int) $min_harga, 0, ',', '.') ?></span></div>
                     <?php endif; ?>
                     <?php if ($mitras): ?>
                     <div class="mitra-row">

@@ -244,9 +244,21 @@ $totalMenuCount = count($menus);
                     <?php if ($hours_label !== ''): ?>
                     <div class="meta-item"><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hours_label) ?></div>
                     <?php endif; ?>
-                    <?php if ($toko['no_telepon']): ?>
-                    <div class="meta-item"><i class="fas fa-phone" style="color:var(--green)" aria-hidden="true"></i>
-                        <?= e($toko['no_telepon']) ?></div>
+                    <?php if ($toko['no_telepon']):
+                        $storeWaChatUrl = whatsapp_url(
+                            $toko['no_telepon'],
+                            "Halo *{$toko['nama_toko']}*, saya ingin bertanya tentang menu di Street Food Gegerkalong."
+                        );
+                    ?>
+                    <div class="meta-item">
+                        <i class="fas fa-phone" style="color:var(--green)" aria-hidden="true"></i>
+                        <span><?= e($toko['no_telepon']) ?></span>
+                        <?php if ($storeWaChatUrl !== null): ?>
+                        <a href="<?= e($storeWaChatUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA
+                        </a>
+                        <?php endif; ?>
+                    </div>
                     <?php endif; ?>
                 </div>
                 <div class="hero-badges">
