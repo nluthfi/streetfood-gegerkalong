@@ -330,6 +330,10 @@ $totalMenuCount = count($menus);
             <?php if ($totalMenuCount > 0): ?>
             <div class="menu-result-meta">
                 <span>Menampilkan <strong id="visibleMenuCount"><?= $totalMenuCount ?></strong> dari <?= $totalMenuCount ?> menu</span>
+                <button type="button" class="btn-reset-sm" id="btnMenuQuickReset" onclick="resetMenuFilters()" hidden>
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    <span>Reset Filter</span>
+                </button>
             </div>
             <?php endif; ?>
 
@@ -934,6 +938,12 @@ $totalMenuCount = count($menus);
         if (clearBtn) clearBtn.classList.toggle('show', q !== '');
         if (countEl) countEl.textContent = String(matching.length);
         if (emptyEl) emptyEl.hidden = matching.length > 0;
+        const hasAnyFilter = Boolean(
+            q !== '' || menuState.rasa !== '' || menuState.kat > 0 ||
+            menuState.terlaris || menuState.tersedia || menuState.sort !== ''
+        );
+        const quickReset = document.getElementById('btnMenuQuickReset');
+        if (quickReset) quickReset.hidden = !hasAnyFilter;
 
         if (syncUrl) syncMenuUrl();
     }
@@ -1139,6 +1149,16 @@ $totalMenuCount = count($menus);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeCart();
     });
+
+    try {
+        const reviewerInput = document.getElementById('nama_pengulas');
+        if (reviewerInput && !reviewerInput.value) {
+            const savedProfile = JSON.parse(localStorage.getItem('streetfood_customer_profile') || 'null');
+            if (savedProfile && typeof savedProfile.nama === 'string' && savedProfile.nama.trim() !== '') {
+                reviewerInput.value = savedProfile.nama.trim();
+            }
+        }
+    } catch (_) {}
 
     syncStoreFavoriteBtn();
     reconcileCartWithLiveMenu();
