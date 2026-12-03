@@ -216,7 +216,7 @@ $errorMessages = [
                 <?php endif; ?>
             </div>
             <div class="dashboard-quick-actions">
-                <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
+                <a href="<?= app_url((int) $orderStats['pesanan_baru'] > 0 ? 'admin/pesanan/pesanan.php?status=baru' : 'admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
                     <i class="fa-solid fa-receipt" aria-hidden="true"></i>
                     Kelola Pesanan<?= (int) $orderStats['pesanan_baru'] > 0 ? ' (' . (int) $orderStats['pesanan_baru'] . ' Baru)' : '' ?>
                 </a>
@@ -249,7 +249,7 @@ $errorMessages = [
     </section>
 
     <div class="dashboard-stats">
-        <article class="dashboard-card<?= (int) $orderStats['pesanan_baru'] > 0 ? ' dashboard-card-highlight' : '' ?>">
+        <a href="<?= app_url('admin/pesanan/pesanan.php?status=baru') ?>" class="dashboard-card dashboard-card-link<?= (int) $orderStats['pesanan_baru'] > 0 ? ' dashboard-card-highlight' : '' ?>">
             <div>
                 <h6>Pesanan Baru</h6>
                 <h3><?= number_format((int) $orderStats['pesanan_baru']) ?></h3>
@@ -258,9 +258,9 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
-        <article class="dashboard-card">
+        <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Pesanan</h6>
                 <h3><?= number_format((int) $orderStats['total_pesanan']) ?></h3>
@@ -269,9 +269,9 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-receipt" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
-        <article class="dashboard-card">
+        <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $todayYmd, 'sampai' => $todayYmd]))) ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Omzet Hari Ini</h6>
                 <h3>Rp <?= number_format((int) $orderStats['today_revenue'], 0, ',', '.') ?></h3>
@@ -280,9 +280,9 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-calendar-day" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
-        <article class="dashboard-card">
+        <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $weekStartYmd, 'sampai' => $todayYmd]))) ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Omzet 7 Hari</h6>
                 <h3>Rp <?= number_format((int) $orderStats['week_revenue'], 0, ',', '.') ?></h3>
@@ -291,7 +291,7 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-sack-dollar" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
         <a href="<?= app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd])) ?>" class="dashboard-card dashboard-card-link">
             <div>
@@ -323,7 +323,7 @@ $errorMessages = [
         </a>
 
         <?php if ($storeScopeId === null): ?>
-        <article class="dashboard-card">
+        <a href="<?= app_url('admin/toko/toko.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Toko</h6>
                 <h3><?= number_format((int) $stats['total_toko']) ?></h3>
@@ -331,10 +331,10 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-store" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
         <?php endif; ?>
 
-        <article class="dashboard-card">
+        <a href="<?= app_url('admin/menu/menu.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Menu</h6>
                 <h3><?= number_format((int) $stats['total_menu']) ?></h3>
@@ -342,10 +342,10 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-utensils" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
         <?php if ($storeScopeId === null): ?>
-        <article class="dashboard-card">
+        <a href="<?= app_url('admin/mitra/mitra.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Mitra</h6>
                 <h3><?= number_format((int) $stats['total_mitra']) ?></h3>
@@ -353,9 +353,9 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-building-columns" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
 
-        <article class="dashboard-card">
+        <a href="<?= app_url('admin/bayar/bayar.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Pembayaran</h6>
                 <h3><?= number_format((int) $stats['total_pembayaran']) ?></h3>
@@ -363,7 +363,7 @@ $errorMessages = [
             <div class="card-icon">
                 <i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i>
             </div>
-        </article>
+        </a>
         <?php endif; ?>
     </div>
 
