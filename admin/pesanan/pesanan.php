@@ -11,6 +11,7 @@ $statusFilter = $filters['status'];
 $tokoFilter = $filters['toko'];
 $effectiveStoreId = $filters['effectiveStoreId'];
 $mitraFilter = $filters['mitra'];
+$bayarFilter = $filters['bayar'];
 $keyword = $filters['q'];
 $dateFrom = $filters['dari'];
 $dateTo = $filters['sampai'];
@@ -90,6 +91,7 @@ $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $allMitra = $koneksi->query('SELECT id_mitra, nama_mitra FROM mitra ORDER BY nama_mitra ASC')->fetch_all(MYSQLI_ASSOC);
+$allBayar = $koneksi->query('SELECT id_metode, metode_pembayaran FROM bayar ORDER BY metode_pembayaran ASC')->fetch_all(MYSQLI_ASSOC);
 $allToko = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
     : [];
@@ -232,6 +234,18 @@ include '../../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                 </select>
             </div>
+            <div>
+                <label for="filterBayar" class="form-label small text-muted mb-1">Pembayaran</label>
+                <select id="filterBayar" name="bayar" class="form-select" style="max-width: 190px;" aria-label="Filter berdasarkan metode pembayaran">
+                    <option value="">Semua Pembayaran</option>
+                    <option value="none"<?= $bayarFilter === 'none' ? ' selected' : '' ?>>Tanpa Metode</option>
+                    <?php foreach ($allBayar as $b): ?>
+                    <option value="<?= (int) $b['id_metode'] ?>"<?= $bayarFilter === (string) (int) $b['id_metode'] ? ' selected' : '' ?>>
+                        <?= e($b['metode_pembayaran']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div class="flex-grow-1" style="min-width: 210px;">
                 <input class="form-control" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, menu, atau toko..." aria-label="Kata kunci pesanan">
             </div>
@@ -310,6 +324,9 @@ include '../../app/views/layout/sidebar.php';
                                         <?php endif; ?>
                                         <?php if ($mitraFilter !== ''): ?>
                                         <input type="hidden" name="return_mitra" value="<?= e($mitraFilter) ?>">
+                                        <?php endif; ?>
+                                        <?php if ($bayarFilter !== ''): ?>
+                                        <input type="hidden" name="return_bayar" value="<?= e($bayarFilter) ?>">
                                         <?php endif; ?>
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                         <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">

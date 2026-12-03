@@ -21,6 +21,13 @@ function build_order_filters(?int $storeScopeId, array $query): array
     } elseif ($rawMitra !== '' && ctype_digit($rawMitra) && (int) $rawMitra > 0) {
         $mitraFilter = (string) (int) $rawMitra;
     }
+    $rawBayar = trim((string) ($query['bayar'] ?? ''));
+    $bayarFilter = '';
+    if ($rawBayar === 'none') {
+        $bayarFilter = 'none';
+    } elseif ($rawBayar !== '' && ctype_digit($rawBayar) && (int) $rawBayar > 0) {
+        $bayarFilter = (string) (int) $rawBayar;
+    }
     $dari = validate_date_ymd((string) ($query['dari'] ?? ''));
     $sampai = validate_date_ymd((string) ($query['sampai'] ?? ''));
     if ($dari !== '' && $sampai !== '' && $dari > $sampai) {
@@ -46,6 +53,13 @@ function build_order_filters(?int $storeScopeId, array $query): array
     } elseif ($mitraFilter !== '') {
         $where[] = 'p.id_mitra = ?';
         $params[] = (int) $mitraFilter;
+        $types .= 'i';
+    }
+    if ($bayarFilter === 'none') {
+        $where[] = 'p.id_metode IS NULL';
+    } elseif ($bayarFilter !== '') {
+        $where[] = 'p.id_metode = ?';
+        $params[] = (int) $bayarFilter;
         $types .= 'i';
     }
     if ($dari !== '') {
@@ -93,6 +107,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     if ($mitraFilter !== '') {
         $activeQuery['mitra'] = $mitraFilter;
     }
+    if ($bayarFilter !== '') {
+        $activeQuery['bayar'] = $bayarFilter;
+    }
     if ($keyword !== '') {
         $activeQuery['q'] = $keyword;
     }
@@ -109,6 +126,7 @@ function build_order_filters(?int $storeScopeId, array $query): array
         'toko' => $tokoFilter,
         'effectiveStoreId' => $effectiveStoreId,
         'mitra' => $mitraFilter,
+        'bayar' => $bayarFilter,
         'q' => $keyword,
         'dari' => $dari,
         'sampai' => $sampai,
