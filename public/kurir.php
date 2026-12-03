@@ -115,6 +115,14 @@ $telHref = static function (?string $phone): string {
 };
 $storeTelHref = $telHref($order['telepon_toko'] ?? '');
 $customerTelHref = $telHref($order['no_telepon'] ?? '');
+$storeWaHref = whatsapp_url(
+    $order['telepon_toko'] ?? '',
+    "Halo *{$order['nama_toko']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}*."
+);
+$customerWaHref = whatsapp_url(
+    $order['no_telepon'] ?? '',
+    "Halo *{$order['nama_pemesan']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}* dari *{$order['nama_toko']}*."
+);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -188,9 +196,16 @@ $customerTelHref = $telHref($order['no_telepon'] ?? '');
             <?php if ($storeTelHref !== ''): ?>
             <div class="track-meta-row">
                 <span>Telepon Toko</span>
-                <a class="courier-call-link" href="<?= e($storeTelHref) ?>">
-                    <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['telepon_toko']) ?>
-                </a>
+                <span class="courier-contact-group">
+                    <a class="courier-call-link" href="<?= e($storeTelHref) ?>">
+                        <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['telepon_toko']) ?>
+                    </a>
+                    <?php if ($storeWaHref !== null): ?>
+                    <a class="hero-wa-link" href="<?= e($storeWaHref) ?>" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA
+                    </a>
+                    <?php endif; ?>
+                </span>
             </div>
             <?php endif; ?>
             <div class="track-meta-row">
@@ -200,9 +215,16 @@ $customerTelHref = $telHref($order['no_telepon'] ?? '');
             <div class="track-meta-row">
                 <span>Telepon Penerima</span>
                 <?php if ($customerTelHref !== ''): ?>
-                <a class="courier-call-link" href="<?= e($customerTelHref) ?>">
-                    <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['no_telepon']) ?>
-                </a>
+                <span class="courier-contact-group">
+                    <a class="courier-call-link" href="<?= e($customerTelHref) ?>">
+                        <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['no_telepon']) ?>
+                    </a>
+                    <?php if ($customerWaHref !== null): ?>
+                    <a class="hero-wa-link" href="<?= e($customerWaHref) ?>" target="_blank" rel="noopener">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA
+                    </a>
+                    <?php endif; ?>
+                </span>
                 <?php else: ?>
                 <strong><?= e($order['no_telepon']) ?></strong>
                 <?php endif; ?>
