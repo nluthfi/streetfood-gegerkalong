@@ -153,6 +153,33 @@ $activeMenuFilters = menu_return_params([
     'page' => $page,
 ], $storeScopeId);
 
+if ($tokoFilter > 0) {
+    $availStmt = $koneksi->prepare(
+        'SELECT COUNT(*) AS all_cnt,
+                COALESCE(SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END), 0) AS tersedia_cnt,
+                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
+         FROM menu
+         WHERE id_toko = ?'
+    );
+    $availStmt->bind_param('i', $tokoFilter);
+    $availStmt->execute();
+    $availRow = $availStmt->get_result()->fetch_assoc() ?: [];
+} else {
+    $availRow = $koneksi->query(
+        'SELECT COUNT(*) AS all_cnt,
+                COALESCE(SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END), 0) AS tersedia_cnt,
+                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
+         FROM menu'
+    )->fetch_assoc() ?: [];
+}
+$menuStatusTabs = [
+    '' => ['label' => 'Semua', 'count' => (int) ($availRow['all_cnt'] ?? 0)],
+    'tersedia' => ['label' => 'Tersedia', 'count' => (int) ($availRow['tersedia_cnt'] ?? 0)],
+    'habis' => ['label' => 'Habis', 'count' => (int) ($availRow['habis_cnt'] ?? 0)],
+];
+$menuTabBaseArgs = $activeMenuFilters;
+unset($menuTabBaseArgs['status'], $menuTabBaseArgs['page']);
+
 $successMessages = [
     'tambah' => 'Data menu berhasil ditambahkan.',
     'edit' => 'Data menu berhasil diperbarui.',
@@ -185,6 +212,21 @@ include '../../app/views/layout/sidebar.php';
             <a class="btn btn-primary" href="<?= e($addMenuHref) ?>">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
             </a>
+        </div>
+
+        <div class="status-filter-tabs" role="navigation" aria-label="Filter ketersediaan menu">
+            <?php foreach ($menuStatusTabs as $tabKey => $tabMeta):
+                $tabArgs = $menuTabBaseArgs;
+                if ($tabKey !== '') {
+                    $tabArgs['status'] = $tabKey;
+                }
+                $tabHref = 'menu.php' . ($tabArgs ? '?' . http_build_query($tabArgs) : '');
+            ?>
+            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $tabKey ? ' active' : '' ?>">
+                <span><?= e($tabMeta['label']) ?></span>
+                <span class="status-tab-count"><?= number_format($tabMeta['count']) ?></span>
+            </a>
+            <?php endforeach; ?>
         </div>
 
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
