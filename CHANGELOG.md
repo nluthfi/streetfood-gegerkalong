@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Feat:** Tambahkan filter saluran pengiriman `mitra=courier` (`Semua Mitra Kurir`, `p.id_mitra IS NOT NULL`) di `admin/pesanan/_filters.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/update_status.php`, dan `admin/dashboard.php` (sekaligus diterapkan di `admin/pesanan/export_csv.php`).
+- **Feat:** Tambahkan filter status operasional toko (`aktif`/`tutup`) beserta ringkasan jumlah toko aktif dan tutup sementara di `admin/toko/toko.php` serta preservasi `return_status` di `admin/toko/toggle_pause.php`.
+- **Feat:** Tambahkan tab ringkasan ketersediaan menu (`Semua`, `Tersedia`, `Habis`) dengan jumlah item di `admin/menu/menu.php`.
+- **Feat:** Tambahkan tautan cepat **Chat WA** untuk menghubungi toko maupun penerima di portal kurir `public/kurir.php`, serta sorotan kartu menu `.in-cart` dan lencana jumlah item keranjang per tab kategori (`syncCategoryCartCounts()`) di `public/page_menu.php`.
+- **Style:** Tambahkan styling `.courier-contact-group`, `.menu-item.in-cart`, dan `.kat-cart-badge` di `public/assets/css/style.css` serta perbarui cache-busting CSS ke `?v=20261203b`.
+- **Tests:** Perluas `tests/db_integration_checks.php`, `tests/js_behavior_checks.mjs`, dan `tests/http_e2e_checks.php` untuk memverifikasi `mitra=courier`, filter status operasional toko & `return_status`, tab ketersediaan menu, tautan WhatsApp di `kurir.php`, dan indikator keranjang kartu/kategori menu.
 - **Feat:** Tambahkan filter metode pembayaran (`bayar`) beserta preservasi `return_bayar` dan ringkasan **Pembayaran & Saluran Pengiriman** (`fetch_order_payment_summary()`, `fetch_order_channel_summary()`, dan `run_order_summary_query()`) di `admin/pesanan/_filters.php`, `admin/pesanan/pesanan.php`, `admin/pesanan/update_status.php`, dan panel bulanan `admin/dashboard.php` (serta otomatis diterapkan di `admin/pesanan/export_csv.php`).
 - **Refactor:** Gunakan helper `format_operating_hours()` di `admin/toko/toko.php` agar tampilan jam operasional termasuk `Buka 24 Jam` konsisten dengan dashboard dan storefront.
 - **Feat:** Tampilkan label harga termurah (**Mulai Rp ...** dengan prioritas menu tersedia) di kartu toko `public/index.php`, tautan **Chat WA** langsung ke toko di `public/page_menu.php`, serta chip **Pesanan Sesi Ini (Buka Langsung)** dan auto-submit chip riwayat lokal saat nomor telepon sudah terisi di `public/cek_pesanan.php`.
