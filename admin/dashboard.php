@@ -159,6 +159,9 @@ if ($storeScopeId !== null) {
 $topMenuStmt->execute();
 $topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $mitraPerformance = fetch_mitra_delivery_summary($koneksi, build_order_filters($storeScopeId, []));
+$monthFilters = build_order_filters($storeScopeId, ['dari' => $monthStartYmd, 'sampai' => $todayYmd]);
+$monthPaymentSummary = fetch_order_payment_summary($koneksi, $monthFilters);
+$monthChannelSummary = fetch_order_channel_summary($koneksi, $monthFilters);
 
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
@@ -559,6 +562,87 @@ $errorMessages = [
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+    </section>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Pembayaran &amp; Saluran Pesanan (Bulan Ini)</h4>
+                <p>Distribusi metode pembayaran dan pengiriman bulan berjalan (non-dibatalkan)</p>
+            </div>
+            <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd]))) ?>" class="btn btn-outline-secondary">
+                Lihat Detail Bulan Ini
+            </a>
+        </div>
+
+        <div class="dashboard-breakdown-grid">
+            <div>
+                <h6 class="breakdown-subtitle">Metode Pembayaran</h6>
+                <div class="table-responsive">
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Metode</th>
+                                <th>Pesanan</th>
+                                <th>Omzet</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($monthPaymentSummary as $payRow):
+                                $payKey = (int) $payRow['id_metode'] > 0 ? (string) (int) $payRow['id_metode'] : 'none';
+                                $payHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd, 'bayar' => $payKey]));
+                            ?>
+                            <tr>
+                                <td><a href="<?= e($payHref) ?>" class="review-store-link"><?= e($payRow['label']) ?></a></td>
+                                <td><span class="usage-pill"><?= number_format((int) $payRow['order_count']) ?> pesanan</span></td>
+                                <td><strong>Rp <?= number_format((int) $payRow['revenue'], 0, ',', '.') ?></strong></td>
+                            </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$monthPaymentSummary): ?>
+                            <tr>
+                                <td colspan="3" class="text-center">Belum ada transaksi bulan ini.</td>
+                            </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <h6 class="breakdown-subtitle">Saluran Pengiriman</h6>
+                <div class="table-responsive">
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Saluran</th>
+                                <th>Pesanan</th>
+                                <th>Omzet</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($monthChannelSummary as $chRow):
+                                $chQuery = ['dari' => $monthStartYmd, 'sampai' => $todayYmd];
+                                if ($chRow['channel_key'] === 'direct') {
+                                    $chQuery['mitra'] = 'direct';
+                                }
+                                $chHref = app_url('admin/pesanan/pesanan.php?' . http_build_query($chQuery));
+                            ?>
+                            <tr>
+                                <td><a href="<?= e($chHref) ?>" class="review-store-link"><?= e($chRow['label']) ?></a></td>
+                                <td><span class="usage-pill"><?= number_format((int) $chRow['order_count']) ?> pesanan</span></td>
+                                <td><strong>Rp <?= number_format((int) $chRow['revenue'], 0, ',', '.') ?></strong></td>
+                            </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$monthChannelSummary): ?>
+                            <tr>
+                                <td colspan="3" class="text-center">Belum ada transaksi bulan ini.</td>
+                            </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </section>
 </main>

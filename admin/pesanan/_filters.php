@@ -153,6 +153,20 @@ function order_items_where_sql(array $filters): string
 }
 
 /**
+ * Executes a prepared order summary query using shared filter bindings.
+ */
+function run_order_summary_query(mysqli $db, string $sql, array $filters): array
+{
+    $stmt = $db->prepare($sql);
+    $params = $filters['params'] ?? [];
+    if ($params) {
+        $stmt->bind_param((string) ($filters['types'] ?? ''), ...$params);
+    }
+    $stmt->execute();
+    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+/**
  * Aggregates sold menu quantities and revenues for orders matching build_order_filters().
  */
 function fetch_order_item_summary(mysqli $db, array $filters): array
@@ -167,13 +181,44 @@ function fetch_order_item_summary(mysqli $db, array $filters): array
             $whereSql
             GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
             ORDER BY qty_sold DESC, revenue DESC, dp.nama_menu ASC";
-    $stmt = $db->prepare($sql);
-    $params = $filters['params'] ?? [];
-    if ($params) {
-        $stmt->bind_param((string) ($filters['types'] ?? ''), ...$params);
-    }
-    $stmt->execute();
-    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    return run_order_summary_query($db, $sql, $filters);
+}
+
+/**
+ * Aggregates order count and revenue per payment method for orders matching build_order_filters().
+ */
+function fetch_order_payment_summary(mysqli $db, array $filters): array
+{
+    $whereSql = order_items_where_sql($filters);
+    $sql = "SELECT COALESCE(p.id_metode, 0) AS id_metode,
+                   COALESCE(b.metode_pembayaran, 'Tanpa Metode') AS label,
+                   COUNT(*) AS order_count,
+                   COALESCE(SUM(p.total), 0) AS revenue
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            LEFT JOIN bayar b ON b.id_metode = p.id_metode
+            $whereSql
+            GROUP BY COALESCE(p.id_metode, 0), COALESCE(b.metode_pembayaran, 'Tanpa Metode')
+            ORDER BY revenue DESC, order_count DESC, label ASC";
+    return run_order_summary_query($db, $sql, $filters);
+}
+
+/**
+ * Aggregates order count and revenue between direct pickup and courier delivery.
+ */
+function fetch_order_channel_summary(mysqli $db, array $filters): array
+{
+    $whereSql = order_items_where_sql($filters);
+    $sql = "SELECT CASE WHEN p.id_mitra IS NULL THEN 'direct' ELSE 'courier' END AS channel_key,
+                   CASE WHEN p.id_mitra IS NULL THEN 'Ambil Langsung' ELSE 'Mitra Kurir' END AS label,
+                   COUNT(*) AS order_count,
+                   COALESCE(SUM(p.total), 0) AS revenue
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            $whereSql
+            GROUP BY channel_key, label
+            ORDER BY order_count DESC, channel_key ASC";
+    return run_order_summary_query($db, $sql, $filters);
 }
 
 /**
@@ -216,11 +261,5 @@ function fetch_mitra_delivery_summary(mysqli $db, array $filters): array
             $whereSql
             GROUP BY m.id_mitra, m.nama_mitra
             ORDER BY completed_deliveries DESC, total_deliveries DESC, m.nama_mitra ASC";
-    $stmt = $db->prepare($sql);
-    $params = $filters['params'] ?? [];
-    if ($params) {
-        $stmt->bind_param((string) ($filters['types'] ?? ''), ...$params);
-    }
-    $stmt->execute();
-    return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    return run_order_summary_query($db, $sql, $filters);
 }

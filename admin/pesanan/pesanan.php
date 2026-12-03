@@ -131,6 +131,8 @@ $exportItemsHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery
 $itemSummary = fetch_order_item_summary($koneksi, $filters);
 $totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $itemSummary));
 $topFilteredItems = array_slice($itemSummary, 0, 5);
+$paymentSummary = fetch_order_payment_summary($koneksi, $filters);
+$channelSummary = fetch_order_channel_summary($koneksi, $filters);
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -184,6 +186,40 @@ include '../../app/views/layout/sidebar.php';
                 (Rp <?= number_format((int) $item['revenue'], 0, ',', '.') ?>)
             </span>
             <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+
+        <?php if ($paymentSummary || $channelSummary): ?>
+        <div class="order-items-summary" aria-label="Ringkasan pembayaran dan saluran pengiriman">
+            <?php if ($paymentSummary): ?>
+            <span class="order-items-summary-label">Pembayaran:</span>
+            <?php foreach ($paymentSummary as $payRow):
+                $payVal = (int) $payRow['id_metode'] > 0 ? (string) (int) $payRow['id_metode'] : 'none';
+                $payHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['bayar' => $payVal]));
+            ?>
+            <a href="<?= e($payHref) ?>" class="usage-pill text-decoration-none">
+                <?= e($payRow['label']) ?> · <?= number_format((int) $payRow['order_count']) ?>
+                (Rp <?= number_format((int) $payRow['revenue'], 0, ',', '.') ?>)
+            </a>
+            <?php endforeach; ?>
+            <?php endif; ?>
+            <?php if ($channelSummary): ?>
+            <span class="order-items-summary-label ms-1">Pengiriman:</span>
+            <?php foreach ($channelSummary as $chRow):
+                if ($chRow['channel_key'] === 'direct') {
+                    $chHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['mitra' => 'direct']));
+                } else {
+                    $chArgs = $activeQuery;
+                    unset($chArgs['mitra']);
+                    $chHref = 'pesanan.php' . ($chArgs ? '?' . http_build_query($chArgs) : '');
+                }
+            ?>
+            <a href="<?= e($chHref) ?>" class="usage-pill text-decoration-none">
+                <?= e($chRow['label']) ?> · <?= number_format((int) $chRow['order_count']) ?>
+                (Rp <?= number_format((int) $chRow['revenue'], 0, ',', '.') ?>)
+            </a>
+            <?php endforeach; ?>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
 
