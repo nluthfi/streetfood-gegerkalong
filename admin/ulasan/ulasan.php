@@ -293,17 +293,7 @@ include '../../app/views/layout/sidebar.php';
             </div>
         </div>
 
-        <?php if ($totalPages > 1): ?>
-        <nav class="mt-3" aria-label="Navigasi halaman ulasan">
-            <ul class="pagination flex-wrap">
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                    <a class="page-link" href="<?= e($buildReviewHref(['page' => $p])) ?>"><?= $p ?></a>
-                </li>
-                <?php endfor; ?>
-            </ul>
-        </nav>
-        <?php endif; ?>
+        <?php render_admin_pagination($page, $totalPages, static fn(int $p): string => $buildReviewHref(['page' => $p]), 'Navigasi halaman ulasan'); ?>
     </div>
 </main>
 

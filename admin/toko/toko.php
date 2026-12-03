@@ -290,17 +290,7 @@ include '../../app/views/layout/sidebar.php';
             </div>
         </div>
 
-        <?php if ($totalPages > 1): ?>
-        <nav class="mt-3" aria-label="Navigasi halaman toko">
-            <ul class="pagination flex-wrap">
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                    <a class="page-link" href="<?= e($buildPageHref($p)) ?>"><?= $p ?></a>
-                </li>
-                <?php endfor; ?>
-            </ul>
-        </nav>
-        <?php endif; ?>
+        <?php render_admin_pagination($page, $totalPages, $buildPageHref, 'Navigasi halaman toko'); ?>
     </div>
 </main>
 

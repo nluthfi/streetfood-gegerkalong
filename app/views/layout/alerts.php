@@ -22,3 +22,22 @@ function render_admin_alerts(array $successMessages, array $errorMessages = []):
             . '</div>';
     }
 }
+
+/**
+ * Renders Bootstrap pagination links when totalPages exceeds 1.
+ */
+function render_admin_pagination(int $page, int $totalPages, callable $buildHref, string $ariaLabel = 'Navigasi halaman'): void
+{
+    if ($totalPages <= 1) {
+        return;
+    }
+
+    echo '<nav class="mt-3" aria-label="' . e($ariaLabel) . '"><ul class="pagination flex-wrap">';
+    for ($p = 1; $p <= $totalPages; $p++) {
+        $activeClass = $p === $page ? ' active' : '';
+        echo '<li class="page-item' . $activeClass . '">'
+            . '<a class="page-link" href="' . e((string) $buildHref($p)) . '">' . $p . '</a>'
+            . '</li>';
+    }
+    echo '</ul></nav>';
+}
