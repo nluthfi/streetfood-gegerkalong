@@ -139,6 +139,17 @@ for (const rel of [
         dataset: { id: '12', nama: 'Es Habis', title: 'es habis', search: 'es habis', rasa: 'manis', katId: '3', harga: '8000', foto: '', available: '0', terlaris: '0', sold: '0', order: '2' },
     });
 
+    const katNavAllBadge = makeElement({ classes: ['kat-cart-badge'], hidden: true, textContent: '0' });
+    const katNavAllBtn = makeElement({ classes: ['kat-nav-item', 'active'], dataset: { kat: '0' } });
+    katNavAllBtn.appendChild(katNavAllBadge);
+    const katNav1Badge = makeElement({ classes: ['kat-cart-badge'], hidden: true, textContent: '0' });
+    const katNav1Btn = makeElement({ classes: ['kat-nav-item'], dataset: { kat: '1' } });
+    katNav1Btn.appendChild(katNav1Badge);
+    const katNav3Badge = makeElement({ classes: ['kat-cart-badge'], hidden: true, textContent: '0' });
+    const katNav3Btn = makeElement({ classes: ['kat-nav-item'], dataset: { kat: '3' } });
+    katNav3Btn.appendChild(katNav3Badge);
+    const katNavButtons = [katNavAllBtn, katNav1Btn, katNav3Btn];
+
     const katList1 = makeElement({ id: 'kat-list-1' });
     const katList3 = makeElement({ id: 'kat-list-3' });
     const katSec1 = makeElement({ id: 'kat-1', classes: ['kategori-section'], dataset: { katId: '1' } });
@@ -224,7 +235,7 @@ for (const rel of [
                 if (sel === '.menu-item') return [item1, item2, item3];
                 if (sel === '.kategori-section') return [katSec1, katSec3];
                 if (sel === '#reviewsList .review-card') return reviewCards;
-                if (sel === '.kat-nav-item') return [];
+                if (sel === '.kat-nav-item') return katNavButtons;
                 if (sel === '.rasa-chip' || sel === '.rasa-chip[data-rasa]') return [];
                 if (sel === '.star-picker input[name="rating"]') return [];
                 return [];
@@ -243,12 +254,30 @@ for (const rel of [
     assert.equal(syncedCart['12'], undefined);
     assert.equal(syncedCart['10'].harga, 22000);
     assert.equal(ids.cartCount.textContent, 2);
+    assert.equal(item1.classList.contains('in-cart'), true);
+    assert.equal(item2.classList.contains('in-cart'), false);
+    assert.equal(katNavAllBadge.hidden, false);
+    assert.equal(katNavAllBadge.textContent, '2');
+    assert.equal(katNav1Badge.hidden, false);
+    assert.equal(katNav1Badge.textContent, '2');
+    assert.equal(katNav3Badge.hidden, true);
 
-    // Adding sold-out item #12 is ignored; adding #11 updates cart count & total
+    // Adding sold-out item #12 is ignored; adding #11 updates cart count, in-cart class, & category badge
     ctx.addToCart(12);
     assert.equal(ids.cartCount.textContent, 2);
     ctx.addToCart(11);
     assert.equal(ids.cartCount.textContent, 3);
+    assert.equal(item2.classList.contains('in-cart'), true);
+    assert.equal(katNav1Badge.textContent, '3');
+
+    ctx.changeQty(10, -2);
+    assert.equal(item1.classList.contains('in-cart'), false);
+    assert.equal(katNav1Badge.textContent, '1');
+
+    ctx.clearCart();
+    assert.equal(item2.classList.contains('in-cart'), false);
+    assert.equal(katNavAllBadge.hidden, true);
+    assert.equal(katNav1Badge.hidden, true);
 
     // Filtering by rasa + sorting switches to flatList in ascending price order, then reset restores grouped
     ctx.selectRasa('berkuah');

@@ -135,7 +135,7 @@ try {
     // Locate an available menu with its store (preferring one with delivery partners) and an out-of-store menu
     $menuRow = $db->query(
         'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
-                t.jam_buka, t.jam_tutup, t.is_paused
+                t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
          LEFT JOIN toko_mitra tm ON tm.id_toko = t.id_toko
@@ -145,6 +145,7 @@ try {
     )->fetch_assoc();
     e2e_true(is_array($menuRow), 'seed DB contains at least 1 available menu');
     $storeId = (int) $menuRow['id_toko'];
+    $storeName = (string) $menuRow['nama_toko'];
     $menuId = (int) $menuRow['id_menu'];
     $otherMenuRow = $db->query("SELECT id_menu FROM menu WHERE id_toko <> {$storeId} LIMIT 1")->fetch_assoc();
     $otherStoreMenuId = $otherMenuRow ? (int) $otherMenuRow['id_menu'] : 0;
@@ -490,8 +491,53 @@ try {
     $openStoreStmt->execute();
 
     $availFilterRes = http_request($baseUrl . '/admin/menu/menu.php?status=tersedia', null, $ownerJar);
-    e2e_true($availFilterRes['status'] === 200, 'admin/menu/menu.php availability filter returns 200');
+    e2e_true(
+        $availFilterRes['status'] === 200
+            && str_contains($availFilterRes['body'], 'Filter ketersediaan menu')
+            && str_contains($availFilterRes['body'], 'Tersedia')
+            && str_contains($availFilterRes['body'], 'Habis'),
+        'admin/menu/menu.php renders availability summary tabs'
+    );
     $ownerMenuCsrf = extract_csrf($availFilterRes['body'], 'owner admin/menu/menu.php');
+
+    // Admin store operational status filter (aktif / tutup) + toggle_pause return_status preservation
+    $adminTokoCsrf = extract_csrf($adminStoresList['body'], 'admin/toko/toko.php');
+    $pauseWithFilter = http_request(
+        $baseUrl . '/admin/toko/toggle_pause.php',
+        [
+            'csrf_token' => $adminTokoCsrf,
+            'id' => (string) $storeId,
+            'return_status' => 'tutup',
+            'return_q' => (string) $storeName,
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $pauseWithFilter['status'] === 302
+            && str_contains($pauseWithFilter['location'], 'success=pause')
+            && str_contains($pauseWithFilter['location'], 'status=tutup'),
+        'admin/toko/toggle_pause.php preserves return_status filter'
+    );
+    $pausedStoreList = http_request(
+        $baseUrl . '/admin/toko/toko.php?status=tutup&q=' . rawurlencode((string) $storeName),
+        null,
+        $adminJar
+    );
+    e2e_true(
+        $pausedStoreList['status'] === 200
+            && str_contains($pausedStoreList['body'], (string) $storeName)
+            && str_contains($pausedStoreList['body'], 'tutup sementara'),
+        'admin/toko/toko.php filters paused stores and displays status counts'
+    );
+    $unpauseFromList = http_request(
+        $baseUrl . '/admin/toko/toggle_pause.php',
+        ['csrf_token' => $adminTokoCsrf, 'id' => (string) $storeId, 'return_status' => 'aktif'],
+        $adminJar
+    );
+    e2e_true(
+        $unpauseFromList['status'] === 302 && str_contains($unpauseFromList['location'], 'status=aktif'),
+        'admin/toko/toggle_pause.php restores active store while keeping status=aktif'
+    );
 
     // Bulk menu availability toggle + cross-store isolation
     $bulkEmptyRes = http_request(
@@ -845,8 +891,9 @@ try {
         e2e_true(
             $courierGet['status'] === 200
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
-                && str_contains($courierGet['body'], 'Pesanan Tiba'),
-            'kurir.php renders order details and completion button for valid token'
+                && str_contains($courierGet['body'], 'Pesanan Tiba')
+                && str_contains($courierGet['body'], 'https://wa.me/6281234567890'),
+            'kurir.php renders order details, completion button, and customer WhatsApp link for valid token'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -888,6 +935,32 @@ try {
         e2e_true(
             $mitraFilterOrders['status'] === 200 && str_contains($mitraFilterOrders['body'], '#' . $createdOrderId),
             'admin/pesanan/pesanan.php filters orders by selected mitra'
+        );
+
+        $courierChannelOrders = http_request(
+            $baseUrl . '/admin/pesanan/pesanan.php?mitra=courier&q=' . rawurlencode('#' . $createdOrderId),
+            null,
+            $ownerJar
+        );
+        e2e_true(
+            $courierChannelOrders['status'] === 200 && str_contains($courierChannelOrders['body'], '#' . $createdOrderId),
+            'admin/pesanan/pesanan.php filters orders by mitra=courier channel'
+        );
+
+        $preserveCourierRes = http_request(
+            $baseUrl . '/admin/pesanan/update_status.php',
+            [
+                'csrf_token' => $orderCsrf,
+                'id' => (string) $createdOrderId,
+                'status' => 'selesai',
+                'id_mitra' => $assignedMitraId,
+                'return_mitra' => 'courier',
+            ],
+            $ownerJar
+        );
+        e2e_true(
+            $preserveCourierRes['status'] === 302 && str_contains($preserveCourierRes['location'], 'mitra=courier'),
+            'admin/pesanan/update_status.php preserves return_mitra=courier'
         );
 
         $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);

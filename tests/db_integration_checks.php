@@ -284,6 +284,17 @@ try {
         'fetch_order_channel_summary separates courier and direct pickup orders'
     );
 
+    $courierFilter = build_order_filters($storeId, ['mitra' => 'courier', 'q' => $delivCustomer]);
+    db_check_true(
+        str_contains($courierFilter['whereSql'], 'p.id_mitra IS NOT NULL') && ($courierFilter['activeQuery']['mitra'] ?? '') === 'courier',
+        'build_order_filters handles mitra=courier filter'
+    );
+    $courierSummary = fetch_order_channel_summary($db, $courierFilter);
+    db_check_true(
+        count($courierSummary) === 1 && $courierSummary[0]['channel_key'] === 'courier',
+        'mitra=courier filter includes courier-delivered orders'
+    );
+
     // 5. Multi-role users & store-owner account creation round-trip
     $userRow = $db->query("SELECT id_user, role, is_active FROM users WHERE role = 'admin' ORDER BY id_user ASC LIMIT 1")->fetch_assoc();
     db_check_true(is_array($userRow) && (int) $userRow['is_active'] === 1, 'seed database contains active admin user');
