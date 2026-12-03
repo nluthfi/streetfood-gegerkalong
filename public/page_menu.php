@@ -287,11 +287,11 @@ $totalMenuCount = count($menus);
         <?php if ($kat_list): ?>
         <nav class="kat-nav" id="katNav" aria-label="Kategori menu">
             <button type="button" class="kat-nav-item <?= $filter_kat === 0 ? 'active' : '' ?>" data-kat="0"
-                onclick="selectKategori(0)">Semua</button>
+                onclick="selectKategori(0)">Semua <span class="kat-cart-badge" hidden>0</span></button>
             <?php foreach ($kat_list as $k): ?>
             <button type="button" class="kat-nav-item <?= $filter_kat === (int) $k['id_kategori'] ? 'active' : '' ?>"
                 data-kat="<?= (int) $k['id_kategori'] ?>"
-                onclick="selectKategori(<?= (int) $k['id_kategori'] ?>)"><?= e($k['kategori_makanan']) ?></button>
+                onclick="selectKategori(<?= (int) $k['id_kategori'] ?>)"><?= e($k['kategori_makanan']) ?> <span class="kat-cart-badge" hidden>0</span></button>
             <?php endforeach; ?>
         </nav>
         <?php endif; ?>
@@ -672,6 +672,26 @@ $totalMenuCount = count($menus);
         if (checkoutBtn) checkoutBtn.disabled = count === 0 || !STORE_CAN_ORDER;
         const el = document.getElementById('cartFloat');
         count > 0 ? el.classList.add('visible') : el.classList.remove('visible');
+        syncCategoryCartCounts(count);
+    }
+
+    function syncCategoryCartCounts(totalCount = cartCount()) {
+        const countsByKat = {};
+        menuItems.forEach(el => {
+            const item = cart[el.dataset.id];
+            if (item && item.qty > 0) {
+                const katId = el.dataset.katId || '0';
+                countsByKat[katId] = (countsByKat[katId] || 0) + item.qty;
+            }
+        });
+        document.querySelectorAll('.kat-nav-item').forEach(btn => {
+            const badge = btn.querySelector('.kat-cart-badge');
+            if (!badge) return;
+            const kId = btn.dataset.kat || '0';
+            const qty = kId === '0' ? totalCount : (countsByKat[kId] || 0);
+            badge.hidden = qty === 0;
+            badge.textContent = qty > 0 ? String(qty) : '0';
+        });
     }
 
     function renderQtyControl(id) {
@@ -679,6 +699,7 @@ $totalMenuCount = count($menus);
         const qtyEl = document.getElementById('qty-' + id);
         if (!qtyEl || !el || el.dataset.available !== '1') return;
         const item = cart[id];
+        el.classList.toggle('in-cart', Boolean(item && item.qty > 0));
         if (!item || item.qty === 0) {
             qtyEl.innerHTML = '<button type="button" class="btn-add" aria-label="Tambah menu" onclick="addToCart(' + id +
                 ')"><i class="fas fa-plus" aria-hidden="true"></i> Tambah</button>';
