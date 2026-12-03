@@ -705,6 +705,15 @@ for (const rel of [
     assert.equal(idInput.value, '42');
     assert.equal(phoneFocused, true);
 
+    // 7a-2. When enclosing form exists and phone is prefilled, recent chip submits immediately
+    let submittedCount = 0;
+    const mockForm = { requestSubmit() { submittedCount += 1; } };
+    idInput.closest = sel => (sel === 'form' ? mockForm : null);
+    list.children[0].dispatchEvent('click');
+    assert.equal(idInput.value, '99');
+    assert.equal(submittedCount, 1);
+    delete idInput.closest;
+
     toggleCancelBtn.dispatchEvent('click');
     assert.equal(selfCancelForm.hidden, false);
     assert.equal(toggleCancelBtn.hidden, true);

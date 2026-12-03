@@ -250,6 +250,32 @@ try {
         'cek_pesanan does not expose order details without session ownership or phone match'
     );
 
+    $sessionListTrack = http_request($baseUrl . '/public/cek_pesanan.php', null, $customerJar);
+    e2e_true(
+        $sessionListTrack['status'] === 200
+            && str_contains($sessionListTrack['body'], 'session-orders-box')
+            && str_contains($sessionListTrack['body'], 'cek_pesanan.php?id=' . $createdOrderId),
+        'cek_pesanan renders clickable session order chips for active checkout session'
+    );
+
+    $anonListTrack = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
+    e2e_true(
+        $anonListTrack['status'] === 200 && !str_contains($anonListTrack['body'], 'session-orders-box'),
+        'cek_pesanan hides session order chips for anonymous sessions'
+    );
+
+    $catalogRes = http_request($baseUrl . '/public/index.php', null, $anonJar);
+    e2e_true(
+        $catalogRes['status'] === 200 && str_contains($catalogRes['body'], 'Mulai Rp '),
+        'public/index.php renders starting menu price on store cards'
+    );
+
+    $storePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
+    e2e_true(
+        $storePageRes['status'] === 200 && str_contains($storePageRes['body'], 'hero-wa-link'),
+        'public/page_menu.php renders WhatsApp contact link on store page'
+    );
+
     $trackGet = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
     e2e_true(
         $trackGet['status'] === 200
@@ -504,12 +530,15 @@ try {
             && str_contains($ownerOrders['body'], '#' . $createdOrderId)
             && str_contains($ownerOrders['body'], 'order-wait-badge')
             && str_contains($ownerOrders['body'], 'Terima &amp; Proses')
-            && str_contains($ownerOrders['body'], 'https://wa.me/6281234567890'),
-        'store owner sees own store order, wait-time badge, quick Proses button, and customer WhatsApp deep-link'
+            && str_contains($ownerOrders['body'], 'https://wa.me/6281234567890')
+            && str_contains($ownerOrders['body'], 'filterBayar')
+            && str_contains($ownerOrders['body'], 'Ringkasan pembayaran dan saluran pengiriman'),
+        'store owner sees own store order, wait-time badge, quick Proses button, payment filter/breakdown, and customer WhatsApp deep-link'
     );
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
 
-    // Quick 1-click Terima & Proses transitions baru -> diproses
+    // Quick 1-click Terima & Proses transitions baru -> diproses and preserves return_bayar
+    $bayarReturnVal = $metodeRow ? (string) $metodeRow['id_metode'] : 'none';
     $quickProcessRes = http_request(
         $baseUrl . '/admin/pesanan/update_status.php',
         [
@@ -518,10 +547,23 @@ try {
             'status' => 'baru',
             'quick_status' => 'diproses',
             'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+            'return_bayar' => $bayarReturnVal,
         ],
         $ownerJar
     );
-    e2e_true($quickProcessRes['status'] === 302 && str_contains($quickProcessRes['location'], 'success=status'), 'quick_status=diproses updates order status');
+    e2e_true(
+        $quickProcessRes['status'] === 302
+            && str_contains($quickProcessRes['location'], 'success=status')
+            && str_contains($quickProcessRes['location'], 'bayar=' . $bayarReturnVal),
+        'quick_status=diproses updates order status and preserves bayar filter'
+    );
+
+    $ownerDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    e2e_true(
+        $ownerDashRes['status'] === 200
+            && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)'),
+        'admin/dashboard.php renders monthly payment and channel breakdown'
+    );
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
 

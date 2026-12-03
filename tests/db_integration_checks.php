@@ -263,6 +263,27 @@ try {
     $directRows = fetch_mitra_delivery_summary($db, build_order_filters($storeId, ['mitra' => 'direct']));
     db_check_true(count($directRows) === 0, 'fetch_mitra_delivery_summary returns empty for mitra=direct');
 
+    $bayarNoneFilter = build_order_filters($storeId, ['bayar' => 'none', 'q' => $delivCustomer]);
+    db_check_true(
+        str_contains($bayarNoneFilter['whereSql'], 'p.id_metode IS NULL') && ($bayarNoneFilter['activeQuery']['bayar'] ?? '') === 'none',
+        'build_order_filters handles bayar=none filter'
+    );
+    $paymentSummary = fetch_order_payment_summary($db, $bayarNoneFilter);
+    db_check_true(
+        count($paymentSummary) === 1
+            && (int) $paymentSummary[0]['id_metode'] === 0
+            && (int) $paymentSummary[0]['order_count'] === 1
+            && (int) $paymentSummary[0]['revenue'] === $expectedTotal,
+        'fetch_order_payment_summary aggregates non-cancelled orders per payment method'
+    );
+    $channelSummary = fetch_order_channel_summary($db, $bayarNoneFilter);
+    db_check_true(
+        count($channelSummary) === 1
+            && $channelSummary[0]['channel_key'] === 'courier'
+            && (int) $channelSummary[0]['order_count'] === 1,
+        'fetch_order_channel_summary separates courier and direct pickup orders'
+    );
+
     // 5. Multi-role users & store-owner account creation round-trip
     $userRow = $db->query("SELECT id_user, role, is_active FROM users WHERE role = 'admin' ORDER BY id_user ASC LIMIT 1")->fetch_assoc();
     db_check_true(is_array($userRow) && (int) $userRow['is_active'] === 1, 'seed database contains active admin user');
