@@ -192,7 +192,7 @@ $statusMeta = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261203b">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261203c">
 </head>
 
 <body>
@@ -429,10 +429,21 @@ $statusMeta = [
                 <button type="button" id="printReceiptBtn" class="track-btn-secondary">
                     <i class="fas fa-print" aria-hidden="true"></i> Cetak Struk
                 </button>
+                <?php if ($statusKey === 'selesai'): ?>
+                <a class="track-btn-review" href="page_menu.php?id_toko=<?= (int) $order['id_toko'] ?>#reviews">
+                    <i class="fas fa-star" aria-hidden="true"></i> Beri Ulasan
+                </a>
+                <?php endif; ?>
                 <a class="track-btn-primary" href="page_menu.php?id_toko=<?= (int) $order['id_toko'] ?>">
                     <i class="fas fa-store" aria-hidden="true"></i> Kunjungi Toko
                 </a>
             </div>
+            <?php if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
+            <div class="track-auto-refresh" id="trackAutoRefreshBar" data-order-id="<?= (int) $order['id_pesanan'] ?>" role="status">
+                <span><i class="fas fa-rotate" aria-hidden="true"></i> <span id="trackAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
+                <button type="button" id="toggleAutoRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+            </div>
+            <?php endif; ?>
             <?php if ($statusKey === 'baru'): ?>
             <div class="track-cancel-box">
                 <button type="button" id="toggleSelfCancelBtn" class="btn-cancel-toggle" aria-expanded="false">
@@ -562,6 +573,32 @@ $statusMeta = [
             if (closeCancelBtn) {
                 closeCancelBtn.addEventListener('click', () => setCancelOpen(false));
             }
+        }
+
+        const autoBar = document.getElementById('trackAutoRefreshBar');
+        const autoText = document.getElementById('trackAutoRefreshText');
+        const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
+        if (autoBar && autoText && autoToggleBtn) {
+            const targetId = parseInt(autoBar.dataset.orderId || '0', 10);
+            let paused = false;
+            let timer = null;
+            const scheduleRefresh = () => {
+                clearTimeout(timer);
+                if (!paused && targetId > 0) {
+                    timer = setTimeout(() => {
+                        window.location.href = 'cek_pesanan.php?id=' + targetId;
+                    }, 30000);
+                }
+            };
+            autoToggleBtn.addEventListener('click', () => {
+                paused = !paused;
+                autoToggleBtn.textContent = paused ? 'Lanjutkan' : 'Jeda';
+                autoText.textContent = paused
+                    ? 'Pembaruan otomatis dijeda'
+                    : 'Memperbarui status otomatis dalam 30 dtk';
+                scheduleRefresh();
+            });
+            scheduleRefresh();
         }
 
         renderRecentOrders();
