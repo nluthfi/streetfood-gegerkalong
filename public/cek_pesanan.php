@@ -16,6 +16,7 @@ $order = null;
 $details = [];
 $error = '';
 $successNotice = '';
+$sessionOrderLinks = [];
 
 $loadOrderById = static function (int $orderId) use ($koneksi): ?array {
     $stmt = $koneksi->prepare(
@@ -53,6 +54,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $prefillId !== '') {
             $order = $found;
             $inputPhone = (string) ($found['no_telepon'] ?? '');
             $details = $loadOrderDetails($sessionOrderId);
+        }
+    }
+}
+
+$rawSessionOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
+$sessionMap = [];
+foreach (array_reverse($rawSessionOrders, true) as $sOrderId => $sTokoId) {
+    $oid = (int) $sOrderId;
+    $tid = (int) $sTokoId;
+    if ($oid > 0 && $tid > 0) {
+        $sessionMap[$oid] = $tid;
+        if (count($sessionMap) >= 5) {
+            break;
+        }
+    }
+}
+if ($sessionMap) {
+    $sessionIds = array_keys($sessionMap);
+    $ph = implode(',', array_fill(0, count($sessionIds), '?'));
+    $sStmt = $koneksi->prepare(
+        "SELECT p.id_pesanan, p.id_toko, p.total, p.status, t.nama_toko
+         FROM pesanan p
+         JOIN toko t ON t.id_toko = p.id_toko
+         WHERE p.id_pesanan IN ($ph)
+         ORDER BY p.id_pesanan DESC"
+    );
+    $sStmt->bind_param(str_repeat('i', count($sessionIds)), ...$sessionIds);
+    $sStmt->execute();
+    foreach ($sStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
+        $oid = (int) $sRow['id_pesanan'];
+        if (($sessionMap[$oid] ?? 0) === (int) $sRow['id_toko']) {
+            $sessionOrderLinks[] = $sRow;
         }
     }
 }
@@ -211,6 +244,25 @@ $statusMeta = [
                     <i class="fas fa-search" aria-hidden="true"></i> Lacak Pesanan
                 </button>
             </form>
+
+            <?php if ($sessionOrderLinks): ?>
+            <div class="session-orders-box" aria-label="Pesanan aktif sesi ini">
+                <div class="recent-orders-header">
+                    <span><i class="fas fa-bolt" aria-hidden="true"></i> Pesanan Sesi Ini (Buka Langsung)</span>
+                </div>
+                <div class="recent-orders-list">
+                    <?php foreach ($sessionOrderLinks as $so):
+                        $isCurrentSessionOrder = $order && (int) $order['id_pesanan'] === (int) $so['id_pesanan'];
+                    ?>
+                    <a href="cek_pesanan.php?id=<?= (int) $so['id_pesanan'] ?>"
+                       class="recent-order-chip<?= $isCurrentSessionOrder ? ' is-active' : '' ?>">
+                        <strong>#<?= (int) $so['id_pesanan'] ?></strong>
+                        <span><?= e($so['nama_toko']) ?> · Rp <?= number_format((int) $so['total'], 0, ',', '.') ?></span>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <div id="recentOrdersBox" class="recent-orders-box" hidden>
                 <div class="recent-orders-header">
@@ -474,7 +526,16 @@ $statusMeta = [
 
                 btn.addEventListener('click', () => {
                     if (idInput) idInput.value = String(item.id);
-                    if (phoneInput) phoneInput.focus();
+                    const form = idInput && typeof idInput.closest === 'function' ? idInput.closest('form') : null;
+                    if (phoneInput && phoneInput.value.trim().length >= 6 && form) {
+                        if (typeof form.requestSubmit === 'function') {
+                            form.requestSubmit();
+                        } else if (typeof form.submit === 'function') {
+                            form.submit();
+                        }
+                    } else if (phoneInput) {
+                        phoneInput.focus();
+                    }
                 });
                 list.appendChild(btn);
             });
