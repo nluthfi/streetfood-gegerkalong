@@ -143,6 +143,15 @@ function can_access_store(int $storeId): bool
 }
 
 /**
+ * Counts orders stored in the current customer session for storefront navigation badges.
+ */
+function session_recent_order_count(): int
+{
+    $orders = $_SESSION['recent_orders'] ?? null;
+    return is_array($orders) ? count($orders) : 0;
+}
+
+/**
  * Ensures an authenticated user session exists and matches one of allowedRoles.
  */
 function require_admin(array $allowedRoles = ['admin', 'toko']): void

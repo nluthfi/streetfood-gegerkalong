@@ -264,6 +264,12 @@ check_true(format_operating_hours('00:00:00', '00:00:00', true) === 'Buka 24 Jam
 check_true(format_operating_hours('08:30:00', '21:30:00') === '08:30 – 21:30', 'format_operating_hours formats regular range');
 check_true(format_operating_hours('08:30:00', '21:30:00', true) === '08:30 – 21:30 WIB', 'format_operating_hours formats regular range with tz');
 
+$_SESSION = [];
+check_true(session_recent_order_count() === 0, 'session_recent_order_count returns 0 when empty');
+$_SESSION['recent_orders'] = [11 => 2, 12 => 3];
+check_true(session_recent_order_count() === 2, 'session_recent_order_count counts active session orders');
+$_SESSION = [];
+
 $menuRet = menu_return_params([
     'toko' => '5',
     'kategori' => '2',

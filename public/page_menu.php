@@ -194,11 +194,15 @@ $totalMenuCount = count($menus);
             </button>
         </div>
         <div class="topbar-right">
+            <?php $sessionOrderCount = session_recent_order_count(); ?>
             <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
                 <input type="text" name="id" inputmode="numeric" maxlength="15" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
                 <button type="submit" class="btn-nav-link" title="Cek Status Pesanan">
                     <i class="fas fa-receipt" aria-hidden="true"></i>
                     <span>Cek Pesanan</span>
+                    <?php if ($sessionOrderCount > 0): ?>
+                    <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
+                    <?php endif; ?>
                 </button>
             </form>
         </div>

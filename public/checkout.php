@@ -126,9 +126,13 @@ try {
         <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
     </a>
     <div class="topbar-right">
+        <?php $sessionOrderCount = session_recent_order_count(); ?>
         <a class="btn-nav-link" href="cek_pesanan.php">
             <i class="fas fa-receipt" aria-hidden="true"></i>
             <span>Cek Pesanan</span>
+            <?php if ($sessionOrderCount > 0): ?>
+            <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
+            <?php endif; ?>
         </a>
     </div>
 </header>
