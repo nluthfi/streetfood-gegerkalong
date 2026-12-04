@@ -2211,18 +2211,28 @@ body {
 }
 
 /* Closed store notice & filter status */
-.store-closed-banner {
+.store-closed-banner,
+.store-notice-banner {
     margin: 16px 32px 0;
     padding: 12px 16px;
     border-radius: 12px;
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.32);
-    color: #fca5a5;
     font-size: 13px;
     font-weight: 600;
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+.store-closed-banner {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.32);
+    color: #fca5a5;
+}
+
+.store-notice-banner {
+    background: rgba(240, 165, 0, 0.12);
+    border: 1px solid rgba(240, 165, 0, 0.32);
+    color: #fde68a;
 }
 
 .menu-result-meta {
@@ -2630,7 +2640,8 @@ body {
 }
 
 @media (max-width: 640px) {
-    .store-closed-banner {
+    .store-closed-banner,
+    .store-notice-banner {
         margin: 12px 16px 0;
     }
 
@@ -3097,6 +3108,12 @@ body {
     min-width: 112px;
 }
 
+.dashboard-hours-form .dashboard-notice-input {
+    min-width: 220px;
+    flex: 1 1 240px;
+    max-width: 380px;
+}
+
 .dashboard-hours-label {
     font-size: 13px;
     font-weight: 600;
@@ -3545,4 +3562,62 @@ body {
 .track-auto-refresh-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
+}
+
+.card-notice {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: rgba(240, 165, 0, 0.11);
+    border: 1px solid rgba(240, 165, 0, 0.28);
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.card-notice span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hero-tel-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.hero-tel-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.nav-order-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #0f1623;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.order-note-preview {
+    display: inline-block;
+    margin-top: 2px;
+    color: #fde68a;
+    font-size: 11px;
+}
+
+.order-items-preview {
+    display: block;
+    font-size: 11px;
+    max-width: 220px;
 }
