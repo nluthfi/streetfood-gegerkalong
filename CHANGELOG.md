@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (`main`)
+- **Refactor:** Satukan pembuatan tautan telepon klik-untuk-telepon melalui `tel_url()` di `app/config/security.php` untuk `public/kurir.php`, `admin/toko/toko.php`, `admin/pesanan/pesanan.php`, dan `public/page_menu.php` (mengabaikan nomor placeholder seperti `'0'`).
+- **Feat:** Tambahkan kolom info operasional singkat toko (`toko.catatan_toko` via `database/migrations/2026_12_04_store_notice.sql`) yang dapat diatur lewat `admin/toko/tambah_toko.php`, `admin/toko/edit_toko.php`, maupun form cepat di `admin/dashboard.php` (`admin/toko/update_hours.php`) dan ditampilkan pada etalase `public/index.php` dan `public/page_menu.php`.
+- **Feat:** Tambahkan ekspor CSV terfilter (`?export=csv` dengan `csv_safe_cell()`) di `admin/ulasan/ulasan.php` untuk super-admin maupun pemilik toko UMKM ter-scope.
+- **Feat:** Tampilkan pratinjau item & catatan pelanggan langsung pada tabel `admin/pesanan/pesanan.php` serta lencana jumlah pesanan sesi aktif (`session_recent_order_count()`) pada tombol **Cek Pesanan** di header `public/index.php`, `public/page_menu.php`, dan `public/checkout.php`.
+- **Style:** Tambahkan styling `.store-notice-banner`, `.card-notice`, `.hero-tel-link`, `.nav-order-badge`, `.order-note-preview`, `.order-items-preview`, dan `.dashboard-notice-input` di `public/assets/css/style.css` serta perbarui cache-busting CSS ke `?v=20261204a`.
+- **Tests:** Perluas `tests/security_checks.php`, `tests/db_integration_checks.php`, dan `tests/http_e2e_checks.php` untuk memverifikasi `tel_url()`, `session_recent_order_count()`, `toko.catatan_toko`, ekspor CSV ulasan, pratinjau item/catatan pesanan, dan lencana sesi di header publik.
 - **Refactor:** Satukan markup paginasi tabel admin melalui `render_admin_pagination()` di `app/views/layout/alerts.php` untuk `admin/pesanan/pesanan.php`, `admin/toko/toko.php`, `admin/menu/menu.php`, dan `admin/ulasan/ulasan.php`.
 - **Feat:** Jadikan kartu metrik utama dan tombol CTA `Kelola Pesanan (N Baru)` di `admin/dashboard.php` sebagai tautan langsung ke daftar pesanan/master data terfilter, serta tambahkan tautan `tel:` dan **Chat WA** pada modal detail toko di `admin/toko/toko.php`.
 - **Feat:** Tambahkan tombol cepat **Reset Filter** (`#btnMenuQuickReset`) dan autofill `#nama_pengulas` dari profil pelanggan (`localStorage`) di `public/page_menu.php`, serta CTA **Beri Ulasan** saat status `selesai` dan auto-refresh 30 detik (khusus `GET` dengan tombol **Jeda/Lanjutkan**) di `public/cek_pesanan.php`.
