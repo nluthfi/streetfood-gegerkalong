@@ -327,8 +327,29 @@ include '../../app/views/layout/sidebar.php';
                                 <?php if (!empty($order['alamat_pengiriman'])): ?>
                                 <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
                                 <?php endif; ?>
+                                <?php $orderNote = trim((string) ($order['catatan'] ?? '')); ?>
+                                <?php if ($orderNote !== ''):
+                                    $shortNote = mb_strlen($orderNote, 'UTF-8') > 60
+                                        ? mb_substr($orderNote, 0, 57, 'UTF-8') . '…'
+                                        : $orderNote;
+                                ?>
+                                <br><small class="order-note-preview" title="<?= e($orderNote) ?>"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> <?= e($shortNote) ?></small>
+                                <?php endif; ?>
                             </td>
-                            <td><?= number_format($itemCount) ?> item</td>
+                            <td>
+                                <div><?= number_format($itemCount) ?> item</div>
+                                <?php if ($details):
+                                    $itemPreview = implode(', ', array_map(
+                                        static fn(array $d): string => $d['nama_menu'] . ' ×' . (int) $d['jumlah'],
+                                        array_slice($details, 0, 2)
+                                    ));
+                                    if (count($details) > 2) {
+                                        $itemPreview .= ', +' . (count($details) - 2) . ' lagi';
+                                    }
+                                ?>
+                                <small class="text-muted order-items-preview"><?= e($itemPreview) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></td>
                             <td>
                                 <div class="d-flex flex-column gap-2">
