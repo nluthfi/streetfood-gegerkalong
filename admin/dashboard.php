@@ -14,6 +14,7 @@ $storePaused = false;
 $storeIsOpen = null;
 $storeJamBuka = '';
 $storeJamTutup = '';
+$storeNotice = '';
 
 $todayYmd = date('Y-m-d');
 $weekStartYmd = date('Y-m-d', strtotime('-6 days'));
@@ -24,7 +25,7 @@ $monthStart = $monthStartYmd . ' 00:00:00';
 $prevMonthStart = date('Y-m-01 00:00:00', strtotime('first day of last month'));
 
 if ($storeScopeId !== null) {
-    $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
+    $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1');
     $storeStmt->bind_param('i', $storeScopeId);
     $storeStmt->execute();
     $storeRow = $storeStmt->get_result()->fetch_assoc() ?: [];
@@ -32,6 +33,7 @@ if ($storeScopeId !== null) {
     $storePaused = (int) ($storeRow['is_paused'] ?? 0) === 1;
     $storeJamBuka = !empty($storeRow['jam_buka']) ? substr((string) $storeRow['jam_buka'], 0, 5) : '';
     $storeJamTutup = !empty($storeRow['jam_tutup']) ? substr((string) $storeRow['jam_tutup'], 0, 5) : '';
+    $storeNotice = trim((string) ($storeRow['catatan_toko'] ?? ''));
     $storeIsOpen = is_store_open($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null, null, $storePaused);
 
     $statsStmt = $koneksi->prepare("
@@ -172,7 +174,7 @@ $statusMeta = [
 ];
 $successMessages = [
     'store_status' => 'Status operasional toko berhasil diperbarui.',
-    'store_hours' => 'Jam operasional toko berhasil diperbarui.',
+    'store_hours' => 'Jam operasional dan info toko berhasil diperbarui.',
 ];
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
@@ -211,7 +213,8 @@ $errorMessages = [
                     <input id="quickJamBuka" type="time" name="jam_buka" class="form-control form-control-sm" value="<?= e($storeJamBuka) ?>" aria-label="Jam buka toko" required>
                     <span class="dashboard-hours-sep">–</span>
                     <input id="quickJamTutup" type="time" name="jam_tutup" class="form-control form-control-sm" value="<?= e($storeJamTutup) ?>" aria-label="Jam tutup toko" required>
-                    <button type="submit" class="btn btn-sm btn-outline-warning">Simpan Jam</button>
+                    <input id="quickCatatanToko" type="text" name="catatan_toko" maxlength="255" class="form-control form-control-sm dashboard-notice-input" value="<?= e($storeNotice) ?>" placeholder="Info singkat toko (opsional: antrean/promo)..." aria-label="Info operasional toko">
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Simpan Jam &amp; Info</button>
                 </form>
                 <?php endif; ?>
             </div>

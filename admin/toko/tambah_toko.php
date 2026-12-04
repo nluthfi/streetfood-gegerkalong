@@ -55,6 +55,12 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-4">
+                    <label for="catatan_toko" class="form-label">Info Operasional Toko <small class="text-muted">(opsional)</small></label>
+                    <input type="text" id="catatan_toko" name="catatan_toko" class="form-control"
+                        maxlength="255" placeholder="Contoh: Antrean ±15 menit, promo hari ini, atau info ambil langsung">
+                </div>
+
+                <div class="mb-4">
                     <label for="status_halal" class="form-label">Status Halal</label>
                     <select id="status_halal" name="status_halal" class="form-select" required>
                         <option value="">-- Pilih Status --</option>

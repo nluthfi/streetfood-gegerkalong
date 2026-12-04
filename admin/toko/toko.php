@@ -328,6 +328,13 @@ include '../../app/views/layout/sidebar.php';
                     <span class="detail-value"><?= e($row['lokasi'] ?: '-') ?></span>
                 </div>
 
+                <?php if (!empty($row['catatan_toko'])): ?>
+                <div class="detail-item">
+                    <span class="detail-label">Info Toko</span>
+                    <span class="detail-value"><?= e($row['catatan_toko']) ?></span>
+                </div>
+                <?php endif; ?>
+
                 <div class="detail-item">
                     <span class="detail-label">Nomor Telepon</span>
                     <?php

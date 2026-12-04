@@ -278,6 +278,10 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php if ((int) $min_harga > 0): ?>
                     <div class="card-price"><i class="fas fa-tag" aria-hidden="true"></i><span>Mulai Rp <?= number_format((int) $min_harga, 0, ',', '.') ?></span></div>
                     <?php endif; ?>
+                    <?php $storeNotice = trim((string) ($row['catatan_toko'] ?? '')); ?>
+                    <?php if ($storeNotice !== ''): ?>
+                    <div class="card-notice"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><?= e($storeNotice) ?></span></div>
+                    <?php endif; ?>
                     <?php if ($mitras): ?>
                     <div class="mitra-row">
                         <?php foreach ($mitras as $m):

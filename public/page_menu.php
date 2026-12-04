@@ -289,6 +289,14 @@ $totalMenuCount = count($menus);
         </div>
         <?php endif; ?>
 
+        <?php $storeNotice = trim((string) ($toko['catatan_toko'] ?? '')); ?>
+        <?php if ($storeNotice !== ''): ?>
+        <div class="store-notice-banner" role="note">
+            <i class="fas fa-bullhorn" aria-hidden="true"></i>
+            <span><?= e($storeNotice) ?></span>
+        </div>
+        <?php endif; ?>
+
         <!-- STICKY KATEGORI NAV -->
         <?php if ($kat_list): ?>
         <nav class="kat-nav" id="katNav" aria-label="Kategori menu">

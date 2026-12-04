@@ -11,6 +11,8 @@ try {
     $lokasi = post_text('lokasi', 255);
     $jamBuka = validate_time(post_text('jam_buka', 8));
     $jamTutup = validate_time(post_text('jam_tutup', 8));
+    $rawNotice = post_text('catatan_toko', 255, false);
+    $catatanToko = $rawNotice !== '' ? $rawNotice : null;
     $status = validate_halal(post_text('status_halal', 40));
     $telepon = validate_phone(post_text('no_telepon', 30));
     $mitra = post_int_list('mitra');
@@ -21,8 +23,8 @@ try {
 
     mysqli_begin_transaction($koneksi);
     $inTransaction = true;
-    $stmt = $koneksi->prepare('INSERT INTO toko (nama_toko, foto_outlet, lokasi, jam_buka, jam_tutup, status_halal, no_telepon, rating) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)');
-    $stmt->bind_param('sssssss', $nama, $uploaded, $lokasi, $jamBuka, $jamTutup, $status, $telepon);
+    $stmt = $koneksi->prepare('INSERT INTO toko (nama_toko, foto_outlet, lokasi, jam_buka, jam_tutup, catatan_toko, status_halal, no_telepon, rating) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)');
+    $stmt->bind_param('ssssssss', $nama, $uploaded, $lokasi, $jamBuka, $jamTutup, $catatanToko, $status, $telepon);
     $stmt->execute();
     $idToko = $koneksi->insert_id;
 

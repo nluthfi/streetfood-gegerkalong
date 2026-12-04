@@ -22,8 +22,15 @@ try {
     $jamBuka = validate_time(post_text('jam_buka', 8));
     $jamTutup = validate_time(post_text('jam_tutup', 8));
 
-    $upd = $koneksi->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ? WHERE id_toko = ?');
-    $upd->bind_param('ssi', $jamBuka, $jamTutup, $id);
+    if (array_key_exists('catatan_toko', $_POST)) {
+        $rawNotice = post_text('catatan_toko', 255, false);
+        $catatanToko = $rawNotice !== '' ? $rawNotice : null;
+        $upd = $koneksi->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ?, catatan_toko = ? WHERE id_toko = ?');
+        $upd->bind_param('sssi', $jamBuka, $jamTutup, $catatanToko, $id);
+    } else {
+        $upd = $koneksi->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ? WHERE id_toko = ?');
+        $upd->bind_param('ssi', $jamBuka, $jamTutup, $id);
+    }
     $upd->execute();
 
     header('Location: ' . app_url('admin/dashboard.php?success=store_hours'));

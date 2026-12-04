@@ -18,6 +18,8 @@ try {
     $jamBuka = validate_time(post_text('jam_buka', 8));
     $jamTutup = validate_time(post_text('jam_tutup', 8));
     $isPaused = isset($_POST['is_paused']) ? 1 : 0;
+    $rawNotice = post_text('catatan_toko', 255, false);
+    $catatanToko = $rawNotice !== '' ? $rawNotice : null;
     $status = validate_halal(post_text('status_halal', 40));
     $mitra = post_int_list('mitra');
     $metode = post_int_list('metode');
@@ -36,11 +38,11 @@ try {
     mysqli_begin_transaction($koneksi);
     $inTransaction = true;
     if ($uploaded) {
-        $stmt = $koneksi->prepare('UPDATE toko SET nama_toko = ?, no_telepon = ?, lokasi = ?, jam_buka = ?, jam_tutup = ?, is_paused = ?, status_halal = ?, foto_outlet = ? WHERE id_toko = ?');
-        $stmt->bind_param('sssssissi', $nama, $telepon, $lokasi, $jamBuka, $jamTutup, $isPaused, $status, $uploaded, $id);
+        $stmt = $koneksi->prepare('UPDATE toko SET nama_toko = ?, no_telepon = ?, lokasi = ?, jam_buka = ?, jam_tutup = ?, is_paused = ?, catatan_toko = ?, status_halal = ?, foto_outlet = ? WHERE id_toko = ?');
+        $stmt->bind_param('sssssisssi', $nama, $telepon, $lokasi, $jamBuka, $jamTutup, $isPaused, $catatanToko, $status, $uploaded, $id);
     } else {
-        $stmt = $koneksi->prepare('UPDATE toko SET nama_toko = ?, no_telepon = ?, lokasi = ?, jam_buka = ?, jam_tutup = ?, is_paused = ?, status_halal = ? WHERE id_toko = ?');
-        $stmt->bind_param('sssssisi', $nama, $telepon, $lokasi, $jamBuka, $jamTutup, $isPaused, $status, $id);
+        $stmt = $koneksi->prepare('UPDATE toko SET nama_toko = ?, no_telepon = ?, lokasi = ?, jam_buka = ?, jam_tutup = ?, is_paused = ?, catatan_toko = ?, status_halal = ? WHERE id_toko = ?');
+        $stmt->bind_param('sssssissi', $nama, $telepon, $lokasi, $jamBuka, $jamTutup, $isPaused, $catatanToko, $status, $id);
     }
     $stmt->execute();
 

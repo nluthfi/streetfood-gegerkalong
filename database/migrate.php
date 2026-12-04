@@ -82,6 +82,7 @@ $legacyMarkers = [
     '2026_11_29_store_pause.sql' => [['toko', 'is_paused']],
     '2026_11_30_delivery_tracking.sql' => [['pesanan', 'delivery_token']],
     '2026_11_30_order_cancellation_reason.sql' => [['pesanan', 'alasan_batal'], ['pesanan', 'status_updated_at']],
+    '2026_12_04_store_notice.sql' => [['toko', 'catatan_toko']],
 ];
 
 $hasTrackingTable = table_exists($koneksi, 'schema_migrations');
