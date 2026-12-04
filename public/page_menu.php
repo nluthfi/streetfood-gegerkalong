@@ -244,15 +244,21 @@ $totalMenuCount = count($menus);
                     <?php if ($hours_label !== ''): ?>
                     <div class="meta-item"><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hours_label) ?></div>
                     <?php endif; ?>
-                    <?php if ($toko['no_telepon']):
-                        $storeWaChatUrl = whatsapp_url(
-                            $toko['no_telepon'],
-                            "Halo *{$toko['nama_toko']}*, saya ingin bertanya tentang menu di Street Food Gegerkalong."
-                        );
+                    <?php
+                    $storeTelHref = tel_url($toko['no_telepon'] ?? null);
+                    $storeWaChatUrl = whatsapp_url(
+                        $toko['no_telepon'] ?? null,
+                        "Halo *{$toko['nama_toko']}*, saya ingin bertanya tentang menu di Street Food Gegerkalong."
+                    );
+                    if ($storeTelHref !== null || $storeWaChatUrl !== null):
                     ?>
                     <div class="meta-item">
                         <i class="fas fa-phone" style="color:var(--green)" aria-hidden="true"></i>
+                        <?php if ($storeTelHref !== null): ?>
+                        <a href="<?= e($storeTelHref) ?>" class="hero-tel-link"><?= e($toko['no_telepon']) ?></a>
+                        <?php else: ?>
                         <span><?= e($toko['no_telepon']) ?></span>
+                        <?php endif; ?>
                         <?php if ($storeWaChatUrl !== null): ?>
                         <a href="<?= e($storeWaChatUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link">
                             <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA

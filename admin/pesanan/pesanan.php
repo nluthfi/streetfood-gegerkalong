@@ -445,7 +445,17 @@ include '../../app/views/layout/sidebar.php';
                         <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
                     </span>
                 </div>
-                <p class="mb-1"><strong><?= e($order['nama_pemesan']) ?></strong> · <?= e($order['no_telepon']) ?></p>
+                <?php
+                $customerTelUrl = tel_url($order['no_telepon'] ?? null);
+                ?>
+                <p class="mb-1">
+                    <strong><?= e($order['nama_pemesan']) ?></strong> ·
+                    <?php if ($customerTelUrl !== null): ?>
+                    <a href="<?= e($customerTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a>
+                    <?php else: ?>
+                    <?= e($order['no_telepon']) ?>
+                    <?php endif; ?>
+                </p>
                 <p class="text-muted small mb-1"><?= e(date('d M Y, H:i', strtotime($order['tanggal_pesanan']))) ?> WIB</p>
                 <?php if (!empty($order['status_updated_at'])): ?>
                 <p class="text-muted small mb-3">Status diperbarui: <?= e(date('d M Y, H:i', strtotime($order['status_updated_at']))) ?> WIB</p>

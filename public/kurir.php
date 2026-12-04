@@ -109,12 +109,8 @@ $meta = $statusMeta[$statusKey] ?? ['label' => ucfirst($statusKey), 'badge' => '
 $nextStatus = courier_allowed_next_status($statusKey);
 $updatedFlag = trim((string) ($_GET['updated'] ?? ''));
 
-$telHref = static function (?string $phone): string {
-    $clean = preg_replace('/[^0-9+]/', '', (string) $phone);
-    return $clean !== '' ? 'tel:' . $clean : '';
-};
-$storeTelHref = $telHref($order['telepon_toko'] ?? '');
-$customerTelHref = $telHref($order['no_telepon'] ?? '');
+$storeTelHref = tel_url($order['telepon_toko'] ?? null) ?? '';
+$customerTelHref = tel_url($order['no_telepon'] ?? null) ?? '';
 $storeWaHref = whatsapp_url(
     $order['telepon_toko'] ?? '',
     "Halo *{$order['nama_toko']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}*."

@@ -332,17 +332,17 @@ include '../../app/views/layout/sidebar.php';
                     <span class="detail-label">Nomor Telepon</span>
                     <?php
                     $storePhone = trim((string) ($row['no_telepon'] ?? ''));
-                    $cleanTel = preg_replace('/[^0-9+]/', '', $storePhone);
+                    $storeTelUrl = tel_url($storePhone);
                     $storeWaUrl = whatsapp_url(
                         $storePhone,
                         "Halo *{$row['nama_toko']}*, kami dari tim admin Street Food Gegerkalong."
                     );
                     ?>
                     <span class="detail-value d-inline-flex align-items-center gap-2 flex-wrap">
-                        <?php if ($cleanTel !== ''): ?>
-                        <a href="<?= e('tel:' . $cleanTel) ?>" class="review-store-link"><?= e($storePhone) ?></a>
+                        <?php if ($storeTelUrl !== null): ?>
+                        <a href="<?= e($storeTelUrl) ?>" class="review-store-link"><?= e($storePhone) ?></a>
                         <?php else: ?>
-                        <span>-</span>
+                        <span><?= e($storePhone !== '' && $storePhone !== '0' ? $storePhone : '-') ?></span>
                         <?php endif; ?>
                         <?php if ($storeWaUrl !== null): ?>
                         <a href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">

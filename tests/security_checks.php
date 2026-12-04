@@ -208,6 +208,9 @@ check_true(!phones_match('081234567890', '081299999999'), 'phones_match rejects 
 check_true(whatsapp_phone('0812-3456-7890') === '6281234567890', 'whatsapp_phone normalizes 08... to 628...');
 check_true(whatsapp_phone('+62 812 3456 7890') === '6281234567890', 'whatsapp_phone normalizes +62...');
 check_true(whatsapp_phone('12345') === null, 'whatsapp_phone rejects too-short phone');
+check_true(tel_url('0812-3456-7890') === 'tel:081234567890', 'tel_url strips formatting and keeps digits');
+check_true(tel_url('+62 (812) 3456-7890') === 'tel:+6281234567890', 'tel_url keeps leading plus');
+check_true(tel_url('0') === null && tel_url('-') === null, 'tel_url rejects placeholder or empty phones');
 
 $waCustomerUrl = whatsapp_url('081234567890', 'Halo tes');
 check_true($waCustomerUrl === 'https://wa.me/6281234567890?text=Halo%20tes', 'whatsapp_url builds encoded wa.me link');

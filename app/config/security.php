@@ -555,6 +555,15 @@ function whatsapp_phone(?string $phone): ?string
 }
 
 /**
+ * Builds a sanitized tel: URI from a phone string, or null when no dialable number exists.
+ */
+function tel_url(?string $phone): ?string
+{
+    $clean = preg_replace('/[^0-9+]/', '', (string) $phone) ?? '';
+    return strlen(normalize_phone_digits($clean)) >= 6 ? 'tel:' . $clean : null;
+}
+
+/**
  * Builds a zero-cost wa.me deep-link for a recipient phone, or null when phone is invalid.
  */
 function whatsapp_url(?string $phone, string $message = ''): ?string
