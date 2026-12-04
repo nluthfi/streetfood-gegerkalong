@@ -124,8 +124,49 @@ $buildReviewHref = static function (array $overrides = []) use ($ratingFilter, $
     if ($targetPage > 1) {
         $args['page'] = $targetPage;
     }
+    if (!empty($overrides['export'])) {
+        $args['export'] = (string) $overrides['export'];
+    }
     return 'ulasan.php' . ($args ? '?' . http_build_query($args) : '');
 };
+
+$orderSql = $sortOptions[$sortFilter]['sql'];
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $exportSql = "SELECT r.id_review, r.tanggal_review, t.nama_toko, r.nama_pengulas, r.rating, r.komentar
+                  FROM review r
+                  JOIN toko t ON t.id_toko = r.id_toko
+                  $whereSql
+                  ORDER BY $orderSql";
+    $exportStmt = $koneksi->prepare($exportSql);
+    if ($params) {
+        $exportStmt->bind_param($types, ...$params);
+    }
+    $exportStmt->execute();
+    $exportRows = $exportStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $filename = 'laporan-ulasan-' . date('Ymd-His') . '.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['ID Ulasan', 'Tanggal', 'Toko', 'Pengulas', 'Rating', 'Komentar'], ',', '"', '\\');
+    foreach ($exportRows as $rev) {
+        $row = [
+            '#' . (int) $rev['id_review'],
+            (string) $rev['tanggal_review'],
+            (string) $rev['nama_toko'],
+            (string) $rev['nama_pengulas'],
+            (string) (int) $rev['rating'],
+            (string) $rev['komentar'],
+        ];
+        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
+    }
+    fclose($out);
+    exit;
+}
 
 $countSql = "SELECT COUNT(*) AS total
              FROM review r
@@ -143,7 +184,6 @@ if ($page > $totalPages) {
     exit;
 }
 
-$orderSql = $sortOptions[$sortFilter]['sql'];
 $listSql = "SELECT r.id_review, r.id_toko, r.nama_pengulas, r.rating, r.komentar, r.tanggal_review, t.nama_toko
             FROM review r
             JOIN toko t ON t.id_toko = r.id_toko
@@ -178,6 +218,9 @@ include '../../app/views/layout/sidebar.php';
                     <?php endif; ?>
                 </p>
             </div>
+            <a href="<?= e($buildReviewHref(['page' => 1, 'export' => 'csv'])) ?>" class="btn btn-outline-success">
+                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
+            </a>
         </div>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter rating ulasan">
