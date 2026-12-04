@@ -326,7 +326,19 @@ try {
         'store-owner account preserves role, id_toko, and active flag'
     );
 
-    // 6. Verify app/config/database.php WIB session timezone sync and migration status table
+    // 6. Verify store operational notice column (catatan_toko), WIB timezone sync, and migration status table
+    $noticeText = 'Promo E2E 2026';
+    $noticeStmt = $db->prepare('UPDATE toko SET catatan_toko = ? WHERE id_toko = ?');
+    $noticeStmt->bind_param('si', $noticeText, $storeId);
+    $noticeStmt->execute();
+    $readNotice = $db->prepare('SELECT catatan_toko FROM toko WHERE id_toko = ?');
+    $readNotice->bind_param('i', $storeId);
+    $readNotice->execute();
+    db_check_true(
+        ($readNotice->get_result()->fetch_assoc()['catatan_toko'] ?? null) === $noticeText,
+        'toko.catatan_toko persists operational notice inside transaction'
+    );
+
     (static function (): void {
         require __DIR__ . '/../app/config/database.php';
         $tzRow = $koneksi->query("SELECT @@session.time_zone AS tz")->fetch_assoc();

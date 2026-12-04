@@ -135,7 +135,7 @@ try {
     // Locate an available menu with its store (preferring one with delivery partners) and an out-of-store menu
     $menuRow = $db->query(
         'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
-                t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused
+                t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused, t.catatan_toko
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
          LEFT JOIN toko_mitra tm ON tm.id_toko = t.id_toko
@@ -156,6 +156,7 @@ try {
         'jam_buka' => $menuRow['jam_buka'],
         'jam_tutup' => $menuRow['jam_tutup'],
         'is_paused' => (int) ($menuRow['is_paused'] ?? 0),
+        'catatan_toko' => $menuRow['catatan_toko'],
     ];
     // Ensure deterministic open hours regardless of CI/cron execution time
     $openStoreStmt = $db->prepare("UPDATE toko SET jam_buka = '00:00:00', jam_tutup = '23:59:00', is_paused = 0 WHERE id_toko = ?");
@@ -238,6 +239,16 @@ try {
     e2e_true($idorRes['status'] === 302 && str_contains($idorRes['location'], 'cek_pesanan.php?id=' . $createdOrderId), 'different session redirected from order_success to cek_pesanan');
 
     $sameSessionTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $customerJar);
+    e2e_true(
+        $sameSessionTrack['status'] === 200 && str_contains($sameSessionTrack['body'], 'Pelanggan E2E'),
+        'customer session loads cek_pesanan?id= without re-entering phone'
+    );
+
+    $catalogWithOrder = http_request($baseUrl . '/public/index.php', null, $customerJar);
+    e2e_true(
+        $catalogWithOrder['status'] === 200 && str_contains($catalogWithOrder['body'], 'class="nav-order-badge"'),
+        'public/index.php topbar shows active session order badge after checkout'
+    );
     e2e_true(
         $sameSessionTrack['status'] === 200
             && str_contains($sameSessionTrack['body'], 'Menunggu Konfirmasi')
@@ -834,8 +845,12 @@ try {
         $ownerOrdersSummary['status'] === 200
             && str_contains($ownerOrdersSummary['body'], 'Item Terjual')
             && str_contains($ownerOrdersSummary['body'], 'Menu teratas:')
-            && str_contains($ownerOrdersSummary['body'], 'mode=items'),
-        'admin/pesanan/pesanan.php renders filtered item sales summary and item CSV link'
+            && str_contains($ownerOrdersSummary['body'], 'mode=items')
+            && str_contains($ownerOrdersSummary['body'], 'order-note-preview')
+            && str_contains($ownerOrdersSummary['body'], 'Tes E2E otomatis')
+            && str_contains($ownerOrdersSummary['body'], 'order-items-preview')
+            && str_contains($ownerOrdersSummary['body'], 'tel:081234567890'),
+        'admin/pesanan/pesanan.php renders item/note previews, tel link, filtered item summary, and item CSV link'
     );
 
     $itemsCsvRes = http_request(
@@ -981,6 +996,36 @@ try {
             'admin/dashboard.php renders courier delivery performance section'
         );
 
+        // Store owner sets operational notice via update_hours.php and customers see it on storefront
+        $noticeMarker = 'Antrean 10 mnt E2E';
+        $saveNoticeRes = http_request(
+            $baseUrl . '/admin/toko/update_hours.php',
+            [
+                'csrf_token' => $dashCsrf,
+                'id' => (string) $storeId,
+                'jam_buka' => '00:00',
+                'jam_tutup' => '23:59',
+                'catatan_toko' => $noticeMarker,
+            ],
+            $ownerJar
+        );
+        e2e_true(
+            $saveNoticeRes['status'] === 302 && str_contains($saveNoticeRes['location'], 'success=store_hours'),
+            'store owner updates hours and operational notice via dashboard form'
+        );
+        $publicNoticeIndex = http_request($baseUrl . '/public/index.php', null, $anonJar);
+        $publicNoticeMenu = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
+        e2e_true(
+            $publicNoticeIndex['status'] === 200
+                && str_contains($publicNoticeIndex['body'], 'class="card-notice"')
+                && str_contains($publicNoticeIndex['body'], $noticeMarker)
+                && $publicNoticeMenu['status'] === 200
+                && str_contains($publicNoticeMenu['body'], 'class="store-notice-banner"')
+                && str_contains($publicNoticeMenu['body'], $noticeMarker)
+                && str_contains($publicNoticeMenu['body'], 'class="nav-order-badge"'),
+            'public catalog and menu page display store operational notice and session order badge'
+        );
+
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
         e2e_true(
             $adminMitraPage['status'] === 200 && str_contains($adminMitraPage['body'], 'Antar (Selesai / Total)'),
@@ -1042,10 +1087,21 @@ try {
         $ownerReviewsPage['status'] === 200
             && str_contains($ownerReviewsPage['body'], $revLowMarker)
             && str_contains($ownerReviewsPage['body'], $revHighMarker)
+            && str_contains($ownerReviewsPage['body'], 'export=csv')
             && (!$otherStoreRow || !str_contains($ownerReviewsPage['body'], $otherRevMarker))
             && !str_contains($ownerReviewsPage['body'], 'hapus_ulasan.php')
             && strpos($ownerReviewsPage['body'], $revLowMarker) < strpos($ownerReviewsPage['body'], $revHighMarker),
         'store owner views own sorted reviews without delete controls or other-store reviews'
+    );
+
+    $ownerReviewsCsv = http_request($baseUrl . '/admin/ulasan/ulasan.php?export=csv&sort=rating_asc', null, $ownerJar);
+    e2e_true(
+        $ownerReviewsCsv['status'] === 200
+            && str_contains(strtolower($ownerReviewsCsv['headers']), 'text/csv')
+            && str_contains($ownerReviewsCsv['body'], 'ID Ulasan')
+            && str_contains($ownerReviewsCsv['body'], $revLowMarker)
+            && (!$otherStoreRow || !str_contains($ownerReviewsCsv['body'], $otherRevMarker)),
+        'store owner CSV export on admin/ulasan/ulasan.php returns only own store reviews'
     );
 
     $ownerDelReview = http_request(
@@ -1166,12 +1222,13 @@ try {
         $restore->execute();
     }
     if ($testedStoreId > 0 && is_array($origStoreState)) {
-        $restoreStore = $db->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ?, is_paused = ? WHERE id_toko = ?');
+        $restoreStore = $db->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ?, is_paused = ?, catatan_toko = ? WHERE id_toko = ?');
         $restoreStore->bind_param(
-            'ssii',
+            'ssisi',
             $origStoreState['jam_buka'],
             $origStoreState['jam_tutup'],
             $origStoreState['is_paused'],
+            $origStoreState['catatan_toko'],
             $testedStoreId
         );
         $restoreStore->execute();
