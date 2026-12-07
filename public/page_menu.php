@@ -241,9 +241,18 @@ $totalMenuCount = count($menus);
                     <?php if ($toko['rating']): ?>
                     <div class="meta-item rating-item"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?></div>
                     <?php endif; ?>
-                    <?php if ($toko['lokasi']): ?>
-                    <div class="meta-item"><i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i>
-                        <?= e($toko['lokasi']) ?></div>
+                    <?php if ($toko['lokasi']):
+                        $storeMapsUrl = google_maps_search_url($toko['lokasi']);
+                    ?>
+                    <div class="meta-item">
+                        <i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i>
+                        <span><?= e($toko['lokasi']) ?></span>
+                        <?php if ($storeMapsUrl !== null): ?>
+                        <a href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link">
+                            <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
+                        </a>
+                        <?php endif; ?>
+                    </div>
                     <?php endif; ?>
                     <?php if ($hours_label !== ''): ?>
                     <div class="meta-item"><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hours_label) ?></div>

@@ -111,6 +111,8 @@ $updatedFlag = trim((string) ($_GET['updated'] ?? ''));
 
 $storeTelHref = tel_url($order['telepon_toko'] ?? null) ?? '';
 $customerTelHref = tel_url($order['no_telepon'] ?? null) ?? '';
+$storeMapsUrl = google_maps_search_url($order['lokasi_toko'] ?? null);
+$deliveryMapsUrl = google_maps_search_url($order['alamat_pengiriman'] ?? null);
 $storeWaHref = whatsapp_url(
     $order['telepon_toko'] ?? '',
     "Halo *{$order['nama_toko']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}*."
@@ -186,7 +188,14 @@ $customerWaHref = whatsapp_url(
             <?php if (!empty($order['lokasi_toko'])): ?>
             <div class="track-meta-row">
                 <span>Lokasi Toko</span>
-                <span><?= e($order['lokasi_toko']) ?></span>
+                <span class="courier-contact-group">
+                    <span><?= e($order['lokasi_toko']) ?></span>
+                    <?php if ($storeMapsUrl !== null): ?>
+                    <a class="courier-map-link" href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener">
+                        <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
+                    </a>
+                    <?php endif; ?>
+                </span>
             </div>
             <?php endif; ?>
             <?php if ($storeTelHref !== ''): ?>
@@ -227,7 +236,20 @@ $customerWaHref = whatsapp_url(
             </div>
             <div class="track-meta-row">
                 <span>Alamat Antar</span>
-                <strong><?= e(!empty($order['alamat_pengiriman']) ? $order['alamat_pengiriman'] : 'Koordinasi langsung via telepon pemesan') ?></strong>
+                <?php if (!empty($order['alamat_pengiriman'])): ?>
+                <span class="courier-contact-group">
+                    <strong><?= e($order['alamat_pengiriman']) ?></strong>
+                    <button type="button" id="copyCourierAddressBtn" class="btn-copy-code"
+                        data-copy-address="<?= e($order['alamat_pengiriman']) ?>">Salin</button>
+                    <?php if ($deliveryMapsUrl !== null): ?>
+                    <a class="courier-map-link" href="<?= e($deliveryMapsUrl) ?>" target="_blank" rel="noopener">
+                        <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
+                    </a>
+                    <?php endif; ?>
+                </span>
+                <?php else: ?>
+                <strong>Koordinasi langsung via telepon pemesan</strong>
+                <?php endif; ?>
             </div>
             <div class="track-meta-row">
                 <span>Pembayaran</span>
@@ -291,5 +313,20 @@ $customerWaHref = whatsapp_url(
         </div>
     </section>
 </main>
+<script>
+(() => {
+    const copyAddrBtn = document.getElementById('copyCourierAddressBtn');
+    if (!copyAddrBtn) return;
+    copyAddrBtn.addEventListener('click', async () => {
+        const val = copyAddrBtn.dataset.copyAddress || '';
+        try {
+            await navigator.clipboard.writeText(val);
+        } catch (_) {}
+        const prev = copyAddrBtn.textContent;
+        copyAddrBtn.textContent = 'Tersalin!';
+        setTimeout(() => { copyAddrBtn.textContent = prev; }, 1600);
+    });
+})();
+</script>
 </body>
 </html>
