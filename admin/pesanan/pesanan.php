@@ -554,13 +554,16 @@ include '../../app/views/layout/sidebar.php';
                     format_order_whatsapp_message($order, $details, false)
                 );
                 ?>
-                <?php if ($customerWaUrl !== null): ?>
-                <div class="d-flex gap-2 flex-wrap mt-3">
+                <div class="d-flex gap-2 flex-wrap mt-3 order-modal-actions">
+                    <?php if ($customerWaUrl !== null): ?>
                     <a href="<?= e($customerWaUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">
                         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Pelanggan (WA)
                     </a>
+                    <?php endif; ?>
+                    <button type="button" class="btn btn-sm btn-outline-light btn-print-order">
+                        <i class="fa-solid fa-print" aria-hidden="true"></i> Cetak Struk
+                    </button>
                 </div>
-                <?php endif; ?>
                 <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
                     $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
                     $courierWaText = "Pengantaran Pesanan #{$oid} ({$order['nama_toko']}) untuk {$order['nama_pemesan']}: {$courierPath}";
@@ -637,6 +640,10 @@ include '../../app/views/layout/sidebar.php';
             btn.textContent = 'Tersalin!';
             setTimeout(() => { btn.innerHTML = original; }, 1600);
         });
+    });
+
+    document.querySelectorAll('.btn-print-order').forEach((btn) => {
+        btn.addEventListener('click', () => window.print());
     });
 
     const refreshBar = document.getElementById('ordersAutoRefreshBar');

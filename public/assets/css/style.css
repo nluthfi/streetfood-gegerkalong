@@ -3276,6 +3276,13 @@ body {
     }
 
     .topbar,
+    .admin-topbar,
+    body.modal-open .main-content,
+    .modal-backdrop,
+    .modal:not(.show),
+    .modal .btn-close,
+    .order-modal-actions,
+    .courier-copy-box,
     .success-actions,
     .track-actions,
     .track-cancel-box,
@@ -3285,6 +3292,27 @@ body {
     .btn-copy-code,
     .btn-reorder {
         display: none !important;
+    }
+
+    .modal.show {
+        position: static !important;
+        display: block !important;
+    }
+
+    .modal.show .modal-dialog {
+        margin: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .modal.show .modal-content {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #d1d5db !important;
+        box-shadow: none !important;
+    }
+
+    .modal.show .text-muted {
+        color: #4b5563 !important;
     }
 
     .success-wrap,
