@@ -142,7 +142,7 @@ $stmtRev = $koneksi->prepare(
     'SELECT * FROM review
      WHERE id_toko = ?
      ORDER BY tanggal_review DESC, id_review DESC
-     LIMIT 20'
+     LIMIT 100'
 );
 $stmtRev->bind_param('i', $id_toko);
 $stmtRev->execute();

@@ -247,7 +247,15 @@ $statusMeta = [
                 </button>
             </form>
 
-            <?php if ($sessionOrderLinks): ?>
+            <?php if ($sessionOrderLinks):
+                $chipBadgeMap = [
+                    'baru' => 'status-badge-baru',
+                    'diproses' => 'status-badge-diproses',
+                    'dikirim' => 'status-badge-diproses',
+                    'selesai' => 'status-badge-selesai',
+                    'dibatalkan' => 'status-badge-dibatalkan',
+                ];
+            ?>
             <div class="session-orders-box" aria-label="Pesanan aktif sesi ini">
                 <div class="recent-orders-header">
                     <span><i class="fas fa-bolt" aria-hidden="true"></i> Pesanan Sesi Ini (Buka Langsung)</span>
@@ -255,11 +263,15 @@ $statusMeta = [
                 <div class="recent-orders-list">
                     <?php foreach ($sessionOrderLinks as $so):
                         $isCurrentSessionOrder = $order && (int) $order['id_pesanan'] === (int) $so['id_pesanan'];
+                        $soStatus = (string) ($so['status'] ?? 'baru');
+                        $soStatusLabel = $statusLabels[$soStatus] ?? ucfirst($soStatus);
+                        $soBadgeClass = $chipBadgeMap[$soStatus] ?? 'status-badge-baru';
                     ?>
                     <a href="cek_pesanan.php?id=<?= (int) $so['id_pesanan'] ?>"
                        class="recent-order-chip<?= $isCurrentSessionOrder ? ' is-active' : '' ?>">
                         <strong>#<?= (int) $so['id_pesanan'] ?></strong>
                         <span><?= e($so['nama_toko']) ?> · Rp <?= number_format((int) $so['total'], 0, ',', '.') ?></span>
+                        <span class="session-chip-status <?= e($soBadgeClass) ?>"><?= e($soStatusLabel) ?></span>
                     </a>
                     <?php endforeach; ?>
                 </div>
