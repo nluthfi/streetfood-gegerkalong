@@ -76,6 +76,51 @@ if ($keyword !== '') {
 }
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+$orderSql = $menuSortOptions[$sortFilter]['sql'];
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $exportSql = "SELECT m.id_menu, m.nama_menu, m.harga, m.is_available, m.deskripsi,
+                         k.kategori_makanan, t.nama_toko,
+                         (SELECT COALESCE(SUM(dp.jumlah), 0)
+                          FROM detail_pesanan dp
+                          JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+                          WHERE dp.id_menu = m.id_menu AND p.status <> 'dibatalkan') AS qty_sold
+                  FROM menu m
+                  LEFT JOIN kategori k ON k.id_kategori = m.id_kategori
+                  LEFT JOIN toko t ON t.id_toko = m.id_toko
+                  $whereSql
+                  ORDER BY $orderSql";
+    $exportStmt = $koneksi->prepare($exportSql);
+    if ($params) {
+        $exportStmt->bind_param($types, ...$params);
+    }
+    $exportStmt->execute();
+    $exportRows = $exportStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $filename = 'daftar-menu-' . date('Ymd-His') . '.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['ID Menu', 'Nama Menu', 'Toko', 'Kategori', 'Harga', 'Ketersediaan', 'Terjual', 'Deskripsi'], ',', '"', '\\');
+    foreach ($exportRows as $mRow) {
+        $csvRow = [
+            '#' . (int) $mRow['id_menu'],
+            (string) $mRow['nama_menu'],
+            (string) ($mRow['nama_toko'] ?? '-'),
+            (string) ($mRow['kategori_makanan'] ?? '-'),
+            (string) (int) $mRow['harga'],
+            (int) ($mRow['is_available'] ?? 1) === 1 ? 'Tersedia' : 'Habis',
+            (string) (int) ($mRow['qty_sold'] ?? 0),
+            (string) ($mRow['deskripsi'] ?? ''),
+        ];
+        fputcsv($out, array_map('csv_safe_cell', $csvRow), ',', '"', '\\');
+    }
+    fclose($out);
+    exit;
+}
 
 $countSql = "SELECT COUNT(*) AS total
              FROM menu m
@@ -114,7 +159,6 @@ if ($page > $totalPages) {
     exit;
 }
 
-$orderSql = $menuSortOptions[$sortFilter]['sql'];
 $listSql = "SELECT m.id_menu, m.id_toko, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
                    k.kategori_makanan, t.nama_toko
             FROM menu m
@@ -213,6 +257,9 @@ $errorMessages = [
 ];
 
 $addMenuHref = 'tambah_menu.php' . ($activeMenuFilters ? '?' . http_build_query($activeMenuFilters) : '');
+$exportMenuArgs = $activeMenuFilters;
+unset($exportMenuArgs['page']);
+$exportMenuHref = 'menu.php?' . http_build_query(array_merge($exportMenuArgs, ['export' => 'csv']));
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -228,9 +275,14 @@ include '../../app/views/layout/sidebar.php';
                 <h4>Data Menu</h4>
                 <p>Menampilkan <?= number_format(count($menus)) ?> dari <?= number_format($totalRows) ?> menu (<?= $perPage ?> per halaman)</p>
             </div>
-            <a class="btn btn-primary" href="<?= e($addMenuHref) ?>">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-outline-success" href="<?= e($exportMenuHref) ?>">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
+                </a>
+                <a class="btn btn-primary" href="<?= e($addMenuHref) ?>">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
+                </a>
+            </div>
         </div>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter ketersediaan menu">
