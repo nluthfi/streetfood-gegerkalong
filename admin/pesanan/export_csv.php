@@ -8,6 +8,35 @@ $storeScopeId = current_user_store_id();
 $filters = build_order_filters($storeScopeId, $_GET);
 $mode = trim((string) ($_GET['mode'] ?? 'orders'));
 
+if ($mode === 'stores') {
+    if ($storeScopeId !== null) {
+        http_response_code(403);
+        exit('Akses ditolak.');
+    }
+    $stores = fetch_store_performance_summary($koneksi, $filters);
+    $filename = 'rekap-toko-pesanan-' . date('Ymd-His') . '.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['Nama Toko', 'Operasional', 'Rating', 'Total Pesanan', 'Selesai', 'Total Penjualan (Rp)'], ',', '"', '\\');
+    foreach ($stores as $store) {
+        $row = [
+            (string) $store['nama_toko'],
+            ((int) ($store['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
+            !empty($store['rating']) ? number_format((float) $store['rating'], 1) : '-',
+            (string) (int) $store['total_orders'],
+            (string) (int) $store['completed_orders'],
+            (string) (int) $store['total_revenue'],
+        ];
+        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
+    }
+    fclose($out);
+    exit;
+}
+
 if ($mode === 'items') {
     $items = fetch_order_item_summary($koneksi, $filters);
     $filename = 'rekap-menu-pesanan-' . date('Ymd-His') . '.csv';

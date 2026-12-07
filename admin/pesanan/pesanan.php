@@ -128,6 +128,13 @@ $successMessages = [
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
 $exportItemsHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'items']));
+$exportStoresHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'stores']));
+$todayYmd = date('Y-m-d');
+$datePresets = [
+    ['label' => 'Hari Ini', 'dari' => $todayYmd, 'sampai' => $todayYmd],
+    ['label' => '7 Hari', 'dari' => date('Y-m-d', strtotime('-6 days')), 'sampai' => $todayYmd],
+    ['label' => 'Bulan Ini', 'dari' => date('Y-m-01'), 'sampai' => $todayYmd],
+];
 $itemSummary = fetch_order_item_summary($koneksi, $filters);
 $totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_sold'], $itemSummary));
 $topFilteredItems = array_slice($itemSummary, 0, 5);
@@ -149,6 +156,11 @@ include '../../app/views/layout/sidebar.php';
                 <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
             </div>
             <div class="d-flex gap-2 flex-wrap">
+                <?php if ($storeScopeId === null): ?>
+                <a href="<?= e($exportStoresHref) ?>" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-store" aria-hidden="true"></i> Rekap Toko CSV
+                </a>
+                <?php endif; ?>
                 <a href="<?= e($exportItemsHref) ?>" class="btn btn-outline-secondary">
                     <i class="fa-solid fa-list-ol" aria-hidden="true"></i> Rekap Menu CSV
                 </a>
@@ -297,6 +309,21 @@ include '../../app/views/layout/sidebar.php';
             <?php endif; ?>
         </form>
 
+        <div class="date-preset-links mb-3" role="navigation" aria-label="Preset rentang tanggal pesanan">
+            <span class="order-items-summary-label">Rentang cepat:</span>
+            <?php foreach ($datePresets as $preset):
+                $isActivePreset = $dateFrom === $preset['dari'] && $dateTo === $preset['sampai'];
+                $presetHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, [
+                    'dari' => $preset['dari'],
+                    'sampai' => $preset['sampai'],
+                ]));
+            ?>
+            <a href="<?= e($presetHref) ?>" class="usage-pill text-decoration-none<?= $isActivePreset ? ' is-active-preset' : '' ?>">
+                <?= e($preset['label']) ?>
+            </a>
+            <?php endforeach; ?>
+        </div>
+
         <div class="table-responsive">
             <div class="table-scroll">
                 <table class="custom-table">
@@ -323,7 +350,12 @@ include '../../app/views/layout/sidebar.php';
                             <td><?= e($order['nama_toko']) ?></td>
                             <td>
                                 <?= e($order['nama_pemesan']) ?><br>
+                                <?php $rowTelUrl = tel_url($order['no_telepon'] ?? null); ?>
+                                <?php if ($rowTelUrl !== null): ?>
+                                <small><a href="<?= e($rowTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
+                                <?php else: ?>
                                 <small class="text-muted"><?= e($order['no_telepon']) ?></small>
+                                <?php endif; ?>
                                 <?php if (!empty($order['alamat_pengiriman'])): ?>
                                 <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
                                 <?php endif; ?>
