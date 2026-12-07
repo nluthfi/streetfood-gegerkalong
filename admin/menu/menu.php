@@ -27,6 +27,20 @@ $statusFilter = trim((string) ($_GET['status'] ?? ''));
 if (!in_array($statusFilter, ['tersedia', 'habis'], true)) {
     $statusFilter = '';
 }
+$menuSortOptions = [
+    '' => ['label' => 'Terbaru', 'sql' => 'm.id_menu DESC'],
+    'terlaris' => [
+        'label' => 'Terlaris',
+        'sql' => "(SELECT COALESCE(SUM(dp.jumlah), 0) FROM detail_pesanan dp JOIN pesanan p ON p.id_pesanan = dp.id_pesanan WHERE dp.id_menu = m.id_menu AND p.status <> 'dibatalkan') DESC, m.id_menu DESC",
+    ],
+    'harga_asc' => ['label' => 'Harga Terendah', 'sql' => 'm.harga ASC, m.id_menu DESC'],
+    'harga_desc' => ['label' => 'Harga Tertinggi', 'sql' => 'm.harga DESC, m.id_menu DESC'],
+    'nama_az' => ['label' => 'Nama A–Z', 'sql' => 'm.nama_menu ASC, m.id_menu DESC'],
+];
+$sortFilter = trim((string) ($_GET['sort'] ?? ''));
+if (!isset($menuSortOptions[$sortFilter])) {
+    $sortFilter = '';
+}
 
 $stores = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
@@ -75,7 +89,7 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $statusFilter, $keyword, $storeScopeId): string {
+$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $statusFilter, $sortFilter, $keyword, $storeScopeId): string {
     $args = ['page' => $targetPage];
     if ($storeScopeId === null && $tokoFilter > 0) {
         $args['toko'] = $tokoFilter;
@@ -85,6 +99,9 @@ $buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFi
     }
     if ($statusFilter !== '') {
         $args['status'] = $statusFilter;
+    }
+    if ($sortFilter !== '') {
+        $args['sort'] = $sortFilter;
     }
     if ($keyword !== '') {
         $args['q'] = $keyword;
@@ -97,13 +114,14 @@ if ($page > $totalPages) {
     exit;
 }
 
+$orderSql = $menuSortOptions[$sortFilter]['sql'];
 $listSql = "SELECT m.id_menu, m.id_toko, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
                    k.kategori_makanan, t.nama_toko
             FROM menu m
             LEFT JOIN kategori k ON k.id_kategori = m.id_kategori
             LEFT JOIN toko t ON t.id_toko = m.id_toko
             $whereSql
-            ORDER BY m.id_menu DESC
+            ORDER BY $orderSql
             LIMIT ? OFFSET ?";
 $stmt = $koneksi->prepare($listSql);
 $listTypes = $types . 'ii';
@@ -149,6 +167,7 @@ $activeMenuFilters = menu_return_params([
     'toko' => $tokoFilter,
     'kategori' => $kategoriFilter,
     'status' => $statusFilter,
+    'sort' => $sortFilter,
     'q' => $keyword,
     'page' => $page,
 ], $storeScopeId);
@@ -193,7 +212,7 @@ $errorMessages = [
     'noselection' => 'Pilih minimal satu menu terlebih dahulu.',
 ];
 
-$addMenuHref = 'tambah_menu.php' . ($storeScopeId === null && $tokoFilter > 0 ? '?toko=' . $tokoFilter : '');
+$addMenuHref = 'tambah_menu.php' . ($activeMenuFilters ? '?' . http_build_query($activeMenuFilters) : '');
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -257,9 +276,16 @@ include '../../app/views/layout/sidebar.php';
                 <option value="tersedia"<?= $statusFilter === 'tersedia' ? ' selected' : '' ?>>Tersedia</option>
                 <option value="habis"<?= $statusFilter === 'habis' ? ' selected' : '' ?>>Habis</option>
             </select>
+            <select name="sort" class="form-select" style="max-width: 190px;" aria-label="Urutkan menu">
+                <?php foreach ($menuSortOptions as $sortKey => $sortMeta): ?>
+                <option value="<?= e($sortKey) ?>"<?= $sortFilter === $sortKey ? ' selected' : '' ?>>
+                    Urut: <?= e($sortMeta['label']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
             <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama menu, deskripsi, atau toko...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $statusFilter !== '' || $keyword !== ''): ?>
+            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="menu.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
@@ -350,7 +376,7 @@ include '../../app/views/layout/sidebar.php';
                                 <a href="<?= e('edit_menu.php?' . http_build_query(array_merge(['id' => $mid], $activeMenuFilters))) ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_menu']) ?>">
                                     <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 </a>
-                                <a href="tambah_menu.php?copy=<?= $mid ?>" class="btn-action copy" title="Duplikat menu" aria-label="Duplikat <?= e($row['nama_menu']) ?>">
+                                <a href="<?= e('tambah_menu.php?' . http_build_query(array_merge(['copy' => $mid], $activeMenuFilters))) ?>" class="btn-action copy" title="Duplikat menu" aria-label="Duplikat <?= e($row['nama_menu']) ?>">
                                     <i class="fa-regular fa-copy" aria-hidden="true"></i>
                                 </a>
                                 <form action="hapus_menu.php" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus data ini?')">

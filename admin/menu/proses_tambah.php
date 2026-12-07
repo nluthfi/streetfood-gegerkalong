@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin();
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 $uploaded = null;
 $inTransaction = false;
@@ -64,7 +65,7 @@ try {
     sync_relation_ids($koneksi, 'menu_rasa', 'id_menu', 'id_rasa', $idMenu, $rasa);
     mysqli_commit($koneksi);
     $inTransaction = false;
-    header('Location: ' . app_url('admin/menu/menu.php?success=tambah'));
+    header('Location: ' . menu_return_target($_POST, current_user_store_id(), ['success' => 'tambah']));
 } catch (Throwable $error) {
     if ($inTransaction) {
         mysqli_rollback($koneksi);

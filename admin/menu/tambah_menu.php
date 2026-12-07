@@ -3,12 +3,12 @@ require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
+require_once __DIR__ . '/_filters.php';
 
 $storeScopeId = current_user_store_id();
-$preselectedToko = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
-if ($preselectedToko === false || $preselectedToko === null || $preselectedToko < 1) {
-    $preselectedToko = 0;
-}
+$returnFilters = menu_return_params($_GET, $storeScopeId);
+$backMenuHref = 'menu.php' . ($returnFilters ? '?' . http_build_query($returnFilters) : '');
+$preselectedToko = $returnFilters['toko'] ?? 0;
 if ($storeScopeId !== null) {
     $preselectedToko = $storeScopeId;
 }
@@ -81,6 +81,7 @@ include '../../app/views/layout/sidebar.php';
 
             <form action="proses_tambah.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
+                <?php render_menu_return_fields($returnFilters); ?>
                 <?php if ($copyMenu): ?>
                 <input type="hidden" name="copy_from" value="<?= (int) $copyMenu['id_menu'] ?>">
                 <?php endif; ?>
@@ -166,7 +167,7 @@ include '../../app/views/layout/sidebar.php';
                         Simpan
                     </button>
 
-                    <a href="menu.php" class="form-button secondary text-decoration-none">
+                    <a href="<?= e($backMenuHref) ?>" class="form-button secondary text-decoration-none">
                         Kembali
                     </a>
                 </div>
