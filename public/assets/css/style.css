@@ -3708,3 +3708,12 @@ body {
 .admin-auto-refresh {
     margin-top: 0;
 }
+
+.session-chip-status {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+}
