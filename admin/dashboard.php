@@ -43,10 +43,11 @@ if ($storeScopeId !== null) {
             0 AS total_mitra,
             1 AS total_toko,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ?) AS total_menu,
+            (SELECT COUNT(*) FROM menu WHERE id_toko = ? AND is_available = 0) AS menu_habis,
             0 AS total_pembayaran,
             (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan
     ");
-    $statsStmt->bind_param('ii', $storeScopeId, $storeScopeId);
+    $statsStmt->bind_param('iii', $storeScopeId, $storeScopeId, $storeScopeId);
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
 } else {
@@ -55,6 +56,7 @@ if ($storeScopeId !== null) {
             (SELECT COUNT(*) FROM mitra) AS total_mitra,
             (SELECT COUNT(*) FROM toko) AS total_toko,
             (SELECT COUNT(*) FROM menu) AS total_menu,
+            (SELECT COUNT(*) FROM menu WHERE is_available = 0) AS menu_habis,
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
             (SELECT COUNT(*) FROM review) AS total_ulasan
     ")->fetch_assoc();
@@ -167,6 +169,32 @@ $monthFilters = build_order_filters($storeScopeId, ['dari' => $monthStartYmd, 's
 $monthPaymentSummary = fetch_order_payment_summary($koneksi, $monthFilters);
 $monthChannelSummary = fetch_order_channel_summary($koneksi, $monthFilters);
 $storePerformance = $storeScopeId === null ? array_slice(fetch_store_performance_summary($koneksi, $monthFilters), 0, 10) : [];
+
+$peakStart = date('Y-m-d', strtotime('-29 days')) . ' 00:00:00';
+$peakStmt = $koneksi->prepare("
+    SELECT HOUR(tanggal_pesanan) AS order_hour,
+           COUNT(*) AS order_count,
+           COALESCE(SUM(total), 0) AS revenue
+    FROM pesanan
+    WHERE status <> 'dibatalkan' AND tanggal_pesanan >= ?" . ($storeScopeId !== null ? ' AND id_toko = ?' : '') . "
+    GROUP BY HOUR(tanggal_pesanan)
+    ORDER BY order_count DESC, revenue DESC, order_hour ASC
+    LIMIT 6
+");
+if ($storeScopeId !== null) {
+    $peakStmt->bind_param('si', $peakStart, $storeScopeId);
+} else {
+    $peakStmt->bind_param('s', $peakStart);
+}
+$peakStmt->execute();
+$peakHours = $peakStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$maxPeakOrders = 0;
+foreach ($peakHours as $ph) {
+    if ((int) $ph['order_count'] > $maxPeakOrders) {
+        $maxPeakOrders = (int) $ph['order_count'];
+    }
+}
+$menuHabisCount = (int) ($stats['menu_habis'] ?? 0);
 
 $reviewWhere = $storeScopeId !== null ? 'WHERE r.id_toko = ?' : '';
 $recentReviewStmt = $koneksi->prepare("
@@ -365,10 +393,13 @@ $errorMessages = [
         </a>
         <?php endif; ?>
 
-        <a href="<?= app_url('admin/menu/menu.php') ?>" class="dashboard-card dashboard-card-link">
+        <a href="<?= app_url($menuHabisCount > 0 ? 'admin/menu/menu.php?status=habis' : 'admin/menu/menu.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Menu</h6>
                 <h3><?= number_format((int) $stats['total_menu']) ?></h3>
+                <span class="dashboard-card-sub">
+                    <?= $menuHabisCount > 0 ? number_format($menuHabisCount) . ' menu habis · cek daftar' : 'Semua menu tersedia' ?>
+                </span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-utensils" aria-hidden="true"></i>
@@ -742,6 +773,60 @@ $errorMessages = [
         </div>
     </section>
     <?php endif; ?>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Jam Ramai Pesanan (30 Hari Terakhir)</h4>
+                <p>6 jam tersibuk berdasarkan jumlah pesanan non-dibatalkan untuk persiapan stok &amp; antrean</p>
+            </div>
+            <?php if ($peakHours):
+                $topHour = (int) $peakHours[0]['order_hour'];
+                $topHourEnd = ($topHour + 1) % 24;
+            ?>
+            <span class="usage-pill">
+                Puncak: <?= sprintf('%02d:00–%02d:00 WIB', $topHour, $topHourEnd) ?>
+            </span>
+            <?php endif; ?>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Rentang Jam</th>
+                        <th>Pesanan</th>
+                        <th>Omzet</th>
+                        <th style="min-width:140px">Kepadatan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($peakHours as $ph):
+                        $hr = (int) $ph['order_hour'];
+                        $hrNext = ($hr + 1) % 24;
+                        $cnt = (int) $ph['order_count'];
+                        $pct = $maxPeakOrders > 0 ? (int) round(($cnt / $maxPeakOrders) * 100) : 0;
+                    ?>
+                    <tr>
+                        <td><strong><?= sprintf('%02d:00 – %02d:00 WIB', $hr, $hrNext) ?></strong></td>
+                        <td><span class="usage-pill"><?= number_format($cnt) ?> pesanan</span></td>
+                        <td>Rp <?= number_format((int) $ph['revenue'], 0, ',', '.') ?></td>
+                        <td>
+                            <div class="revenue-bar-track" aria-hidden="true">
+                                <div class="revenue-bar-fill" style="width: <?= $pct ?>%"></div>
+                            </div>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$peakHours): ?>
+                    <tr>
+                        <td colspan="4" class="text-center">Belum ada pesanan dalam 30 hari terakhir.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <section class="table-container mt-4">
         <div class="table-header">
