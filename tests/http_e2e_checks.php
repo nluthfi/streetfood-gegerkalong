@@ -71,8 +71,7 @@ function http_request(string $url, ?array $postFields, string $cookieJar): array
 function extract_csrf(string $html, string $context): string
 {
     if (!preg_match('/name="csrf_token"\s+value="([a-f0-9]+)"/i', $html, $m)) {
-        fwrite(STDERR, "FAIL: missing CSRF token on {$context}\n");
-        exit(1);
+        throw new RuntimeException("FAIL: missing CSRF token on {$context}");
     }
     return $m[1];
 }
@@ -102,6 +101,7 @@ $toggledMenuId = 0;
 $originalAvailability = 1;
 $testedStoreId = 0;
 $origStoreState = null;
+$exitCode = 0;
 
 try {
     $env = array_merge($_ENV, [
@@ -925,7 +925,11 @@ try {
     e2e_true($courierInvalid['status'] === 404, 'kurir.php rejects malformed token with 404');
 
     if ($assignedMitraId !== '') {
-        $ownerOrdersAfter = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
+        $ownerOrdersAfter = http_request(
+            $baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId),
+            null,
+            $ownerJar
+        );
         e2e_true(
             preg_match('/kurir\.php\?token=([a-f0-9]{32})/', $ownerOrdersAfter['body'], $tm) === 1,
             'admin/pesanan/pesanan.php exposes courier confirmation link'
@@ -1285,6 +1289,9 @@ try {
     e2e_true($evictedRes['status'] === 302 && str_contains($evictedRes['location'], 'error=inactive'), 'deactivated store owner active session is immediately evicted');
 
     echo "All HTTP E2E checks passed.\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    $exitCode = 1;
 } finally {
     if (is_resource($serverProc)) {
         proc_terminate($serverProc);
@@ -1345,3 +1352,5 @@ try {
     }
     @rmdir($tmpDir);
 }
+
+exit($exitCode);

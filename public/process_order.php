@@ -44,6 +44,13 @@ try {
         if ($mStmt->get_result()->num_rows === 0) {
             throw new InvalidArgumentException('Metode pembayaran tidak tersedia untuk toko ini.');
         }
+    } else {
+        $hasPayStmt = $koneksi->prepare('SELECT 1 FROM metode_toko WHERE id_toko = ? LIMIT 1');
+        $hasPayStmt->bind_param('i', $idToko);
+        $hasPayStmt->execute();
+        if ($hasPayStmt->get_result()->num_rows > 0) {
+            throw new InvalidArgumentException('Metode pembayaran wajib dipilih.');
+        }
     }
     if ($idMitra !== null) {
         $dStmt = $koneksi->prepare('SELECT 1 FROM toko_mitra WHERE id_toko = ? AND id_mitra = ? LIMIT 1');
