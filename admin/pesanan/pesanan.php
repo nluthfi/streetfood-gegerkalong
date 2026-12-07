@@ -170,6 +170,14 @@ include '../../app/views/layout/sidebar.php';
             </div>
         </div>
 
+        <div class="track-auto-refresh admin-auto-refresh mb-3" id="ordersAutoRefreshBar" role="status">
+            <span>
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                <span id="ordersAutoRefreshText">Memperbarui daftar pesanan otomatis dalam 30 dtk</span>
+            </span>
+            <button type="button" id="toggleOrdersRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+        </div>
+
         <div class="order-summary-strip" aria-label="Ringkasan penjualan sesuai filter">
             <div class="order-summary-item">
                 <span>Total Pesanan</span>
@@ -630,6 +638,79 @@ include '../../app/views/layout/sidebar.php';
             setTimeout(() => { btn.innerHTML = original; }, 1600);
         });
     });
+
+    const refreshBar = document.getElementById('ordersAutoRefreshBar');
+    const refreshText = document.getElementById('ordersAutoRefreshText');
+    const refreshBtn = document.getElementById('toggleOrdersRefreshBtn');
+    if (refreshBar && refreshText && refreshBtn) {
+        const PAUSE_KEY = 'streetfood_orders_autorefresh_paused';
+        let secondsLeft = 30;
+        let userPaused = false;
+        let isDirty = false;
+        let openModals = 0;
+
+        try {
+            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
+        } catch (_) {}
+
+        const renderRefreshState = () => {
+            if (userPaused) {
+                refreshText.textContent = 'Auto-refresh dijeda';
+                refreshBtn.textContent = 'Lanjutkan';
+            } else if (isDirty || openModals > 0) {
+                refreshText.textContent = openModals > 0
+                    ? 'Auto-refresh dijeda saat detail terbuka'
+                    : 'Auto-refresh dijeda karena ada perubahan belum disimpan';
+                refreshBtn.textContent = 'Jeda';
+            } else {
+                refreshText.textContent = `Memperbarui daftar pesanan otomatis dalam ${secondsLeft} dtk`;
+                refreshBtn.textContent = 'Jeda';
+            }
+        };
+
+        const markDirty = () => {
+            isDirty = true;
+            renderRefreshState();
+        };
+        document.querySelectorAll('.custom-table form select, .custom-table form input').forEach((field) => {
+            field.addEventListener('change', markDirty);
+            field.addEventListener('input', markDirty);
+        });
+
+        document.addEventListener('show.bs.modal', () => {
+            openModals++;
+            renderRefreshState();
+        });
+        document.addEventListener('hidden.bs.modal', () => {
+            openModals = Math.max(0, openModals - 1);
+            renderRefreshState();
+        });
+
+        refreshBtn.addEventListener('click', () => {
+            userPaused = !userPaused;
+            if (!userPaused) {
+                isDirty = false;
+                secondsLeft = 30;
+            }
+            try {
+                if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
+                else sessionStorage.removeItem(PAUSE_KEY);
+            } catch (_) {}
+            renderRefreshState();
+        });
+
+        setInterval(() => {
+            if (userPaused || isDirty || openModals > 0) return;
+            secondsLeft = Math.max(0, secondsLeft - 1);
+            if (secondsLeft === 0) {
+                window.location.reload();
+                return;
+            }
+            renderRefreshState();
+        }, 1000);
+
+        renderRefreshState();
+    }
 })();
 </script>
 
