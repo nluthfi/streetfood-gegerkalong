@@ -246,6 +246,14 @@ $waCancelMsg = format_order_whatsapp_message(
 );
 check_true(str_contains($waCancelMsg, 'Dibatalkan') && str_contains($waCancelMsg, 'Stok habis'), 'format_order_whatsapp_message includes cancellation reason');
 
+// Google Maps search link builder
+check_true(google_maps_search_url(null) === null, 'google_maps_search_url rejects null');
+check_true(google_maps_search_url(' - ') === null && google_maps_search_url('ab') === null, 'google_maps_search_url rejects blank or too-short addresses');
+check_true(
+    google_maps_search_url("Jl. Gegerkalong\nGirang  No. 12") === 'https://www.google.com/maps/search/?api=1&query=Jl.%20Gegerkalong%20Girang%20No.%2012',
+    'google_maps_search_url normalizes whitespace and encodes address'
+);
+
 // Reorder cart payload sanitization
 $reorderPayload = build_reorder_items_payload([
     ['id_menu' => 10, 'nama_menu' => 'Mie Yamin', 'harga_satuan' => 25000, 'jumlah' => 2],

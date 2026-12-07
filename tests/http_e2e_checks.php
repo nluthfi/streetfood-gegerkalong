@@ -393,14 +393,23 @@ try {
         );
     }
 
-    $menuList = http_request($baseUrl . '/admin/menu/menu.php?toko=' . $storeId, null, $adminJar);
+    $menuList = http_request($baseUrl . '/admin/menu/menu.php?toko=' . $storeId . '&sort=harga_asc', null, $adminJar);
+    e2e_true(
+        $menuList['status'] === 200 && str_contains($menuList['body'], 'name="return_sort" value="harga_asc"'),
+        'admin/menu/menu.php supports sort=harga_asc and preserves return_sort in forms'
+    );
     $menuCsrf = extract_csrf($menuList['body'], 'admin/menu/menu.php');
     $toggleOff = http_request(
         $baseUrl . '/admin/menu/toggle_availability.php',
-        ['csrf_token' => $menuCsrf, 'id' => (string) $menuId],
+        ['csrf_token' => $menuCsrf, 'id' => (string) $menuId, 'return_toko' => (string) $storeId, 'return_sort' => 'harga_asc'],
         $adminJar
     );
-    e2e_true($toggleOff['status'] === 302 && str_contains($toggleOff['location'], 'success=availability'), 'admin toggles menu to sold out');
+    e2e_true(
+        $toggleOff['status'] === 302
+            && str_contains($toggleOff['location'], 'success=availability')
+            && str_contains($toggleOff['location'], 'sort=harga_asc'),
+        'admin toggles menu to sold out and preserves sort filter'
+    );
 
     $blockedCheckout = http_request(
         $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
@@ -900,8 +909,9 @@ try {
             && str_contains($storeMenuAfterOrder['body'], 'chipTerlaris')
             && str_contains($storeMenuAfterOrder['body'], 'chipTersedia')
             && str_contains($storeMenuAfterOrder['body'], 'quick-order-form')
-            && str_contains($storeMenuAfterOrder['body'], 'menu-bestseller-badge'),
-        'public/page_menu.php renders favorite button, Terlaris/Tersedia filters, quick order lookup, and bestseller badge'
+            && str_contains($storeMenuAfterOrder['body'], 'menu-bestseller-badge')
+            && (empty($storeRow['lokasi']) || str_contains($storeMenuAfterOrder['body'], 'https://www.google.com/maps/search/')),
+        'public/page_menu.php renders favorite button, Terlaris/Tersedia filters, quick order lookup, bestseller badge, and Maps link'
     );
 
     $prefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . rawurlencode('#' . $createdOrderId), null, $anonJar);
@@ -928,8 +938,10 @@ try {
             $courierGet['status'] === 200
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
-                && str_contains($courierGet['body'], 'https://wa.me/6281234567890'),
-            'kurir.php renders order details, completion button, and customer WhatsApp link for valid token'
+                && str_contains($courierGet['body'], 'https://wa.me/6281234567890')
+                && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
+                && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
+            'kurir.php renders order details, completion button, WhatsApp link, Maps link, and copy address button'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -1008,8 +1020,10 @@ try {
 
         $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
         e2e_true(
-            $ownerDash['status'] === 200 && str_contains($ownerDash['body'], 'Performa Mitra Pengiriman'),
-            'admin/dashboard.php renders courier delivery performance section'
+            $ownerDash['status'] === 200
+                && str_contains($ownerDash['body'], 'Performa Mitra Pengiriman')
+                && str_contains($ownerDash['body'], 'public/page_menu.php?id_toko=' . $storeId),
+            'admin/dashboard.php renders courier delivery performance section and owner storefront preview link'
         );
 
         // Store owner sets operational notice via update_hours.php and customers see it on storefront
@@ -1031,6 +1045,11 @@ try {
         );
         $publicNoticeIndex = http_request($baseUrl . '/public/index.php', null, $anonJar);
         $publicNoticeMenu = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
+        $publicNoticeCheckout = http_request(
+            $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
+            null,
+            $customerJar
+        );
         e2e_true(
             $publicNoticeIndex['status'] === 200
                 && str_contains($publicNoticeIndex['body'], 'class="card-notice"')
@@ -1040,8 +1059,11 @@ try {
                 && $publicNoticeMenu['status'] === 200
                 && str_contains($publicNoticeMenu['body'], 'class="store-notice-banner"')
                 && str_contains($publicNoticeMenu['body'], $noticeMarker)
-                && str_contains($publicNoticeMenu['body'], 'class="nav-order-badge"'),
-            'public catalog and menu page display store operational notice, Info/Promo chip, and session order badge'
+                && str_contains($publicNoticeMenu['body'], 'class="nav-order-badge"')
+                && $publicNoticeCheckout['status'] === 200
+                && str_contains($publicNoticeCheckout['body'], 'checkout-store-notice')
+                && str_contains($publicNoticeCheckout['body'], $noticeMarker),
+            'public catalog, menu, and checkout pages display store operational notice, Info/Promo chip, and session order badge'
         );
 
         $adminDashPage = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
@@ -1052,13 +1074,32 @@ try {
             'super-admin dashboard renders monthly store performance leaderboard and CSV export link'
         );
 
+        $adminStoresCsv = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=stores', null, $adminJar);
+        e2e_true(
+            $adminStoresCsv['status'] === 200
+                && str_contains(strtolower($adminStoresCsv['headers']), 'text/csv')
+                && str_contains($adminStoresCsv['body'], 'Total Penjualan (Rp)'),
+            'super-admin export_csv mode=stores returns per-store summary CSV'
+        );
+        $ownerStoresCsv = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=stores', null, $ownerJar);
+        e2e_true($ownerStoresCsv['status'] === 403, 'store owner is blocked from export_csv mode=stores');
+
+        $adminOrdersPresets = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $adminJar);
+        e2e_true(
+            $adminOrdersPresets['status'] === 200
+                && str_contains($adminOrdersPresets['body'], 'date-preset-links')
+                && str_contains($adminOrdersPresets['body'], 'mode=stores')
+                && str_contains($adminOrdersPresets['body'], 'href="tel:'),
+            'admin/pesanan/pesanan.php renders quick date presets, store CSV export button, and clickable phone links'
+        );
+
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
         e2e_true(
             $adminMitraPage['status'] === 200 && str_contains($adminMitraPage['body'], 'Antar (Selesai / Total)'),
             'admin/mitra/mitra.php renders courier delivery summary columns'
         );
 
-        // Reassigning order to self-pickup revokes the courier token
+        // Reassigning order to self-pickup revokes the courier token and switches tracker to 3-step pickup stepper
         $revokeCourier = http_request(
             $baseUrl . '/admin/pesanan/update_status.php',
             [
@@ -1072,6 +1113,14 @@ try {
         e2e_true($revokeCourier['status'] === 302 && str_contains($revokeCourier['location'], 'success=status'), 'store owner switches order to pickup');
         $courierRevoked = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
         e2e_true($courierRevoked['status'] === 404, 'kurir.php revokes token when courier is removed');
+
+        $pickupTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
+        e2e_true(
+            $pickupTrack['status'] === 200
+                && str_contains($pickupTrack['body'], 'track-stepper-3')
+                && !str_contains($pickupTrack['body'], '<span>Dikirim</span>'),
+            'cek_pesanan omits delivery step on pickup order tracker'
+        );
     }
 
     // 3c. Public review controls + store-scoped and sorted admin/ulasan checks

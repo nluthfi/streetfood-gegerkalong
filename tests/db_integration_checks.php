@@ -347,6 +347,17 @@ try {
     })();
     $migCheck = $db->query("SHOW TABLES LIKE 'schema_migrations'")->fetch_row();
     db_check_true($migCheck !== null, 'schema_migrations table is initialized');
+
+    // 7. Verify store performance summary helper aggregates active orders inside transaction
+    require_once __DIR__ . '/../admin/pesanan/_filters.php';
+    $storeSummary = fetch_store_performance_summary($db, build_order_filters($storeId, []));
+    $foundSummary = array_values(array_filter($storeSummary, static fn(array $r): bool => (int) $r['id_toko'] === $storeId));
+    db_check_true(
+        count($foundSummary) === 1
+            && (int) $foundSummary[0]['total_orders'] >= 1
+            && (int) $foundSummary[0]['total_revenue'] >= $expectedTotal,
+        'fetch_store_performance_summary aggregates non-cancelled orders and revenue per store'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();
