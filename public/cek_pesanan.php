@@ -150,33 +150,34 @@ if ($sessionMap) {
     }
 }
 
+$statusLabels = order_status_labels();
 $statusMeta = [
     'baru' => [
-        'label' => 'Menunggu Konfirmasi',
+        'label' => $statusLabels['baru'],
         'desc' => 'Pesanan Anda sudah diterima dan sedang menunggu konfirmasi penjual.',
         'badge' => 'status-badge-baru',
         'step' => 1,
     ],
     'diproses' => [
-        'label' => 'Sedang Diproses',
+        'label' => $statusLabels['diproses'],
         'desc' => 'Penjual sedang menyiapkan pesanan Anda.',
         'badge' => 'status-badge-diproses',
         'step' => 2,
     ],
     'dikirim' => [
-        'label' => 'Dalam Pengiriman',
+        'label' => $statusLabels['dikirim'],
         'desc' => 'Pesanan sedang dikirim oleh mitra pengiriman menuju tujuan Anda.',
         'badge' => 'status-badge-diproses',
         'step' => 3,
     ],
     'selesai' => [
-        'label' => 'Selesai',
+        'label' => $statusLabels['selesai'],
         'desc' => 'Pesanan Anda telah selesai diproses. Terima kasih telah memesan!',
         'badge' => 'status-badge-selesai',
         'step' => 4,
     ],
     'dibatalkan' => [
-        'label' => 'Dibatalkan',
+        'label' => $statusLabels['dibatalkan'],
         'desc' => 'Pesanan ini telah dibatalkan.',
         'badge' => 'status-badge-dibatalkan',
         'step' => 0,

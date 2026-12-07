@@ -585,6 +585,19 @@ function whatsapp_share_url(string $message): string
 }
 
 /**
+ * Builds a Google Maps search URL for a street address or store location, or null when blank.
+ */
+function google_maps_search_url(?string $query): ?string
+{
+    $clean = trim(preg_replace('/\s+/', ' ', (string) $query) ?? '');
+    if ($clean === '' || $clean === '-' || mb_strlen($clean, 'UTF-8') < 3) {
+        return null;
+    }
+
+    return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($clean);
+}
+
+/**
  * Formats an order summary or status update message for WhatsApp deep-links.
  */
 function format_order_whatsapp_message(array $order, array $details = [], bool $toStore = true): string
