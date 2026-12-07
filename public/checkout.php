@@ -13,7 +13,7 @@ if (!$idToko || $idToko < 1 || $rawCart === '') {
 
 try {
     $storeStmt = $koneksi->prepare(
-        'SELECT id_toko, nama_toko, lokasi, jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1'
+        'SELECT id_toko, nama_toko, lokasi, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1'
     );
     $storeStmt->bind_param('i', $idToko);
     $storeStmt->execute();
@@ -54,6 +54,7 @@ try {
     $totalQty = 0;
     $storeName = $storeRow['nama_toko'] ?? 'Toko';
     $storeLokasi = $storeRow['lokasi'] ?? '';
+    $storeNotice = trim((string) ($storeRow['catatan_toko'] ?? ''));
     $hoursLabel = format_operating_hours($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null);
 
     foreach ($found as $row) {
@@ -159,6 +160,12 @@ try {
                 <?= e($pm['metode_pembayaran']) ?>
             </span>
             <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+        <?php if ($storeNotice !== ''): ?>
+        <div class="store-notice-banner checkout-store-notice" role="note">
+            <i class="fas fa-bullhorn" aria-hidden="true"></i>
+            <span><?= e($storeNotice) ?></span>
         </div>
         <?php endif; ?>
     </div>
