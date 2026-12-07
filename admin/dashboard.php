@@ -15,6 +15,7 @@ $storeIsOpen = null;
 $storeJamBuka = '';
 $storeJamTutup = '';
 $storeNotice = '';
+$storeRating = null;
 
 $todayYmd = date('Y-m-d');
 $weekStartYmd = date('Y-m-d', strtotime('-6 days'));
@@ -25,7 +26,7 @@ $monthStart = $monthStartYmd . ' 00:00:00';
 $prevMonthStart = date('Y-m-01 00:00:00', strtotime('first day of last month'));
 
 if ($storeScopeId !== null) {
-    $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1');
+    $storeStmt = $koneksi->prepare('SELECT nama_toko, jam_buka, jam_tutup, is_paused, catatan_toko, rating FROM toko WHERE id_toko = ? LIMIT 1');
     $storeStmt->bind_param('i', $storeScopeId);
     $storeStmt->execute();
     $storeRow = $storeStmt->get_result()->fetch_assoc() ?: [];
@@ -34,6 +35,7 @@ if ($storeScopeId !== null) {
     $storeJamBuka = !empty($storeRow['jam_buka']) ? substr((string) $storeRow['jam_buka'], 0, 5) : '';
     $storeJamTutup = !empty($storeRow['jam_tutup']) ? substr((string) $storeRow['jam_tutup'], 0, 5) : '';
     $storeNotice = trim((string) ($storeRow['catatan_toko'] ?? ''));
+    $storeRating = !empty($storeRow['rating']) ? (float) $storeRow['rating'] : null;
     $storeIsOpen = is_store_open($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null, null, $storePaused);
 
     $statsStmt = $koneksi->prepare("
@@ -164,6 +166,7 @@ $mitraPerformance = fetch_mitra_delivery_summary($koneksi, build_order_filters($
 $monthFilters = build_order_filters($storeScopeId, ['dari' => $monthStartYmd, 'sampai' => $todayYmd]);
 $monthPaymentSummary = fetch_order_payment_summary($koneksi, $monthFilters);
 $monthChannelSummary = fetch_order_channel_summary($koneksi, $monthFilters);
+$storePerformance = $storeScopeId === null ? array_slice(fetch_store_performance_summary($koneksi, $monthFilters), 0, 10) : [];
 
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
@@ -205,6 +208,12 @@ $errorMessages = [
                         <?= e($hoursLabel) ?>
                     </span>
                     <?php endif; ?>
+                    <?php if ($storeRating !== null): ?>
+                    <span class="rating-badge" aria-label="Rating toko <?= e(number_format($storeRating, 1)) ?> dari 5">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                        <span><?= e(number_format($storeRating, 1)) ?></span>
+                    </span>
+                    <?php endif; ?>
                 </div>
                 <form action="<?= app_url('admin/toko/update_hours.php') ?>" method="POST" class="dashboard-hours-form mt-3">
                     <?= csrf_field() ?>
@@ -236,6 +245,10 @@ $errorMessages = [
                 <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId) ?>" class="btn-hero-secondary">
                     <i class="fa-solid fa-store" aria-hidden="true"></i>
                     Edit Toko Saya
+                </a>
+                <a href="<?= app_url('public/page_menu.php?id_toko=' . (int) $storeScopeId) ?>" target="_blank" rel="noopener" class="btn-hero-secondary">
+                    <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    Lihat Toko
                 </a>
                 <?php else: ?>
                 <a href="<?= app_url('admin/toko/tambah_toko.php') ?>" class="btn-hero-secondary">
@@ -649,6 +662,71 @@ $errorMessages = [
             </div>
         </div>
     </section>
+
+    <?php if ($storeScopeId === null): ?>
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Performa Toko (Bulan Ini)</h4>
+                <p>Peringkat toko berdasarkan omzet dan pesanan bulan berjalan (non-dibatalkan)</p>
+            </div>
+            <a href="<?= e(app_url('admin/pesanan/export_csv.php?' . http_build_query(['mode' => 'stores', 'dari' => $monthStartYmd, 'sampai' => $todayYmd]))) ?>" class="btn btn-outline-success">
+                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Toko CSV
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Peringkat</th>
+                        <th>Nama Toko</th>
+                        <th>Operasional</th>
+                        <th>Pesanan</th>
+                        <th>Selesai</th>
+                        <th>Omzet</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($storePerformance as $rank => $sp):
+                        $spHref = app_url('admin/pesanan/pesanan.php?' . http_build_query([
+                            'toko' => (int) $sp['id_toko'],
+                            'dari' => $monthStartYmd,
+                            'sampai' => $todayYmd,
+                        ]));
+                        $spPaused = (int) ($sp['is_paused'] ?? 0) === 1;
+                    ?>
+                    <tr>
+                        <td>#<?= $rank + 1 ?></td>
+                        <td>
+                            <a href="<?= e($spHref) ?>" class="review-store-link"><?= e($sp['nama_toko']) ?></a>
+                            <?php if (!empty($sp['rating'])): ?>
+                            <span class="rating-badge ms-1">
+                                <i class="fa-solid fa-star" aria-hidden="true"></i>
+                                <span><?= e(number_format((float) $sp['rating'], 1)) ?></span>
+                            </span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <span class="order-status-badge <?= $spPaused ? 'order-status-dibatalkan' : 'order-status-selesai' ?>">
+                                <?= $spPaused ? 'Tutup Sementara' : 'Aktif' ?>
+                            </span>
+                        </td>
+                        <td><span class="usage-pill"><?= number_format((int) $sp['total_orders']) ?> pesanan</span></td>
+                        <td><?= number_format((int) $sp['completed_orders']) ?></td>
+                        <td><strong>Rp <?= number_format((int) $sp['total_revenue'], 0, ',', '.') ?></strong></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$storePerformance): ?>
+                    <tr>
+                        <td colspan="6" class="text-center">Belum ada transaksi toko bulan ini.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
 </main>
 
 <?php include '../app/views/layout/footer.php'; ?>

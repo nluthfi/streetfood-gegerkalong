@@ -265,3 +265,21 @@ function fetch_mitra_delivery_summary(mysqli $db, array $filters): array
             ORDER BY completed_deliveries DESC, total_deliveries DESC, m.nama_mitra ASC";
     return run_order_summary_query($db, $sql, $filters);
 }
+
+/**
+ * Aggregates non-cancelled order counts, completed counts, and revenue per store for admin reporting.
+ */
+function fetch_store_performance_summary(mysqli $db, array $filters): array
+{
+    $whereSql = order_items_where_sql($filters);
+    $sql = "SELECT t.id_toko, t.nama_toko, t.is_paused, t.rating,
+                   COUNT(*) AS total_orders,
+                   COALESCE(SUM(CASE WHEN p.status = 'selesai' THEN 1 ELSE 0 END), 0) AS completed_orders,
+                   COALESCE(SUM(p.total), 0) AS total_revenue
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            $whereSql
+            GROUP BY t.id_toko, t.nama_toko, t.is_paused, t.rating
+            ORDER BY total_revenue DESC, total_orders DESC, t.nama_toko ASC";
+    return run_order_summary_query($db, $sql, $filters);
+}
