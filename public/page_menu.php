@@ -236,6 +236,10 @@ $totalMenuCount = count($menus);
                         <i class="fa-regular fa-heart" aria-hidden="true"></i>
                         <span>Favorit</span>
                     </button>
+                    <button type="button" class="hero-fav-btn" id="shareStoreBtn" onclick="shareStore()">
+                        <i class="fas fa-share-nodes" aria-hidden="true"></i>
+                        <span>Bagikan</span>
+                    </button>
                 </div>
                 <div class="hero-meta">
                     <?php if ($toko['rating']): ?>
@@ -654,6 +658,29 @@ $totalMenuCount = count($menus);
         else favs.add(key);
         try { localStorage.setItem(FAV_STORES_KEY, JSON.stringify([...favs])); } catch (_) {}
         syncStoreFavoriteBtn();
+    }
+
+    async function shareStore() {
+        const btn = document.getElementById('shareStoreBtn');
+        const url = window.location.origin + window.location.pathname + '?id_toko=' + STORE_ID;
+        const title = <?= json_encode((string) $toko['nama_toko'], JSON_UNESCAPED_UNICODE) ?>;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title, url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+        }
+        if (btn) {
+            const label = btn.querySelector('span');
+            if (label) {
+                const prev = label.textContent;
+                label.textContent = 'Tersalin!';
+                setTimeout(() => { label.textContent = prev; }, 1600);
+            }
+        }
     }
 
     let cart = {};

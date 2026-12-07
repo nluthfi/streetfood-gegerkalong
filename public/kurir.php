@@ -140,6 +140,10 @@ $customerWaHref = whatsapp_url(
         <div class="logo-text">STREET FOOD<small>Portal Kurir</small></div>
     </a>
     <div class="topbar-right">
+        <a href="kurir.php?token=<?= urlencode($token) ?>" class="btn-nav-link" title="Muat ulang status pengiriman">
+            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+            <span>Muat Ulang</span>
+        </a>
         <span class="bayar-badge">
             <i class="fas fa-motorcycle" aria-hidden="true"></i>
             <?= e($order['nama_mitra']) ?>
