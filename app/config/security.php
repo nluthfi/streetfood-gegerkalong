@@ -595,13 +595,7 @@ function format_order_whatsapp_message(array $order, array $details = [], bool $
     $total = number_format((int) ($order['total'] ?? 0), 0, ',', '.');
     $delivery = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat';
 
-    $statusLabels = [
-        'baru' => 'Menunggu Konfirmasi',
-        'diproses' => 'Sedang Diproses',
-        'dikirim' => 'Dalam Pengiriman',
-        'selesai' => 'Selesai',
-        'dibatalkan' => 'Dibatalkan',
-    ];
+    $statusLabels = order_status_labels();
     $statusKey = (string) ($order['status'] ?? 'baru');
     $statusText = $statusLabels[$statusKey] ?? ucfirst($statusKey);
 

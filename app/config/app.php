@@ -152,6 +152,20 @@ function session_recent_order_count(): int
 }
 
 /**
+ * Returns customer-facing Indonesian labels for order status keys.
+ */
+function order_status_labels(): array
+{
+    return [
+        'baru' => 'Menunggu Konfirmasi',
+        'diproses' => 'Sedang Diproses',
+        'dikirim' => 'Dalam Pengiriman',
+        'selesai' => 'Selesai',
+        'dibatalkan' => 'Dibatalkan',
+    ];
+}
+
+/**
  * Authorizes and remembers a customer-verified order in the current session (capped at 20).
  */
 function remember_session_order(int $orderId, int $storeId): void

@@ -40,13 +40,7 @@ $detailStmt->execute();
 $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $reorderItems = build_reorder_items_payload($details);
 
-$statusLabels = [
-    'baru' => 'Menunggu Konfirmasi',
-    'diproses' => 'Sedang Diproses',
-    'dikirim' => 'Dalam Pengiriman',
-    'selesai' => 'Selesai',
-    'dibatalkan' => 'Dibatalkan',
-];
+$statusLabels = order_status_labels();
 $statusText = $statusLabels[$order['status']] ?? $order['status'];
 $storeWaUrl = whatsapp_url(
     $order['telepon_toko'] ?? null,
