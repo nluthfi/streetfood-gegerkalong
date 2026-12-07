@@ -373,10 +373,19 @@ $statusMeta = [
                     <span><?= e($order['alamat_pengiriman']) ?></span>
                 </div>
                 <?php endif; ?>
-                <?php if (!empty($order['lokasi_toko'])): ?>
+                <?php if (!empty($order['lokasi_toko'])):
+                    $trackStoreMapsUrl = google_maps_search_url($order['lokasi_toko']);
+                ?>
                 <div class="track-meta-row">
                     <span>Lokasi Toko</span>
-                    <span><?= e($order['lokasi_toko']) ?></span>
+                    <span class="courier-contact-group">
+                        <span><?= e($order['lokasi_toko']) ?></span>
+                        <?php if ($trackStoreMapsUrl !== null): ?>
+                        <a class="courier-map-link" href="<?= e($trackStoreMapsUrl) ?>" target="_blank" rel="noopener">
+                            <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
+                        </a>
+                        <?php endif; ?>
+                    </span>
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($order['catatan'])): ?>

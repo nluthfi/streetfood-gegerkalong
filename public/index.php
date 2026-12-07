@@ -47,15 +47,23 @@ if ($all_toko_ids) {
         $bayar_map[$rb['id_toko']][] = $rb;
     }
 
-    // ambil harga termurah per toko (utamakan menu yang tersedia)
+    // ambil harga termurah per toko (utamakan menu yang tersedia) dan ketersediaan menu
+    $menu_avail_map = [];
     $r_harga = $koneksi->query(
-        "SELECT id_toko, COALESCE(MIN(CASE WHEN is_available = 1 THEN harga END), MIN(harga)) AS min_harga 
+        "SELECT id_toko,
+                COALESCE(MIN(CASE WHEN is_available = 1 THEN harga END), MIN(harga)) AS min_harga,
+                SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END) AS avail_count,
+                COUNT(*) AS menu_count
          FROM menu 
          WHERE id_toko IN ($ids_str) GROUP BY id_toko"
     );
 
     while ($rh = $r_harga->fetch_assoc()) {
         $harga_map[$rh['id_toko']] = $rh['min_harga'];
+        $menu_avail_map[$rh['id_toko']] = [
+            'avail' => (int) ($rh['avail_count'] ?? 0),
+            'total' => (int) ($rh['menu_count'] ?? 0),
+        ];
     }
     
     // ambil rasa per toko
@@ -287,6 +295,10 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php $storeNotice = trim((string) ($row['catatan_toko'] ?? '')); ?>
                     <?php if ($storeNotice !== ''): ?>
                     <div class="card-notice"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><?= e($storeNotice) ?></span></div>
+                    <?php endif; ?>
+                    <?php $menuAvail = $menu_avail_map[$row['id_toko']] ?? ['avail' => 0, 'total' => 0]; ?>
+                    <?php if ($menuAvail['total'] > 0 && $menuAvail['avail'] === 0): ?>
+                    <div class="card-soldout-note"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>Semua menu sedang habis</span></div>
                     <?php endif; ?>
                     <?php if ($mitras): ?>
                     <div class="mitra-row">
