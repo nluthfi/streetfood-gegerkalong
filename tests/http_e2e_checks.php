@@ -7,8 +7,7 @@ require_once __DIR__ . '/../app/config/security.php';
 function e2e_true(bool $condition, string $label): void
 {
     if (!$condition) {
-        fwrite(STDERR, "FAIL: {$label}\n");
-        exit(1);
+        throw new RuntimeException("FAIL: {$label}");
     }
 }
 
