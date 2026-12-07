@@ -8,7 +8,7 @@ $uploaded = null;
 $inTransaction = false;
 try {
     $nama = post_text('nama_toko', 255);
-    $lokasi = post_text('lokasi', 255);
+    $lokasi = post_text('lokasi', 500);
     $jamBuka = validate_time(post_text('jam_buka', 8));
     $jamTutup = validate_time(post_text('jam_tutup', 8));
     $rawNotice = post_text('catatan_toko', 255, false);

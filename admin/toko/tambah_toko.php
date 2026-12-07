@@ -39,7 +39,7 @@ include '../../app/views/layout/sidebar.php';
                 <div class="mb-3">
                     <label for="lokasi" class="form-label">Lokasi</label>
                     <textarea id="lokasi" name="lokasi" class="form-control" rows="3"
-                        maxlength="255" placeholder="Masukkan lokasi toko" required></textarea>
+                        maxlength="500" placeholder="Masukkan lokasi toko" required></textarea>
                 </div>
 
                 <div class="row">

@@ -14,7 +14,7 @@ try {
     }
     $nama = post_text('nama_toko', 255);
     $telepon = validate_phone(post_text('no_telepon', 30));
-    $lokasi = post_text('lokasi', 255);
+    $lokasi = post_text('lokasi', 500);
     $jamBuka = validate_time(post_text('jam_buka', 8));
     $jamTutup = validate_time(post_text('jam_tutup', 8));
     $isPaused = isset($_POST['is_paused']) ? 1 : 0;
