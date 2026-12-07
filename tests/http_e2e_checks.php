@@ -698,15 +698,32 @@ try {
     e2e_true(!empty($dupMenuRow['id_menu']), 'duplicated menu row exists in DB');
     $createdMenuId = (int) ($dupMenuRow['id_menu'] ?? 0);
 
-    // Menu sales badge and filter retention on edit/delete
+    // Menu sales badge, CSV export, and filter retention on edit/delete
     $filteredMenuRes = http_request(
         $baseUrl . '/admin/menu/menu.php?status=tersedia&q=' . rawurlencode((string) $menuRow['nama_menu']),
         null,
         $ownerJar
     );
     e2e_true(
-        $filteredMenuRes['status'] === 200 && str_contains($filteredMenuRes['body'], 'terjual'),
-        'admin/menu/menu.php displays sold quantity for ordered menus'
+        $filteredMenuRes['status'] === 200
+            && str_contains($filteredMenuRes['body'], 'terjual')
+            && str_contains($filteredMenuRes['body'], 'export=csv'),
+        'admin/menu/menu.php displays sold quantity and filtered CSV export link'
+    );
+
+    $menuCsvRes = http_request(
+        $baseUrl . '/admin/menu/menu.php?export=csv&status=tersedia&q=' . rawurlencode((string) $menuRow['nama_menu']),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $menuCsvRes['status'] === 200
+            && str_contains(strtolower($menuCsvRes['headers']), 'text/csv')
+            && str_contains($menuCsvRes['body'], 'ID Menu')
+            && str_contains($menuCsvRes['body'], 'Nama Menu')
+            && str_contains($menuCsvRes['body'], 'Ketersediaan')
+            && str_contains($menuCsvRes['body'], (string) $menuRow['nama_menu']),
+        'admin/menu/menu.php?export=csv returns filtered menu catalog CSV'
     );
 
     $editDupRes = http_request(
@@ -907,12 +924,20 @@ try {
     e2e_true(
         $storeMenuAfterOrder['status'] === 200
             && str_contains($storeMenuAfterOrder['body'], 'storeFavBtn')
+            && str_contains($storeMenuAfterOrder['body'], 'shareStoreBtn')
             && str_contains($storeMenuAfterOrder['body'], 'chipTerlaris')
             && str_contains($storeMenuAfterOrder['body'], 'chipTersedia')
             && str_contains($storeMenuAfterOrder['body'], 'quick-order-form')
             && str_contains($storeMenuAfterOrder['body'], 'menu-bestseller-badge')
             && (empty($storeRow['lokasi']) || str_contains($storeMenuAfterOrder['body'], 'https://www.google.com/maps/search/')),
-        'public/page_menu.php renders favorite button, Terlaris/Tersedia filters, quick order lookup, bestseller badge, and Maps link'
+        'public/page_menu.php renders favorite/share buttons, Terlaris/Tersedia filters, quick order lookup, bestseller badge, and Maps link'
+    );
+
+    $customerSessionTrack = http_request($baseUrl . '/public/cek_pesanan.php', null, $customerJar);
+    e2e_true(
+        $customerSessionTrack['status'] === 200
+            && str_contains($customerSessionTrack['body'], 'session-chip-status'),
+        'cek_pesanan.php renders live status pill on session order chips'
     );
 
     $prefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . rawurlencode('#' . $createdOrderId), null, $anonJar);
@@ -943,10 +968,11 @@ try {
             $courierGet['status'] === 200
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
+                && str_contains($courierGet['body'], 'Muat Ulang')
                 && str_contains($courierGet['body'], 'https://wa.me/6281234567890')
                 && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
                 && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
-            'kurir.php renders order details, completion button, WhatsApp link, Maps link, and copy address button'
+            'kurir.php renders order details, completion button, refresh link, WhatsApp link, Maps link, and copy address button'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -1027,8 +1053,10 @@ try {
         e2e_true(
             $ownerDash['status'] === 200
                 && str_contains($ownerDash['body'], 'Performa Mitra Pengiriman')
+                && str_contains($ownerDash['body'], 'Jam Ramai Pesanan (30 Hari Terakhir)')
+                && str_contains($ownerDash['body'], 'Dashboard – Street Food')
                 && str_contains($ownerDash['body'], 'public/page_menu.php?id_toko=' . $storeId),
-            'admin/dashboard.php renders courier delivery performance section and owner storefront preview link'
+            'admin/dashboard.php renders courier delivery performance, peak order hours, dynamic title, and owner storefront preview link'
         );
 
         // Store owner sets operational notice via update_hours.php and customers see it on storefront
@@ -1096,8 +1124,10 @@ try {
                 && str_contains($adminOrdersPresets['body'], 'mode=stores')
                 && str_contains($adminOrdersPresets['body'], 'href="tel:')
                 && str_contains($adminOrdersPresets['body'], 'id="ordersAutoRefreshBar"')
-                && str_contains($adminOrdersPresets['body'], 'id="toggleOrdersRefreshBtn"'),
-            'admin/pesanan/pesanan.php renders quick date presets, store CSV export button, clickable phone links, and auto-refresh bar'
+                && str_contains($adminOrdersPresets['body'], 'id="toggleOrdersRefreshBtn"')
+                && str_contains($adminOrdersPresets['body'], 'id="cancelReasonPresets"')
+                && str_contains($adminOrdersPresets['body'], 'Pesanan – Street Food'),
+            'admin/pesanan/pesanan.php renders quick date presets, store CSV export button, clickable phone links, auto-refresh bar, cancel presets, and dynamic title'
         );
 
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);

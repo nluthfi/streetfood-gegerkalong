@@ -878,6 +878,10 @@ for (const rel of [
             '10': { nama: 'Mie Yamin', harga: 25000, foto: '', qty: 5 },
         }),
     });
+    const shareBtnLabel = makeElement({ textContent: 'Bagikan' });
+    const shareBtn = makeElement({ id: 'shareStoreBtn' });
+    shareBtn.querySelector = sel => (sel === 'span' ? shareBtnLabel : null);
+    let sharedClipboardUrl = '';
     const pageMenuIds = {
         cartCount: makeElement({ id: 'cartCount' }),
         cartItems: makeElement({ id: 'cartItems' }),
@@ -897,16 +901,18 @@ for (const rel of [
         visibleMenuCount: makeElement({ id: 'visibleMenuCount' }),
         katNav: makeElement({ id: 'katNav' }),
         storeFavBtn: makeElement({ id: 'storeFavBtn' }),
+        shareStoreBtn: shareBtn,
         'kat-list-1': makeElement({ id: 'kat-list-1' }),
         'kat-1': makeElement({ id: 'kat-1', classes: ['kategori-section'], dataset: { katId: '1' } }),
     };
-    vm.runInNewContext(pageMenuRaw, {
+    const pageMenuCtx = vm.createContext({
         localStorage: reorderStorage,
         URLSearchParams,
         setTimeout,
         clearTimeout,
+        navigator: { clipboard: { writeText: async text => { sharedClipboardUrl = text; } } },
         window: {
-            location: { pathname: '/public/page_menu.php', hash: '#cart' },
+            location: { origin: 'https://example.test', pathname: '/public/page_menu.php', hash: '#cart' },
             history: { replaceState() {} },
             addEventListener() {},
         },
@@ -917,10 +923,14 @@ for (const rel of [
             addEventListener() {},
         },
     });
+    vm.runInContext(pageMenuRaw, pageMenuCtx);
     assert.equal(drawerOverlay.classList.contains('show'), true);
     assert.equal(drawerPanel.classList.contains('show'), true);
     assert.equal(syncNoticeEl.hidden, true);
     assert.equal(JSON.parse(reorderStorage.getItem('streetfood_cart_toko_2'))['10'].foto, 'hydrated.jpg');
+    await pageMenuCtx.shareStore();
+    assert.equal(sharedClipboardUrl, 'https://example.test/public/page_menu.php?id_toko=2');
+    assert.equal(shareBtnLabel.textContent, 'Tersalin!');
 
     clearBtn.dispatchEvent('click');
     assert.equal(storage.getItem('streetfood_recent_orders'), null);
