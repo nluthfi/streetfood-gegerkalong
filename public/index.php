@@ -165,6 +165,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             Tinggi</button>
         <button type="button" class="fchip" id="chip-favorit" onclick="toggleChip('favorit')"><i class="fas fa-heart" aria-hidden="true"></i>Favorit
             <span class="fchip-count" id="favCountBadge">0</span></button>
+        <button type="button" class="fchip" id="chip-info" onclick="toggleChip('info')"><i class="fas fa-bullhorn" aria-hidden="true"></i>Info / Promo</button>
         <div style="width:1px;background:var(--border);margin:6px 4px 16px;flex-shrink:0"></div>
         <button type="button" class="fchip" id="chip-rasa-pedas" onclick="toggleRasaChip('pedas')">Pedas</button>
         <button type="button" class="fchip" id="chip-rasa-manis" onclick="toggleRasaChip('manis')">Manis</button>
@@ -235,6 +236,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 data-jam-buka="<?= e($row['jam_buka']??'') ?>"
                 data-jam-tutup="<?= e($row['jam_tutup']??'') ?>"
                 data-paused="<?= (int) ($row['is_paused'] ?? 0) ?>"
+                data-has-notice="<?= trim((string) ($row['catatan_toko'] ?? '')) !== '' ? '1' : '0' ?>"
                 data-rating="<?= (float)$row['rating'] ?>" data-review-count="<?= $reviewCount ?>" data-min-harga="<?= (int) $min_harga ?>"
                 data-kategori-ids="<?= e(implode(',', $kategori_map[$row['id_toko']] ?? [])) ?>"
                 data-mitra-ids="<?= e(implode(',', array_column($mitras,'id_mitra'))) ?>"
@@ -441,6 +443,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         quickHalal: false,
         quickRating: false,
         quickFavorit: false,
+        quickInfo: false,
         sort: '',
     };
 
@@ -601,7 +604,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
 
     function updateAllChip() {
         const anyRasa = [...document.querySelectorAll('.cb-rasa.active')].length > 0;
-        const anyQuick = state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit;
+        const anyQuick = state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickInfo;
         document.getElementById('chip-all').classList.toggle('active', !anyQuick && !anyRasa);
     }
 
@@ -611,11 +614,13 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             state.quickHalal = false;
             state.quickRating = false;
             state.quickFavorit = false;
+            state.quickInfo = false;
             document.getElementById('chip-all').classList.add('active');
             document.getElementById('chip-buka').classList.remove('active');
             document.getElementById('chip-halal').classList.remove('active');
             document.getElementById('chip-rating').classList.remove('active');
             document.getElementById('chip-favorit')?.classList.remove('active');
+            document.getElementById('chip-info')?.classList.remove('active');
             // clear rasa
             document.querySelectorAll('.cb-rasa').forEach(b => b.classList.remove('active'));
             ['pedas', 'manis', 'asin', 'berkuah', 'asam'].forEach(r => {
@@ -638,6 +643,10 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             state.quickFavorit = !state.quickFavorit;
             document.getElementById('chip-favorit')?.classList.toggle('active', state.quickFavorit);
             updateAllChip();
+        } else if (id === 'info') {
+            state.quickInfo = !state.quickInfo;
+            document.getElementById('chip-info')?.classList.toggle('active', state.quickInfo);
+            updateAllChip();
         }
         applyFilters();
     }
@@ -649,6 +658,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         if (state.quickHalal) params.set('halal_quick', '1');
         if (state.quickRating) params.set('rating', '1');
         if (state.quickFavorit) params.set('fav', '1');
+        if (state.quickInfo) params.set('info', '1');
         if (state.harga > 0) params.set('harga', String(state.harga));
         if (state.jam) params.set('jam', state.jam);
         if (state.halal) params.set('halal', state.halal);
@@ -680,10 +690,12 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         state.quickHalal = params.get('halal_quick') === '1';
         state.quickRating = params.get('rating') === '1';
         state.quickFavorit = params.get('fav') === '1';
+        state.quickInfo = params.get('info') === '1';
         document.getElementById('chip-buka')?.classList.toggle('active', state.quickBuka);
         document.getElementById('chip-halal')?.classList.toggle('active', state.quickHalal);
         document.getElementById('chip-rating')?.classList.toggle('active', state.quickRating);
         document.getElementById('chip-favorit')?.classList.toggle('active', state.quickFavorit);
+        document.getElementById('chip-info')?.classList.toggle('active', state.quickInfo);
 
         const hargaVal = parseInt(params.get('harga') || '0', 10) || 0;
         const hargaBtn = document.querySelector('#hargaChips .chip-opt[data-harga="' + hargaVal + '"]');
@@ -761,6 +773,8 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             if (show && state.quickRating && rating < 4) show = false;
             // Quick: favorit
             if (show && state.quickFavorit && !favoriteStores.has(String(card.dataset.id || ''))) show = false;
+            // Quick: info / promo
+            if (show && state.quickInfo && card.dataset.hasNotice !== '1') show = false;
 
             // Panel jam filter
             if (show && state.jam) {
@@ -884,7 +898,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             state.mitra.length || state.bayar.length || state.rasa.length
         );
         const hasAnyFilter = Boolean(
-            state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || hasPanelFilter
+            state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickInfo || hasPanelFilter
         );
         document.getElementById('filterDot').classList.toggle('show', hasPanelFilter);
         document.getElementById('btnFilter').classList.toggle('active', hasPanelFilter);
@@ -918,6 +932,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         state.quickHalal = false;
         state.quickRating = false;
         state.quickFavorit = false;
+        state.quickInfo = false;
         state.sort = '';
         const searchEl = document.getElementById('searchInput');
         if (searchEl) searchEl.value = '';
