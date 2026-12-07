@@ -470,11 +470,11 @@ for (const rel of [
     const indexScript = extractScripts('public/index.php')[0];
     const card1 = makeElement({
         classes: ['store-card'],
-        dataset: { id: '1', order: '0', title: 'warung a', nama: 'warung a', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', rating: '4.5', reviewCount: '12', minHarga: '10000' },
+        dataset: { id: '1', order: '0', title: 'warung a', nama: 'warung a', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', hasNotice: '1', rating: '4.5', reviewCount: '12', minHarga: '10000' },
     });
     const card2 = makeElement({
         classes: ['store-card'],
-        dataset: { id: '2', order: '1', title: 'warung b', nama: 'warung b', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', rating: '4.2', reviewCount: '3', minHarga: '15000' },
+        dataset: { id: '2', order: '1', title: 'warung b', nama: 'warung b', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasNotice: '0', rating: '4.2', reviewCount: '3', minHarga: '15000' },
     });
     const favBtn1 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '1' } });
     const favBtn2 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '2' } });
@@ -503,6 +503,7 @@ for (const rel of [
         'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
         'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
         'chip-favorit': makeElement({ id: 'chip-favorit', classes: ['fchip'] }),
+        'chip-info': makeElement({ id: 'chip-info', classes: ['fchip'] }),
     };
     const storage = makeStorage({
         streetfood_cart_toko_2: JSON.stringify({
@@ -529,7 +530,7 @@ for (const rel of [
                 if (sel === '.store-card') return [card1, card2];
                 if (sel === '.store-fav-btn[data-fav-id]') return [favBtn1, favBtn2];
                 if (sel === '.store-cart-pill[data-cart-store]') return [cartPill1, cartPill2];
-                if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit']];
+                if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit'], ids['chip-info']];
                 return [];
             },
             addEventListener() {},
@@ -558,6 +559,17 @@ for (const rel of [
     assert.equal(ids.countVisible.textContent, 1);
     assert.equal(card1.classList.contains('hidden'), true);
     assert.equal(card2.classList.contains('hidden'), false);
+
+    ctx.resetFilter();
+    ctx.toggleChip('info');
+    assert.equal(ids['chip-info'].classList.contains('active'), true);
+    assert.equal(ids.countVisible.textContent, 1);
+    assert.equal(card1.classList.contains('hidden'), false);
+    assert.equal(card2.classList.contains('hidden'), true);
+
+    ctx.resetFilter();
+    assert.equal(ids['chip-info'].classList.contains('active'), false);
+    assert.equal(ids.countVisible.textContent, 2);
 }
 
 // 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite

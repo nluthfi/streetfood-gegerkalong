@@ -268,17 +268,31 @@ $_SESSION = [];
 check_true(session_recent_order_count() === 0, 'session_recent_order_count returns 0 when empty');
 $_SESSION['recent_orders'] = [11 => 2, 12 => 3];
 check_true(session_recent_order_count() === 2, 'session_recent_order_count counts active session orders');
+remember_session_order(0, 2);
+remember_session_order(13, 0);
+check_true(session_recent_order_count() === 2, 'remember_session_order ignores invalid IDs');
+for ($i = 100; $i < 125; $i++) {
+    remember_session_order($i, 2);
+}
+check_true(session_recent_order_count() === 20, 'remember_session_order caps stored orders at 20');
+check_true(!isset($_SESSION['recent_orders'][11]) && isset($_SESSION['recent_orders'][124]), 'remember_session_order evicts oldest entries beyond 20');
+$statusLabels = order_status_labels();
+check_true(
+    count($statusLabels) === 5 && ($statusLabels['dikirim'] ?? '') === 'Dalam Pengiriman',
+    'order_status_labels exposes all 5 Indonesian order statuses'
+);
 $_SESSION = [];
 
 $menuRet = menu_return_params([
     'toko' => '5',
     'kategori' => '2',
     'status' => 'habis',
+    'sort' => 'terlaris',
     'q' => 'yamin',
     'page' => '3',
 ], null);
 check_true(
-    $menuRet === ['toko' => 5, 'kategori' => 2, 'status' => 'habis', 'q' => 'yamin', 'page' => 3],
+    $menuRet === ['toko' => 5, 'kategori' => 2, 'status' => 'habis', 'sort' => 'terlaris', 'q' => 'yamin', 'page' => 3],
     'menu_return_params preserves valid super-admin filters'
 );
 $scopedRet = menu_return_params([

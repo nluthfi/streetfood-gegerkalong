@@ -307,8 +307,17 @@ try {
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
             && str_contains($trackPost['body'], 'toggleSelfCancelBtn')
             && str_contains($trackPost['body'], 'reorderBtn')
+            && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
             && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
-        'cek_pesanan shows initial status, self-cancel option, reorder button, and delivery address'
+        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, and delivery address'
+    );
+
+    $verifiedGetTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
+    e2e_true(
+        $verifiedGetTrack['status'] === 200
+            && str_contains($verifiedGetTrack['body'], 'Pesanan #' . $createdOrderId)
+            && str_contains($verifiedGetTrack['body'], 'Menunggu Konfirmasi'),
+        'phone-verified POST lookup persists order in session for subsequent GET auto-refresh'
     );
 
     // Customer self-cancels unconfirmed 'baru' order, then restore to 'baru' for admin workflow checks
@@ -636,14 +645,15 @@ try {
         'admin/pesanan/pesanan.php renders next one-click progression button after diproses'
     );
 
-    // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard)
-    $copyFormRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $menuId, null, $ownerJar);
+    // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard + filter retention)
+    $copyFormRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $menuId . '&status=tersedia', null, $ownerJar);
     e2e_true(
         $copyFormRes['status'] === 200
             && str_contains($copyFormRes['body'], 'Duplikat Menu')
             && str_contains($copyFormRes['body'], '(Salinan)')
-            && str_contains($copyFormRes['body'], 'name="copy_from" value="' . $menuId . '"'),
-        'tambah_menu.php?copy= prefills duplicated menu form for store owner'
+            && str_contains($copyFormRes['body'], 'name="copy_from" value="' . $menuId . '"')
+            && str_contains($copyFormRes['body'], 'name="return_status" value="tersedia"'),
+        'tambah_menu.php?copy= prefills duplicated menu form and retains active menu filters'
     );
     if ($otherStoreMenuId > 0) {
         $crossCopyRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $otherStoreMenuId, null, $ownerJar);
@@ -661,10 +671,16 @@ try {
             'id_kategori' => '1',
             'id_toko' => (string) $storeId,
             'is_available' => '1',
+            'return_status' => 'tersedia',
         ],
         $ownerJar
     );
-    e2e_true($dupCreateRes['status'] === 302 && str_contains($dupCreateRes['location'], 'success=tambah'), 'proses_tambah.php duplicates menu without requiring re-upload');
+    e2e_true(
+        $dupCreateRes['status'] === 302
+            && str_contains($dupCreateRes['location'], 'success=tambah')
+            && str_contains($dupCreateRes['location'], 'status=tersedia'),
+        'proses_tambah.php duplicates menu without requiring re-upload and preserves filters'
+    );
     $dupMenuStmt = $db->prepare('SELECT id_menu, foto_menu FROM menu WHERE id_toko = ? AND nama_menu = ? LIMIT 1');
     $dupMenuStmt->bind_param('is', $storeId, $dupName);
     $dupMenuStmt->execute();
@@ -1018,12 +1034,22 @@ try {
         e2e_true(
             $publicNoticeIndex['status'] === 200
                 && str_contains($publicNoticeIndex['body'], 'class="card-notice"')
+                && str_contains($publicNoticeIndex['body'], 'id="chip-info"')
+                && str_contains($publicNoticeIndex['body'], 'data-has-notice="1"')
                 && str_contains($publicNoticeIndex['body'], $noticeMarker)
                 && $publicNoticeMenu['status'] === 200
                 && str_contains($publicNoticeMenu['body'], 'class="store-notice-banner"')
                 && str_contains($publicNoticeMenu['body'], $noticeMarker)
                 && str_contains($publicNoticeMenu['body'], 'class="nav-order-badge"'),
-            'public catalog and menu page display store operational notice and session order badge'
+            'public catalog and menu page display store operational notice, Info/Promo chip, and session order badge'
+        );
+
+        $adminDashPage = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+        e2e_true(
+            $adminDashPage['status'] === 200
+                && str_contains($adminDashPage['body'], 'Performa Toko (Bulan Ini)')
+                && str_contains($adminDashPage['body'], 'mode=stores'),
+            'super-admin dashboard renders monthly store performance leaderboard and CSV export link'
         );
 
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
