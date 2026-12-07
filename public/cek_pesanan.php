@@ -310,15 +310,19 @@ $statusMeta = [
             <p class="track-status-desc"><?= e($meta['desc']) ?></p>
             <?php endif; ?>
 
-            <?php if ($statusKey !== 'dibatalkan'): ?>
-            <div class="track-stepper" aria-label="Progres pesanan">
-                <?php
+            <?php if ($statusKey !== 'dibatalkan'):
+                $isDeliveryOrder = !empty($order['id_mitra']) || $statusKey === 'dikirim';
                 $steps = [
                     1 => ['icon' => 'fa-clipboard-check', 'label' => 'Diterima'],
                     2 => ['icon' => 'fa-fire-burner', 'label' => 'Diproses'],
-                    3 => ['icon' => 'fa-motorcycle', 'label' => 'Dikirim'],
-                    4 => ['icon' => 'fa-circle-check', 'label' => 'Selesai'],
                 ];
+                if ($isDeliveryOrder) {
+                    $steps[3] = ['icon' => 'fa-motorcycle', 'label' => 'Dikirim'];
+                }
+                $steps[4] = ['icon' => 'fa-circle-check', 'label' => 'Selesai'];
+            ?>
+            <div class="track-stepper<?= $isDeliveryOrder ? '' : ' track-stepper-3' ?>" aria-label="Progres pesanan">
+                <?php
                 foreach ($steps as $num => $step):
                     $isDone = $currentStep >= $num;
                     $isCurrent = $currentStep === $num;
