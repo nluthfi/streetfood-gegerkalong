@@ -58,38 +58,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $prefillId !== '') {
     }
 }
 
-$rawSessionOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
-$sessionMap = [];
-foreach (array_reverse($rawSessionOrders, true) as $sOrderId => $sTokoId) {
-    $oid = (int) $sOrderId;
-    $tid = (int) $sTokoId;
-    if ($oid > 0 && $tid > 0) {
-        $sessionMap[$oid] = $tid;
-        if (count($sessionMap) >= 5) {
-            break;
-        }
-    }
-}
-if ($sessionMap) {
-    $sessionIds = array_keys($sessionMap);
-    $ph = implode(',', array_fill(0, count($sessionIds), '?'));
-    $sStmt = $koneksi->prepare(
-        "SELECT p.id_pesanan, p.id_toko, p.total, p.status, t.nama_toko
-         FROM pesanan p
-         JOIN toko t ON t.id_toko = p.id_toko
-         WHERE p.id_pesanan IN ($ph)
-         ORDER BY p.id_pesanan DESC"
-    );
-    $sStmt->bind_param(str_repeat('i', count($sessionIds)), ...$sessionIds);
-    $sStmt->execute();
-    foreach ($sStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
-        $oid = (int) $sRow['id_pesanan'];
-        if (($sessionMap[$oid] ?? 0) === (int) $sRow['id_toko']) {
-            $sessionOrderLinks[] = $sRow;
-        }
-    }
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
 
@@ -114,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($found && phones_match($validatedPhone, (string) $found['no_telepon'])) {
                 clear_rate_limit('order_lookup');
+                remember_session_order((int) $found['id_pesanan'], (int) $found['id_toko']);
 
                 if ($action === 'cancel_order') {
                     $rawReason = post_text('alasan_batal', 200, false);
@@ -145,6 +114,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) {
             record_rate_attempt('order_lookup', $lookupWindow);
             $error = 'Masukkan nomor pesanan dan nomor telepon yang valid.';
+        }
+    }
+}
+
+$rawSessionOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
+$sessionMap = [];
+foreach (array_reverse($rawSessionOrders, true) as $sOrderId => $sTokoId) {
+    $oid = (int) $sOrderId;
+    $tid = (int) $sTokoId;
+    if ($oid > 0 && $tid > 0) {
+        $sessionMap[$oid] = $tid;
+        if (count($sessionMap) >= 5) {
+            break;
+        }
+    }
+}
+if ($sessionMap) {
+    $sessionIds = array_keys($sessionMap);
+    $ph = implode(',', array_fill(0, count($sessionIds), '?'));
+    $sStmt = $koneksi->prepare(
+        "SELECT p.id_pesanan, p.id_toko, p.total, p.status, t.nama_toko
+         FROM pesanan p
+         JOIN toko t ON t.id_toko = p.id_toko
+         WHERE p.id_pesanan IN ($ph)
+         ORDER BY p.id_pesanan DESC"
+    );
+    $sStmt->bind_param(str_repeat('i', count($sessionIds)), ...$sessionIds);
+    $sStmt->execute();
+    foreach ($sStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
+        $oid = (int) $sRow['id_pesanan'];
+        if (($sessionMap[$oid] ?? 0) === (int) $sRow['id_toko']) {
+            $sessionOrderLinks[] = $sRow;
         }
     }
 }
@@ -442,7 +443,7 @@ $statusMeta = [
                     <i class="fas fa-store" aria-hidden="true"></i> Kunjungi Toko
                 </a>
             </div>
-            <?php if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
+            <?php if (in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
             <div class="track-auto-refresh" id="trackAutoRefreshBar" data-order-id="<?= (int) $order['id_pesanan'] ?>" role="status">
                 <span><i class="fas fa-rotate" aria-hidden="true"></i> <span id="trackAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
                 <button type="button" id="toggleAutoRefreshBtn" class="track-auto-refresh-btn">Jeda</button>

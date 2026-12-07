@@ -152,6 +152,24 @@ function session_recent_order_count(): int
 }
 
 /**
+ * Authorizes and remembers a customer-verified order in the current session (capped at 20).
+ */
+function remember_session_order(int $orderId, int $storeId): void
+{
+    if ($orderId < 1 || $storeId < 1) {
+        return;
+    }
+
+    $recentOrders = is_array($_SESSION['recent_orders'] ?? null) ? $_SESSION['recent_orders'] : [];
+    unset($recentOrders[$orderId]);
+    $recentOrders[$orderId] = $storeId;
+    if (count($recentOrders) > 20) {
+        $recentOrders = array_slice($recentOrders, -20, null, true);
+    }
+    $_SESSION['recent_orders'] = $recentOrders;
+}
+
+/**
  * Ensures an authenticated user session exists and matches one of allowedRoles.
  */
 function require_admin(array $allowedRoles = ['admin', 'toko']): void
