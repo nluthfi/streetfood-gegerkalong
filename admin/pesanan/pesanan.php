@@ -140,6 +140,7 @@ $totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_
 $topFilteredItems = array_slice($itemSummary, 0, 5);
 $paymentSummary = fetch_order_payment_summary($koneksi, $filters);
 $channelSummary = fetch_order_channel_summary($koneksi, $filters);
+$pageTitle = ($statusCounts['baru'] > 0 ? '(' . (int) $statusCounts['baru'] . ' Baru) ' : '') . 'Pesanan – Street Food';
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -451,6 +452,7 @@ include '../../app/views/layout/sidebar.php';
                                             <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
                                         </div>
                                         <input type="text" name="alasan_batal" maxlength="255"
+                                            list="cancelReasonPresets"
                                             value="<?= e($order['alasan_batal'] ?? '') ?>"
                                             placeholder="Alasan batal (opsional)"
                                             aria-label="Alasan pembatalan pesanan #<?= $oid ?>"
@@ -486,6 +488,12 @@ include '../../app/views/layout/sidebar.php';
 
         <?php render_admin_pagination($page, $totalPages, $buildPageHref, 'Navigasi halaman pesanan'); ?>
     </div>
+    <datalist id="cancelReasonPresets">
+        <option value="Stok menu habis">
+        <option value="Toko sedang tutup / antrean penuh">
+        <option value="Pembeli tidak dapat dihubungi">
+        <option value="Permintaan pembeli">
+    </datalist>
 </main>
 
 <?php foreach ($orders as $order):

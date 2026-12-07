@@ -2,8 +2,6 @@
 require_once '../app/config/app.php';
 require_admin();
 
-include '../app/views/layout/header.php';
-include '../app/views/layout/sidebar.php';
 include '../app/views/layout/alerts.php';
 include '../app/config/database.php';
 require_once __DIR__ . '/pesanan/_filters.php';
@@ -225,6 +223,11 @@ $successMessages = [
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
 ];
+$pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);
+$pageTitle = ($pendingOrdersCount > 0 ? "({$pendingOrdersCount} Baru) " : '') . 'Dashboard – Street Food';
+
+include '../app/views/layout/header.php';
+include '../app/views/layout/sidebar.php';
 ?>
 
 <main class="main-content dashboard-page">
