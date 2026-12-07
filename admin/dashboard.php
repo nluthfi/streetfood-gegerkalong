@@ -168,6 +168,21 @@ $monthPaymentSummary = fetch_order_payment_summary($koneksi, $monthFilters);
 $monthChannelSummary = fetch_order_channel_summary($koneksi, $monthFilters);
 $storePerformance = $storeScopeId === null ? array_slice(fetch_store_performance_summary($koneksi, $monthFilters), 0, 10) : [];
 
+$reviewWhere = $storeScopeId !== null ? 'WHERE r.id_toko = ?' : '';
+$recentReviewStmt = $koneksi->prepare("
+    SELECT r.id_review, r.id_toko, r.nama_pengulas, r.rating, r.komentar, r.tanggal_review, t.nama_toko
+    FROM review r
+    JOIN toko t ON t.id_toko = r.id_toko
+    {$reviewWhere}
+    ORDER BY r.tanggal_review DESC, r.id_review DESC
+    LIMIT 5
+");
+if ($storeScopeId !== null) {
+    $recentReviewStmt->bind_param('i', $storeScopeId);
+}
+$recentReviewStmt->execute();
+$recentReviews = $recentReviewStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
 $statusMeta = [
     'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
     'diproses' => ['label' => 'Diproses', 'class' => 'order-status-diproses'],
@@ -727,6 +742,67 @@ $errorMessages = [
         </div>
     </section>
     <?php endif; ?>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Ulasan Terbaru</h4>
+                <p>5 ulasan pelanggan terakhir<?= $storeScopeId !== null ? ' untuk toko Anda' : '' ?></p>
+            </div>
+            <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="btn btn-outline-secondary">
+                Lihat Semua Ulasan
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Pengulas</th>
+                        <?php if ($storeScopeId === null): ?>
+                        <th>Toko</th>
+                        <?php endif; ?>
+                        <th>Rating</th>
+                        <th>Komentar</th>
+                        <th>Waktu</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($recentReviews as $rev):
+                        $revStars = max(1, min(5, (int) ($rev['rating'] ?? 5)));
+                        $revComment = trim((string) ($rev['komentar'] ?? ''));
+                        $revShort = mb_strlen($revComment, 'UTF-8') > 90
+                            ? mb_substr($revComment, 0, 87, 'UTF-8') . '…'
+                            : $revComment;
+                    ?>
+                    <tr>
+                        <td><?= e($rev['nama_pengulas']) ?></td>
+                        <?php if ($storeScopeId === null): ?>
+                        <td>
+                            <a href="<?= e(app_url('admin/ulasan/ulasan.php?' . http_build_query(['toko' => (int) $rev['id_toko']]))) ?>" class="review-store-link">
+                                <?= e($rev['nama_toko']) ?>
+                            </a>
+                        </td>
+                        <?php endif; ?>
+                        <td>
+                            <span class="rating-badge" aria-label="Rating <?= $revStars ?> dari 5">
+                                <span class="rating-stars" aria-hidden="true"><?= str_repeat('★', $revStars) . str_repeat('☆', 5 - $revStars) ?></span>
+                                <span><?= $revStars ?>/5</span>
+                            </span>
+                        </td>
+                        <td><div class="review-comment-preview"><?= e($revShort) ?></div></td>
+                        <td><?= e(date('d/m/Y H:i', strtotime((string) $rev['tanggal_review']))) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$recentReviews): ?>
+                    <tr>
+                        <td colspan="<?= $storeScopeId === null ? 5 : 4 ?>" class="text-center">Belum ada ulasan pelanggan.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </main>
 
 <?php include '../app/views/layout/footer.php'; ?>

@@ -377,6 +377,23 @@ include '../../app/views/layout/sidebar.php';
                     <span class="detail-label d-block mb-1">Komentar</span>
                     <p class="mb-0"><?= nl2br(e($rev['komentar'])) ?></p>
                 </div>
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <?php if ($storeScopeId === null): ?>
+                    <a href="<?= e($buildReviewHref(['toko' => (int) $rev['id_toko'], 'page' => 1])) ?>" class="btn btn-sm btn-outline-secondary">
+                        Filter Toko Ini
+                    </a>
+                    <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['toko' => (int) $rev['id_toko']]))) ?>" class="btn btn-sm btn-outline-primary">
+                        Pesanan Toko
+                    </a>
+                    <?php else: ?>
+                    <a href="<?= e(app_url('admin/pesanan/pesanan.php')) ?>" class="btn btn-sm btn-outline-primary">
+                        Pesanan Toko
+                    </a>
+                    <?php endif; ?>
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $rev['id_toko'])) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                        Buka Etalase
+                    </a>
+                </div>
             </div>
         </div>
     </div>
