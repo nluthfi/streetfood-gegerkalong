@@ -1,5 +1,6 @@
 <?php
 require_once '../app/config/app.php';
+require_once '../app/config/security.php';
 require_admin();
 
 include '../app/views/layout/alerts.php';

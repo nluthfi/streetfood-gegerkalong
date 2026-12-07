@@ -236,7 +236,7 @@ $totalMenuCount = count($menus);
                         <i class="fa-regular fa-heart" aria-hidden="true"></i>
                         <span>Favorit</span>
                     </button>
-                    <button type="button" class="hero-fav-btn" id="shareStoreBtn" onclick="shareStore()">
+                    <button type="button" class="hero-fav-btn" id="shareStoreBtn" data-store-name="<?= e($toko['nama_toko']) ?>" onclick="shareStore()">
                         <i class="fas fa-share-nodes" aria-hidden="true"></i>
                         <span>Bagikan</span>
                     </button>
@@ -663,7 +663,7 @@ $totalMenuCount = count($menus);
     async function shareStore() {
         const btn = document.getElementById('shareStoreBtn');
         const url = window.location.origin + window.location.pathname + '?id_toko=' + STORE_ID;
-        const title = <?= json_encode((string) $toko['nama_toko'], JSON_UNESCAPED_UNICODE) ?>;
+        const title = (btn && btn.dataset && btn.dataset.storeName) || document.title || 'Street Food Gegerkalong';
         try {
             if (navigator.share) {
                 await navigator.share({ title, url });
