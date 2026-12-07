@@ -48,22 +48,68 @@ $stores = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
     : [];
 
-// Rating distribution counts (scoped to selected store if filtered)
+// Rating distribution, 30-day trend, and per-store summary
 $ratingCounts = [0 => 0, 5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
 $avgRating = null;
+$recent30Start = date('Y-m-d H:i:s', strtotime('-30 days'));
+$prev30Start = date('Y-m-d H:i:s', strtotime('-60 days'));
+
 if ($tokoFilter > 0) {
     $distStmt = $koneksi->prepare('SELECT rating, COUNT(*) AS cnt FROM review WHERE id_toko = ? GROUP BY rating');
     $distStmt->bind_param('i', $tokoFilter);
     $distStmt->execute();
     $distRows = $distStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $avgStmt = $koneksi->prepare('SELECT ROUND(AVG(rating), 2) AS avg_rating FROM review WHERE id_toko = ?');
-    $avgStmt->bind_param('i', $tokoFilter);
-    $avgStmt->execute();
-    $avgRating = $avgStmt->get_result()->fetch_assoc()['avg_rating'] ?? null;
+    $trendStmt = $koneksi->prepare(
+        'SELECT
+            ROUND(AVG(rating), 2) AS avg_rating,
+            COALESCE(SUM(CASE WHEN rating >= 4 THEN 1 ELSE 0 END), 0) AS positive_count,
+            COALESCE(SUM(CASE WHEN tanggal_review >= ? THEN 1 ELSE 0 END), 0) AS count_30d,
+            ROUND(AVG(CASE WHEN tanggal_review >= ? THEN rating END), 2) AS avg_30d,
+            ROUND(AVG(CASE WHEN tanggal_review >= ? AND tanggal_review < ? THEN rating END), 2) AS avg_prev_30d
+         FROM review WHERE id_toko = ?'
+    );
+    $trendStmt->bind_param('ssssi', $recent30Start, $recent30Start, $prev30Start, $recent30Start, $tokoFilter);
+    $trendStmt->execute();
+    $trendRow = $trendStmt->get_result()->fetch_assoc() ?: [];
 } else {
     $distRows = $koneksi->query('SELECT rating, COUNT(*) AS cnt FROM review GROUP BY rating')->fetch_all(MYSQLI_ASSOC);
-    $avgRating = $koneksi->query('SELECT ROUND(AVG(rating), 2) AS avg_rating FROM review')->fetch_assoc()['avg_rating'] ?? null;
+    $trendStmt = $koneksi->prepare(
+        'SELECT
+            ROUND(AVG(rating), 2) AS avg_rating,
+            COALESCE(SUM(CASE WHEN rating >= 4 THEN 1 ELSE 0 END), 0) AS positive_count,
+            COALESCE(SUM(CASE WHEN tanggal_review >= ? THEN 1 ELSE 0 END), 0) AS count_30d,
+            ROUND(AVG(CASE WHEN tanggal_review >= ? THEN rating END), 2) AS avg_30d,
+            ROUND(AVG(CASE WHEN tanggal_review >= ? AND tanggal_review < ? THEN rating END), 2) AS avg_prev_30d
+         FROM review'
+    );
+    $trendStmt->bind_param('ssss', $recent30Start, $recent30Start, $prev30Start, $recent30Start);
+    $trendStmt->execute();
+    $trendRow = $trendStmt->get_result()->fetch_assoc() ?: [];
+}
+$avgRating = $trendRow['avg_rating'] ?? null;
+$positiveCount = (int) ($trendRow['positive_count'] ?? 0);
+$count30d = (int) ($trendRow['count_30d'] ?? 0);
+$avg30d = isset($trendRow['avg_30d']) && $trendRow['avg_30d'] !== null ? (float) $trendRow['avg_30d'] : null;
+$avgPrev30d = isset($trendRow['avg_prev_30d']) && $trendRow['avg_prev_30d'] !== null ? (float) $trendRow['avg_prev_30d'] : null;
+$trendDelta = ($avg30d !== null && $avgPrev30d !== null) ? round($avg30d - $avgPrev30d, 2) : null;
+
+$storeRatingSummary = [];
+if ($storeScopeId === null && $tokoFilter === 0) {
+    $storeSummaryStmt = $koneksi->prepare(
+        'SELECT t.id_toko, t.nama_toko,
+                COUNT(r.id_review) AS review_count,
+                ROUND(AVG(r.rating), 2) AS avg_rating,
+                COALESCE(SUM(CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END), 0) AS positive_count,
+                COALESCE(SUM(CASE WHEN r.tanggal_review >= ? THEN 1 ELSE 0 END), 0) AS recent_count
+         FROM toko t
+         JOIN review r ON r.id_toko = t.id_toko
+         GROUP BY t.id_toko, t.nama_toko
+         ORDER BY avg_rating DESC, review_count DESC, t.nama_toko ASC'
+    );
+    $storeSummaryStmt->bind_param('s', $recent30Start);
+    $storeSummaryStmt->execute();
+    $storeRatingSummary = $storeSummaryStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 
 foreach ($distRows as $row) {
@@ -223,6 +269,54 @@ include '../../app/views/layout/sidebar.php';
             </a>
         </div>
 
+        <?php
+        $totalAllReviews = $ratingCounts[0];
+        $positivePct = $totalAllReviews > 0 ? (int) round(($positiveCount / $totalAllReviews) * 100) : null;
+        ?>
+        <div class="order-summary-strip" aria-label="Ringkasan analitik ulasan">
+            <div class="order-summary-item">
+                <span>Total Ulasan</span>
+                <strong><?= number_format($totalAllReviews) ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Rata-Rata Rating</span>
+                <strong><?= $avgRating !== null ? e(number_format((float) $avgRating, 2)) . ' / 5' : '-' ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Tren 30 Hari Terakhir</span>
+                <strong>
+                    <?php if ($avg30d !== null): ?>
+                        <?= e(number_format($avg30d, 2)) ?> ★ (<?= number_format($count30d) ?>)
+                        <?php if ($trendDelta !== null): ?>
+                        <small class="review-trend-delta <?= $trendDelta >= 0 ? 'is-up' : 'is-down' ?>">
+                            <?= ($trendDelta >= 0 ? '+' : '') . e(number_format($trendDelta, 2)) ?>
+                        </small>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        Belum ada
+                    <?php endif; ?>
+                </strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Kepuasan (≥ 4★)</span>
+                <strong><?= $positivePct !== null ? $positivePct . '% (' . number_format($positiveCount) . ')' : '-' ?></strong>
+            </div>
+        </div>
+
+        <?php if ($totalAllReviews > 0): ?>
+        <div class="review-dist-bar" aria-label="Distribusi persentase rating">
+            <?php for ($star = 5; $star >= 1; $star--):
+                $pct = (int) round(($ratingCounts[$star] / $totalAllReviews) * 100);
+            ?>
+            <a href="<?= e($buildReviewHref(['rating' => $star, 'page' => 1])) ?>" class="review-dist-item">
+                <span class="review-dist-label"><?= $star ?>★</span>
+                <span class="review-dist-track"><span class="review-dist-fill" style="width: <?= $pct ?>%"></span></span>
+                <span class="review-dist-pct"><?= $pct ?>%</span>
+            </a>
+            <?php endfor; ?>
+        </div>
+        <?php endif; ?>
+
         <div class="status-filter-tabs" role="navigation" aria-label="Filter rating ulasan">
             <a href="<?= e($buildReviewHref(['rating' => 0, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 0 ? ' active' : '' ?>">
                 <span>Semua</span>
@@ -338,6 +432,53 @@ include '../../app/views/layout/sidebar.php';
 
         <?php render_admin_pagination($page, $totalPages, static fn(int $p): string => $buildReviewHref(['page' => $p]), 'Navigasi halaman ulasan'); ?>
     </div>
+
+    <?php if ($storeRatingSummary): ?>
+    <section class="table-container mt-4" aria-label="Ringkasan rating per toko">
+        <div class="table-header">
+            <div>
+                <h4>Ringkasan Rating per Toko</h4>
+                <p>Perbandingan rata-rata rating, kepuasan ≥4★, dan ulasan 30 hari terakhir</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Toko</th>
+                        <th>Rata-Rata</th>
+                        <th>Kepuasan ≥ 4★</th>
+                        <th>Total Ulasan</th>
+                        <th>30 Hari Terakhir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($storeRatingSummary as $sr):
+                        $sCount = (int) $sr['review_count'];
+                        $sPosPct = $sCount > 0 ? (int) round(((int) $sr['positive_count'] / $sCount) * 100) : 0;
+                    ?>
+                    <tr>
+                        <td>
+                            <a href="<?= e($buildReviewHref(['toko' => (int) $sr['id_toko'], 'page' => 1])) ?>" class="review-store-link">
+                                <?= e($sr['nama_toko']) ?>
+                            </a>
+                        </td>
+                        <td>
+                            <span class="rating-badge">
+                                <i class="fa-solid fa-star" aria-hidden="true"></i>
+                                <span><?= e(number_format((float) $sr['avg_rating'], 2)) ?></span>
+                            </span>
+                        </td>
+                        <td><?= $sPosPct ?>%</td>
+                        <td><span class="usage-pill"><?= number_format($sCount) ?> ulasan</span></td>
+                        <td><?= number_format((int) $sr['recent_count']) ?> ulasan</td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
 </main>
 
 <?php foreach ($reviews as $rev):
