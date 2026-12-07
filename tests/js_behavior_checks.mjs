@@ -596,19 +596,42 @@ for (const rel of [
     });
     courierWaLink.href = '';
 
+    const refreshBar = makeElement({ id: 'ordersAutoRefreshBar' });
+    const refreshText = makeElement({ id: 'ordersAutoRefreshText' });
+    const refreshBtn = makeElement({ id: 'toggleOrdersRefreshBtn' });
+    const docListeners = {};
+    const sessStore = makeStorage();
+    const intervals = [];
+    let reloadCount = 0;
+
     const ctx = {
         URL,
         encodeURIComponent,
         setTimeout,
-        window: { location: { origin: 'https://streetfood.example' } },
+        setInterval: fn => { intervals.push(fn); return intervals.length; },
+        sessionStorage: sessStore,
+        window: {
+            location: {
+                origin: 'https://streetfood.example',
+                reload() { reloadCount += 1; },
+            },
+        },
         navigator: { clipboard: { writeText: async () => {} } },
         document: {
-            getElementById: () => null,
+            getElementById: id => ({
+                ordersAutoRefreshBar: refreshBar,
+                ordersAutoRefreshText: refreshText,
+                toggleOrdersRefreshBtn: refreshBtn,
+            }[id] || null),
+            addEventListener(type, fn) {
+                (docListeners[type] ||= []).push(fn);
+            },
             querySelectorAll(sel) {
                 if (sel === '[data-status-select]') return [statusSelect];
                 if (sel === '.courier-link-input[data-courier-path]') return [courierInput];
                 if (sel === '.btn-wa-courier[data-courier-path]') return [courierWaLink];
                 if (sel === '.btn-copy-courier') return [];
+                if (sel === '.custom-table form select, .custom-table form input') return [statusSelect, reasonInput];
                 return [];
             },
         },
@@ -619,11 +642,38 @@ for (const rel of [
     assert.equal(reasonInput.disabled, true);
     assert.equal(courierInput.value, 'https://streetfood.example/public/kurir.php?token=abcdef1234567890abcdef1234567890');
     assert.match(courierWaLink.href, /^https:\/\/wa\.me\/\?text=.*https%3A%2F%2Fstreetfood\.example%2Fpublic%2Fkurir\.php/);
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
+    assert.equal(intervals.length, 1);
 
+    intervals[0]();
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 29 dtk');
+
+    // Pause and resume via toggle button
+    refreshBtn.dispatchEvent('click');
+    assert.equal(sessStore.getItem('streetfood_orders_autorefresh_paused'), '1');
+    assert.equal(refreshText.textContent, 'Auto-refresh dijeda');
+    assert.equal(refreshBtn.textContent, 'Lanjutkan');
+    intervals[0]();
+    assert.equal(refreshText.textContent, 'Auto-refresh dijeda');
+
+    refreshBtn.dispatchEvent('click');
+    assert.equal(sessStore.getItem('streetfood_orders_autorefresh_paused'), null);
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
+
+    // Modal open pauses refresh, modal close resumes
+    (docListeners['show.bs.modal'] || []).forEach(fn => fn());
+    assert.match(refreshText.textContent, /detail terbuka/);
+    intervals[0]();
+    assert.equal(reloadCount, 0);
+    (docListeners['hidden.bs.modal'] || []).forEach(fn => fn());
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
+
+    // Editing a row field pauses auto-refresh
     statusSelect.value = 'dibatalkan';
     statusSelect.dispatchEvent('change');
     assert.equal(reasonInput.hidden, false);
     assert.equal(reasonInput.disabled, false);
+    assert.match(refreshText.textContent, /belum disimpan/);
 
     statusSelect.value = 'diproses';
     statusSelect.dispatchEvent('change');

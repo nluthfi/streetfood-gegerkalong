@@ -134,7 +134,7 @@ try {
     // Locate an available menu with its store (preferring one with delivery partners) and an out-of-store menu
     $menuRow = $db->query(
         'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
-                t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused, t.catatan_toko
+                t.nama_toko, t.lokasi, t.jam_buka, t.jam_tutup, t.is_paused, t.catatan_toko
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
          LEFT JOIN toko_mitra tm ON tm.id_toko = t.id_toko
@@ -301,14 +301,16 @@ try {
         ['csrf_token' => $trackCsrf, 'id_pesanan' => '#' . $createdOrderId, 'no_telepon' => '081234567890'],
         $anonJar
     );
+    $expectedTrackMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     e2e_true(
         $trackPost['status'] === 200
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
             && str_contains($trackPost['body'], 'toggleSelfCancelBtn')
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
+            && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
             && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
-        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, and delivery address'
+        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, Maps link, and delivery address'
     );
 
     $verifiedGetTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -1092,8 +1094,10 @@ try {
             $adminOrdersPresets['status'] === 200
                 && str_contains($adminOrdersPresets['body'], 'date-preset-links')
                 && str_contains($adminOrdersPresets['body'], 'mode=stores')
-                && str_contains($adminOrdersPresets['body'], 'href="tel:'),
-            'admin/pesanan/pesanan.php renders quick date presets, store CSV export button, and clickable phone links'
+                && str_contains($adminOrdersPresets['body'], 'href="tel:')
+                && str_contains($adminOrdersPresets['body'], 'id="ordersAutoRefreshBar"')
+                && str_contains($adminOrdersPresets['body'], 'id="toggleOrdersRefreshBtn"'),
+            'admin/pesanan/pesanan.php renders quick date presets, store CSV export button, clickable phone links, and auto-refresh bar'
         );
 
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
@@ -1165,12 +1169,47 @@ try {
         $ownerReviewsPage['status'] === 200
             && str_contains($ownerReviewsPage['body'], $revLowMarker)
             && str_contains($ownerReviewsPage['body'], $revHighMarker)
+            && str_contains($ownerReviewsPage['body'], 'Pesanan Toko')
             && str_contains($ownerReviewsPage['body'], 'export=csv')
             && (!$otherStoreRow || !str_contains($ownerReviewsPage['body'], $otherRevMarker))
             && !str_contains($ownerReviewsPage['body'], 'hapus_ulasan.php')
             && strpos($ownerReviewsPage['body'], $revLowMarker) < strpos($ownerReviewsPage['body'], $revHighMarker),
-        'store owner views own sorted reviews without delete controls or other-store reviews'
+        'store owner views own sorted reviews with store orders link and without delete controls or other-store reviews'
     );
+
+    $ownerDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    e2e_true(
+        $ownerDashReviews['status'] === 200
+            && str_contains($ownerDashReviews['body'], 'Ulasan Terbaru')
+            && str_contains($ownerDashReviews['body'], $revHighMarker)
+            && (!$otherStoreRow || !str_contains($ownerDashReviews['body'], $otherRevMarker)),
+        'store owner dashboard renders scoped Ulasan Terbaru panel'
+    );
+
+    $adminDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $adminDashReviews['status'] === 200
+            && str_contains($adminDashReviews['body'], 'Ulasan Terbaru')
+            && str_contains($adminDashReviews['body'], $revHighMarker),
+        'super-admin dashboard renders Ulasan Terbaru panel'
+    );
+
+    // Temporarily mark all menus of tested store sold out and verify catalog badge
+    $availIdsRows = $db->query('SELECT id_menu FROM menu WHERE id_toko = ' . $storeId . ' AND is_available = 1')->fetch_all(MYSQLI_ASSOC);
+    $availIds = array_map(static fn(array $r): int => (int) $r['id_menu'], $availIdsRows);
+    if ($availIds) {
+        try {
+            $db->query('UPDATE menu SET is_available = 0 WHERE id_toko = ' . $storeId);
+            $soldOutCatalog = http_request($baseUrl . '/public/index.php', null, $anonJar);
+            e2e_true(
+                $soldOutCatalog['status'] === 200 && str_contains($soldOutCatalog['body'], 'Semua menu sedang habis'),
+                'public/index.php shows sold-out store indicator when all store menus are unavailable'
+            );
+        } finally {
+            $idCsv = implode(',', $availIds);
+            $db->query("UPDATE menu SET is_available = 1 WHERE id_menu IN ({$idCsv})");
+        }
+    }
 
     $ownerReviewsCsv = http_request($baseUrl . '/admin/ulasan/ulasan.php?export=csv&sort=rating_asc', null, $ownerJar);
     e2e_true(
