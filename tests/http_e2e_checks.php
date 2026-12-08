@@ -223,6 +223,7 @@ try {
 
     $receiptRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $customerJar);
     $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
+    $expectedDeliveryMapsUrl = google_maps_search_url($deliveryAddress);
     e2e_true(
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
@@ -232,8 +233,8 @@ try {
             && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
-            && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
-        'customer session views order_success receipt with copy/print controls, Maps link, and delivery address'
+            && (!$mitraRow || (str_contains($receiptRes['body'], $deliveryAddress) && str_contains($receiptRes['body'], e((string) $expectedDeliveryMapsUrl)))),
+        'customer session views order_success receipt with copy/print controls, store & delivery Maps links, and delivery address'
     );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
@@ -292,6 +293,12 @@ try {
         'public/page_menu.php renders WhatsApp contact link and available menu count chip'
     );
 
+    $storePageAllRevRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId . '&reviews=all', null, $anonJar);
+    e2e_true(
+        $storePageAllRevRes['status'] === 200 && str_contains($storePageAllRevRes['body'], 'Ulasan Pelanggan'),
+        'public/page_menu.php?reviews=all loads reviews cleanly'
+    );
+
     $trackGet = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
     e2e_true(
         $trackGet['status'] === 200
@@ -313,8 +320,8 @@ try {
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
             && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
-            && (!$mitraRow || str_contains($trackPost['body'], $deliveryAddress)),
-        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, Maps link, and delivery address'
+            && (!$mitraRow || (str_contains($trackPost['body'], $deliveryAddress) && str_contains($trackPost['body'], e((string) $expectedDeliveryMapsUrl)))),
+        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, store & delivery Maps links, and delivery address'
     );
 
     $verifiedGetTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -618,6 +625,14 @@ try {
     );
     e2e_true($bulkOffRes['status'] === 302 && str_contains($bulkOffRes['location'], 'success=bulk_availability'), 'store owner bulk-marks menu sold out');
 
+    $soldOutDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    e2e_true(
+        $soldOutDash['status'] === 200
+            && str_contains($soldOutDash['body'], 'menu habis')
+            && str_contains($soldOutDash['body'], 'edit_menu.php?id='),
+        'dashboard highlights sold-out menu restock pill and links top-selling menus'
+    );
+
     $bulkOnRes = http_request(
         $baseUrl . '/admin/menu/bulk_availability.php',
         ['csrf_token' => $ownerMenuCsrf, 'availability' => '1', 'ids' => [(string) $menuId]],
@@ -636,6 +651,13 @@ try {
             && str_contains($ownerOrders['body'], 'Ringkasan pembayaran dan saluran pengiriman'),
         'store owner sees own store order, wait-time badge, quick Proses button, payment filter/breakdown, and customer WhatsApp deep-link'
     );
+    $adminOrdersCheck = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $adminJar);
+    e2e_true(
+        $adminOrdersCheck['status'] === 200
+            && str_contains($adminOrdersCheck['body'], 'pesanan.php?toko=' . $storeId),
+        'super-admin pesanan table links store name to store-filtered orders'
+    );
+
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
 
     // Guard against setting status='dikirim' without a delivery partner
@@ -1391,10 +1413,20 @@ try {
             'action' => 'reset_password',
             'id_user' => (string) $ownerUserId,
             'new_password' => 'resetPass999',
+            'return_role' => 'toko',
+            'return_status' => 'aktif',
+            'return_toko' => (string) $storeId,
+            'return_q' => $ownerUsername,
         ],
         $adminJar
     );
-    e2e_true($resetRes['status'] === 302 && str_contains($resetRes['location'], 'success=reset'), 'admin resets store owner password');
+    e2e_true(
+        $resetRes['status'] === 302
+            && str_contains($resetRes['location'], 'success=reset')
+            && str_contains($resetRes['location'], 'role=toko')
+            && str_contains($resetRes['location'], 'toko=' . $storeId),
+        'admin resets store owner password while preserving users filters'
+    );
 
     $ownerJar2 = $tmpDir . '/owner2.cookies';
     $owner2Login = http_request($baseUrl . '/admin/auth/login.php', null, $ownerJar2);
@@ -1408,10 +1440,32 @@ try {
 
     $deactivateRes = http_request(
         $baseUrl . '/admin/auth/proses_user.php',
-        ['csrf_token' => $usersCsrf, 'action' => 'toggle', 'id_user' => (string) $ownerUserId],
+        [
+            'csrf_token' => $usersCsrf,
+            'action' => 'toggle',
+            'id_user' => (string) $ownerUserId,
+            'return_role' => 'toko',
+            'return_toko' => (string) $storeId,
+            'return_q' => $ownerUsername,
+        ],
         $adminJar
     );
-    e2e_true($deactivateRes['status'] === 302 && str_contains($deactivateRes['location'], 'success=toggled'), 'admin deactivates store owner');
+    e2e_true(
+        $deactivateRes['status'] === 302
+            && str_contains($deactivateRes['location'], 'success=toggled')
+            && str_contains($deactivateRes['location'], 'role=toko')
+            && str_contains($deactivateRes['location'], 'toko=' . $storeId),
+        'admin deactivates store owner while preserving users filters'
+    );
+
+    $otherActiveOwnersRow = $db->query("SELECT COUNT(*) AS cnt FROM users WHERE role = 'toko' AND id_toko = {$storeId} AND is_active = 1 AND id_user <> {$ownerUserId}")->fetch_assoc();
+    if ((int) ($otherActiveOwnersRow['cnt'] ?? 0) === 0) {
+        $tokoInactiveOwner = http_request($baseUrl . '/admin/toko/toko.php?q=' . rawurlencode((string) $storeName), null, $adminJar);
+        e2e_true(
+            $tokoInactiveOwner['status'] === 200 && str_contains($tokoInactiveOwner['body'], '(nonaktif)'),
+            'admin/toko/toko.php indicates when store owner accounts are inactive'
+        );
+    }
 
     $evictedRes = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar2);
     e2e_true($evictedRes['status'] === 302 && str_contains($evictedRes['location'], 'error=inactive'), 'deactivated store owner active session is immediately evicted');
