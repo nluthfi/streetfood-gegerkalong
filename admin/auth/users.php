@@ -69,6 +69,21 @@ $hasUserFilters = $roleFilter !== '' || $statusFilter !== '' || $tokoFilter > 0 
 $stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
 $currentUserId = (int) ($_SESSION['id_user'] ?? 0);
 
+$renderUserReturnFields = static function () use ($roleFilter, $statusFilter, $tokoFilter, $keyword): void {
+    if ($roleFilter !== '') {
+        echo '<input type="hidden" name="return_role" value="' . e($roleFilter) . '">' . "\n";
+    }
+    if ($statusFilter !== '') {
+        echo '<input type="hidden" name="return_status" value="' . e($statusFilter) . '">' . "\n";
+    }
+    if ($tokoFilter > 0) {
+        echo '<input type="hidden" name="return_toko" value="' . $tokoFilter . '">' . "\n";
+    }
+    if ($keyword !== '') {
+        echo '<input type="hidden" name="return_q" value="' . e($keyword) . '">' . "\n";
+    }
+};
+
 $successMessages = [
     'created' => 'Akun pengguna baru berhasil ditambahkan.',
     'toggled' => 'Status aktif akun berhasil diperbarui.',
@@ -228,6 +243,7 @@ include '../../app/views/layout/sidebar.php';
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="action" value="toggle">
                                             <input type="hidden" name="id_user" value="<?= $uid ?>">
+                                            <?php $renderUserReturnFields(); ?>
                                             <button type="submit" class="btn btn-sm <?= $isActive ? 'btn-outline-danger' : 'btn-outline-success' ?>">
                                                 <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
                                             </button>
@@ -274,6 +290,7 @@ include '../../app/views/layout/sidebar.php';
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="reset_password">
                     <input type="hidden" name="id_user" value="<?= $uid ?>">
+                    <?php $renderUserReturnFields(); ?>
                     <label for="new_password_<?= $uid ?>" class="form-label">Password Baru</label>
                     <input type="password" id="new_password_<?= $uid ?>" name="new_password" class="form-control"
                         minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>

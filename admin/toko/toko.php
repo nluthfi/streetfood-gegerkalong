@@ -273,11 +273,29 @@ include '../../app/views/layout/sidebar.php';
                                     </a>
                                     <?php
                                     $owners = $ownerByToko[$tid] ?? [];
-                                    $ownerLabel = $owners
-                                        ? (count($owners) === 1 ? 'Akun: ' . $owners[0]['username'] : count($owners) . ' akun')
-                                        : 'Buat akun';
+                                    $activeOwners = array_values(array_filter(
+                                        $owners,
+                                        static fn(array $o): bool => (int) ($o['is_active'] ?? 0) === 1
+                                    ));
+                                    if ($owners === []) {
+                                        $ownerLabel = 'Buat akun';
+                                        $ownerPillClass = 'usage-pill';
+                                        $ownerTitle = 'Buat akun pemilik toko ini';
+                                    } elseif ($activeOwners !== []) {
+                                        $ownerLabel = count($activeOwners) === 1
+                                            ? 'Akun: ' . $activeOwners[0]['username']
+                                            : count($activeOwners) . ' akun aktif';
+                                        $ownerPillClass = 'usage-pill';
+                                        $ownerTitle = 'Kelola akun pemilik toko ini';
+                                    } else {
+                                        $ownerLabel = count($owners) === 1
+                                            ? 'Akun: ' . $owners[0]['username'] . ' (nonaktif)'
+                                            : count($owners) . ' akun (nonaktif)';
+                                        $ownerPillClass = 'usage-pill usage-pill-warn';
+                                        $ownerTitle = 'Semua akun pemilik toko ini sedang nonaktif';
+                                    }
                                     ?>
-                                    <a href="<?= e(app_url('admin/auth/users.php?toko=' . $tid)) ?>" class="usage-pill" title="Kelola akun pemilik toko ini">
+                                    <a href="<?= e(app_url('admin/auth/users.php?toko=' . $tid)) ?>" class="<?= e($ownerPillClass) ?>" title="<?= e($ownerTitle) ?>">
                                         <?= e($ownerLabel) ?>
                                     </a>
                                 </div>

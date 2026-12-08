@@ -6,6 +6,28 @@ require '../../app/config/database.php';
 
 $action = post_text('action', 20);
 
+$redirectUsers = static function (array $flash): never {
+    $query = $flash;
+    $returnRole = trim((string) ($_POST['return_role'] ?? ''));
+    if (in_array($returnRole, ['admin', 'toko'], true)) {
+        $query['role'] = $returnRole;
+    }
+    $returnStatus = trim((string) ($_POST['return_status'] ?? ''));
+    if (in_array($returnStatus, ['aktif', 'nonaktif'], true)) {
+        $query['status'] = $returnStatus;
+    }
+    $returnToko = filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT);
+    if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
+        $query['toko'] = $returnToko;
+    }
+    $returnQ = post_text('return_q', 100, false);
+    if ($returnQ !== '') {
+        $query['q'] = $returnQ;
+    }
+    header('Location: users.php?' . http_build_query($query));
+    exit;
+};
+
 if ($action === 'create') {
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
@@ -49,13 +71,11 @@ if ($action === 'toggle') {
     try {
         $targetId = post_int('id_user');
     } catch (InvalidArgumentException) {
-        header('Location: users.php?error=notfound');
-        exit;
+        $redirectUsers(['error' => 'notfound']);
     }
 
     if ($targetId === (int) ($_SESSION['id_user'] ?? 0)) {
-        header('Location: users.php?error=self');
-        exit;
+        $redirectUsers(['error' => 'self']);
     }
 
     $stmt = $koneksi->prepare('SELECT id_user, role, is_active FROM users WHERE id_user = ? LIMIT 1');
@@ -63,8 +83,7 @@ if ($action === 'toggle') {
     $stmt->execute();
     $user = $stmt->get_result()->fetch_assoc();
     if (!$user) {
-        header('Location: users.php?error=notfound');
-        exit;
+        $redirectUsers(['error' => 'notfound']);
     }
 
     $nextActive = (int) $user['is_active'] === 1 ? 0 : 1;
@@ -73,8 +92,7 @@ if ($action === 'toggle') {
         $cntStmt->bind_param('i', $targetId);
         $cntStmt->execute();
         if ((int) ($cntStmt->get_result()->fetch_assoc()['cnt'] ?? 0) < 1) {
-            header('Location: users.php?error=last_admin');
-            exit;
+            $redirectUsers(['error' => 'last_admin']);
         }
     }
 
@@ -82,35 +100,30 @@ if ($action === 'toggle') {
     $upd->bind_param('ii', $nextActive, $targetId);
     $upd->execute();
 
-    header('Location: users.php?success=toggled');
-    exit;
+    $redirectUsers(['success' => 'toggled']);
 }
 
 if ($action === 'reset_password') {
     try {
         $targetId = post_int('id_user');
     } catch (InvalidArgumentException) {
-        header('Location: users.php?error=notfound');
-        exit;
+        $redirectUsers(['error' => 'notfound']);
     }
 
     if ($targetId === (int) ($_SESSION['id_user'] ?? 0)) {
-        header('Location: users.php?error=self_reset');
-        exit;
+        $redirectUsers(['error' => 'self_reset']);
     }
 
     $newPassword = (string) ($_POST['new_password'] ?? '');
     if (validate_password_rules($newPassword) !== null) {
-        header('Location: users.php?error=password');
-        exit;
+        $redirectUsers(['error' => 'password']);
     }
 
     $stmt = $koneksi->prepare('SELECT id_user FROM users WHERE id_user = ? LIMIT 1');
     $stmt->bind_param('i', $targetId);
     $stmt->execute();
     if (!$stmt->get_result()->fetch_assoc()) {
-        header('Location: users.php?error=notfound');
-        exit;
+        $redirectUsers(['error' => 'notfound']);
     }
 
     $hash = password_hash($newPassword, PASSWORD_DEFAULT);
@@ -118,9 +131,7 @@ if ($action === 'reset_password') {
     $upd->bind_param('si', $hash, $targetId);
     $upd->execute();
 
-    header('Location: users.php?success=reset');
-    exit;
+    $redirectUsers(['success' => 'reset']);
 }
 
-header('Location: users.php?error=notfound');
-exit;
+$redirectUsers(['error' => 'notfound']);
