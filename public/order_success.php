@@ -54,7 +54,7 @@ $storeWaUrl = whatsapp_url(
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Pesanan #<?= (int)$order['id_pesanan'] ?> - <?= e($order['nama_toko']) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261207b">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261208a">
     <style>
         .success-wrap{max-width:640px;margin:48px auto;padding:0 20px}
         .success-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 12px 36px rgba(0,0,0,.25)}

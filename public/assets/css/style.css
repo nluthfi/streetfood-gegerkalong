@@ -3717,3 +3717,12 @@ body {
     line-height: 1.3;
     white-space: nowrap;
 }
+
+a.meta-item.rating-item:hover {
+    text-decoration: underline !important;
+    opacity: 0.9;
+}
+
+.order-modal-actions form {
+    display: inline-flex;
+}
