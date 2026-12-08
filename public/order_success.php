@@ -125,10 +125,17 @@ $storeWaUrl = whatsapp_url(
                 <span>Pengiriman / Mitra</span>
                 <strong><?= e(!empty($order['nama_mitra']) ? $order['nama_mitra'] : 'Ambil Langsung / Pesan di Tempat') ?></strong>
             </div>
-            <?php if (!empty($order['alamat_pengiriman'])): ?>
+            <?php if (!empty($order['alamat_pengiriman'])):
+                $deliveryMapsUrl = google_maps_search_url($order['alamat_pengiriman']);
+            ?>
             <div class="success-row">
                 <span>Alamat Pengantaran</span>
-                <span><?= e($order['alamat_pengiriman']) ?></span>
+                <span class="courier-contact-group">
+                    <span><?= e($order['alamat_pengiriman']) ?></span>
+                    <?php if ($deliveryMapsUrl !== null): ?>
+                    <a class="courier-map-link" href="<?= e($deliveryMapsUrl) ?>" target="_blank" rel="noopener">Buka Maps</a>
+                    <?php endif; ?>
+                </span>
             </div>
             <?php endif; ?>
             <?php if (!empty($order['lokasi_toko'])):
