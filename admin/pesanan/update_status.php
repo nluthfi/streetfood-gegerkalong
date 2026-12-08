@@ -31,6 +31,45 @@ try {
         assert_existing_ids($koneksi, 'mitra', 'id_mitra', [$idMitra], 'Mitra');
     }
 
+    $returnStatus = post_text('return_status', 20, false);
+    $returnToko = current_user_store_id() === null ? filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT) : false;
+    $returnMitra = post_text('return_mitra', 20, false);
+    $returnBayar = post_text('return_bayar', 20, false);
+    $returnQ = post_text('return_q', 100, false);
+    $returnDari = validate_date_ymd(post_text('return_dari', 20, false));
+    $returnSampai = validate_date_ymd(post_text('return_sampai', 20, false));
+    $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
+    $returnQuery = [];
+    if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
+        $returnQuery['toko'] = $returnToko;
+    }
+    if (in_array($returnStatus, $allowedStatuses, true)) {
+        $returnQuery['status'] = $returnStatus;
+    }
+    if (in_array($returnMitra, ['direct', 'courier'], true) || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
+        $returnQuery['mitra'] = $returnMitra;
+    }
+    if ($returnBayar === 'none' || ($returnBayar !== '' && ctype_digit($returnBayar) && (int) $returnBayar > 0)) {
+        $returnQuery['bayar'] = $returnBayar;
+    }
+    if ($returnQ !== '') {
+        $returnQuery['q'] = $returnQ;
+    }
+    if ($returnDari !== '') {
+        $returnQuery['dari'] = $returnDari;
+    }
+    if ($returnSampai !== '') {
+        $returnQuery['sampai'] = $returnSampai;
+    }
+    if ($returnPage !== false && $returnPage !== null && $returnPage >= 2) {
+        $returnQuery['page'] = $returnPage;
+    }
+
+    if ($status === 'dikirim' && $idMitra === null) {
+        header('Location: pesanan.php?' . http_build_query(array_merge(['error' => 'courier_required'], $returnQuery)));
+        exit;
+    }
+
     // Rotate token whenever courier changes or is newly assigned; clear when switched to self-pickup
     if ($idMitra === null) {
         $nextToken = null;
@@ -53,41 +92,7 @@ try {
     $stmt->bind_param('sissii', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id);
     $stmt->execute();
 
-    $returnStatus = post_text('return_status', 20, false);
-    $returnToko = current_user_store_id() === null ? filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT) : false;
-    $returnMitra = post_text('return_mitra', 20, false);
-    $returnBayar = post_text('return_bayar', 20, false);
-    $returnQ = post_text('return_q', 100, false);
-    $returnDari = validate_date_ymd(post_text('return_dari', 20, false));
-    $returnSampai = validate_date_ymd(post_text('return_sampai', 20, false));
-    $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
-    $query = ['success' => 'status'];
-    if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
-        $query['toko'] = $returnToko;
-    }
-    if (in_array($returnStatus, $allowedStatuses, true)) {
-        $query['status'] = $returnStatus;
-    }
-    if (in_array($returnMitra, ['direct', 'courier'], true) || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
-        $query['mitra'] = $returnMitra;
-    }
-    if ($returnBayar === 'none' || ($returnBayar !== '' && ctype_digit($returnBayar) && (int) $returnBayar > 0)) {
-        $query['bayar'] = $returnBayar;
-    }
-    if ($returnQ !== '') {
-        $query['q'] = $returnQ;
-    }
-    if ($returnDari !== '') {
-        $query['dari'] = $returnDari;
-    }
-    if ($returnSampai !== '') {
-        $query['sampai'] = $returnSampai;
-    }
-    if ($returnPage !== false && $returnPage !== null && $returnPage >= 2) {
-        $query['page'] = $returnPage;
-    }
-
-    header('Location: pesanan.php?' . http_build_query($query));
+    header('Location: pesanan.php?' . http_build_query(array_merge(['success' => 'status'], $returnQuery)));
     exit;
 } catch (Throwable $e) {
     admin_error($e, 'Status pesanan gagal diperbarui.');

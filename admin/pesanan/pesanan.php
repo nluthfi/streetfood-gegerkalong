@@ -125,6 +125,9 @@ $statusLabels = [
 $successMessages = [
     'status' => 'Status pesanan berhasil diperbarui.',
 ];
+$errorMessages = [
+    'courier_required' => 'Pilih mitra pengiriman terlebih dahulu sebelum mengubah status menjadi Dikirim.',
+];
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
 $exportItemsHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'items']));
@@ -148,7 +151,7 @@ include '../../app/views/layout/sidebar.php';
 <main class="main-content">
     <div class="mb-4"><h2 class="fw-bold">STREET FOOD</h2></div>
 
-    <?php render_admin_alerts($successMessages); ?>
+    <?php render_admin_alerts($successMessages, $errorMessages); ?>
 
     <div class="table-container">
         <div class="table-header">
