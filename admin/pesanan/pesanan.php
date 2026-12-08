@@ -145,6 +145,47 @@ $paymentSummary = fetch_order_payment_summary($koneksi, $filters);
 $channelSummary = fetch_order_channel_summary($koneksi, $filters);
 $pageTitle = ($statusCounts['baru'] > 0 ? '(' . (int) $statusCounts['baru'] . ' Baru) ' : '') . 'Pesanan – Street Food';
 
+$renderOrderReturnFields = static function () use (
+    $statusFilter,
+    $storeScopeId,
+    $tokoFilter,
+    $mitraFilter,
+    $bayarFilter,
+    $keyword,
+    $dateFrom,
+    $dateTo,
+    $page
+): void {
+    echo '<input type="hidden" name="return_status" value="' . e($statusFilter) . '">' . "\n";
+    if ($storeScopeId === null && $tokoFilter > 0) {
+        echo '<input type="hidden" name="return_toko" value="' . $tokoFilter . '">' . "\n";
+    }
+    if ($mitraFilter !== '') {
+        echo '<input type="hidden" name="return_mitra" value="' . e($mitraFilter) . '">' . "\n";
+    }
+    if ($bayarFilter !== '') {
+        echo '<input type="hidden" name="return_bayar" value="' . e($bayarFilter) . '">' . "\n";
+    }
+    echo '<input type="hidden" name="return_q" value="' . e($keyword) . '">' . "\n";
+    echo '<input type="hidden" name="return_dari" value="' . e($dateFrom) . '">' . "\n";
+    echo '<input type="hidden" name="return_sampai" value="' . e($dateTo) . '">' . "\n";
+    echo '<input type="hidden" name="return_page" value="' . $page . '">' . "\n";
+};
+
+$renderQuickStatusBtn = static function (array $orderRow, bool $alignStart = true): void {
+    $align = $alignStart ? ' align-self-start' : '';
+    if ($orderRow['status'] === 'baru') {
+        echo '<button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold' . $align . '">'
+            . '<i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses</button>';
+    } elseif ($orderRow['status'] === 'diproses' && !empty($orderRow['id_mitra'])) {
+        echo '<button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold' . $align . '">'
+            . '<i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim Pesanan</button>';
+    } elseif (in_array($orderRow['status'], ['diproses', 'dikirim'], true)) {
+        echo '<button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold' . $align . '">'
+            . '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai</button>';
+    }
+};
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -417,33 +458,8 @@ include '../../app/views/layout/sidebar.php';
                                     <form action="update_status.php" method="POST" class="d-flex flex-column gap-1">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $oid ?>">
-                                        <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
-                                        <?php if ($storeScopeId === null && $tokoFilter > 0): ?>
-                                        <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
-                                        <?php endif; ?>
-                                        <?php if ($mitraFilter !== ''): ?>
-                                        <input type="hidden" name="return_mitra" value="<?= e($mitraFilter) ?>">
-                                        <?php endif; ?>
-                                        <?php if ($bayarFilter !== ''): ?>
-                                        <input type="hidden" name="return_bayar" value="<?= e($bayarFilter) ?>">
-                                        <?php endif; ?>
-                                        <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
-                                        <input type="hidden" name="return_dari" value="<?= e($dateFrom) ?>">
-                                        <input type="hidden" name="return_sampai" value="<?= e($dateTo) ?>">
-                                        <input type="hidden" name="return_page" value="<?= $page ?>">
-                                        <?php if ($order['status'] === 'baru'): ?>
-                                        <button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold align-self-start">
-                                            <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses
-                                        </button>
-                                        <?php elseif ($order['status'] === 'diproses' && !empty($order['id_mitra'])): ?>
-                                        <button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold align-self-start">
-                                            <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim Pesanan
-                                        </button>
-                                        <?php elseif (in_array($order['status'], ['diproses', 'dikirim'], true)): ?>
-                                        <button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold align-self-start">
-                                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai
-                                        </button>
-                                        <?php endif; ?>
+                                        <?php $renderOrderReturnFields(); ?>
+                                        <?php $renderQuickStatusBtn($order, true); ?>
                                         <div class="d-flex gap-1">
                                             <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
                                                 <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
@@ -555,8 +571,17 @@ include '../../app/views/layout/sidebar.php';
                 </div>
                 <p class="mt-3 mb-1"><strong>Pembayaran:</strong> <?= e($order['metode_pembayaran'] ?: '-') ?></p>
                 <p class="mb-1"><strong>Mitra Pengiriman:</strong> <?= e($order['nama_mitra'] ?: 'Ambil Langsung / Pesan di Tempat') ?></p>
-                <?php if (!empty($order['alamat_pengiriman'])): ?>
-                <p class="mb-1"><strong>Alamat Pengantaran:</strong> <?= e($order['alamat_pengiriman']) ?></p>
+                <?php if (!empty($order['alamat_pengiriman'])):
+                    $orderMapsUrl = google_maps_search_url($order['alamat_pengiriman']);
+                ?>
+                <p class="mb-1">
+                    <strong>Alamat Pengantaran:</strong> <?= e($order['alamat_pengiriman']) ?>
+                    <?php if ($orderMapsUrl !== null): ?>
+                    <a href="<?= e($orderMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">
+                        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Maps
+                    </a>
+                    <?php endif; ?>
+                </p>
                 <?php endif; ?>
                 <p class="mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
                 <?php
@@ -566,6 +591,16 @@ include '../../app/views/layout/sidebar.php';
                 );
                 ?>
                 <div class="d-flex gap-2 flex-wrap mt-3 order-modal-actions">
+                    <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)): ?>
+                    <form action="update_status.php" method="POST" style="display:inline">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id" value="<?= $oid ?>">
+                        <input type="hidden" name="status" value="<?= e($order['status']) ?>">
+                        <input type="hidden" name="id_mitra" value="<?= !empty($order['id_mitra']) ? (int) $order['id_mitra'] : '' ?>">
+                        <?php $renderOrderReturnFields(); ?>
+                        <?php $renderQuickStatusBtn($order, false); ?>
+                    </form>
+                    <?php endif; ?>
                     <?php if ($customerWaUrl !== null): ?>
                     <a href="<?= e($customerWaUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-whatsapp">
                         <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Pelanggan (WA)
