@@ -400,7 +400,15 @@ include '../../app/views/layout/sidebar.php';
                     ?>
                         <tr>
                             <td>#<?= $oid ?></td>
-                            <td><?= e($order['nama_toko']) ?></td>
+                            <td>
+                                <?php if ($storeScopeId === null):
+                                    $storeFilterHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['toko' => (int) $order['id_toko']]));
+                                ?>
+                                <a href="<?= e($storeFilterHref) ?>" class="review-store-link" title="Filter pesanan toko ini"><?= e($order['nama_toko']) ?></a>
+                                <?php else: ?>
+                                <?= e($order['nama_toko']) ?>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <?= e($order['nama_pemesan']) ?><br>
                                 <?php $rowTelUrl = tel_url($order['no_telepon'] ?? null); ?>
@@ -435,7 +443,12 @@ include '../../app/views/layout/sidebar.php';
                                 <small class="text-muted order-items-preview"><?= e($itemPreview) ?></small>
                                 <?php endif; ?>
                             </td>
-                            <td>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></td>
+                            <td>
+                                <div>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></div>
+                                <?php if (!empty($order['metode_pembayaran'])): ?>
+                                <small class="text-muted"><?= e($order['metode_pembayaran']) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <div class="d-flex flex-column gap-2">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
