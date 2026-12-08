@@ -222,6 +222,7 @@ try {
     $createdOrderId = (int) $om[1];
 
     $receiptRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $customerJar);
+    $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     e2e_true(
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
@@ -230,8 +231,9 @@ try {
             && str_contains($receiptRes['body'], 'printReceiptBtn')
             && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
+            && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
             && (!$mitraRow || str_contains($receiptRes['body'], $deliveryAddress)),
-        'customer session views order_success receipt with copy/print controls and delivery address'
+        'customer session views order_success receipt with copy/print controls, Maps link, and delivery address'
     );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
@@ -284,8 +286,10 @@ try {
 
     $storePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
     e2e_true(
-        $storePageRes['status'] === 200 && str_contains($storePageRes['body'], 'hero-wa-link'),
-        'public/page_menu.php renders WhatsApp contact link on store page'
+        $storePageRes['status'] === 200
+            && str_contains($storePageRes['body'], 'hero-wa-link')
+            && str_contains($storePageRes['body'], 'Tersedia Saja ('),
+        'public/page_menu.php renders WhatsApp contact link and available menu count chip'
     );
 
     $trackGet = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
@@ -317,8 +321,9 @@ try {
     e2e_true(
         $verifiedGetTrack['status'] === 200
             && str_contains($verifiedGetTrack['body'], 'Pesanan #' . $createdOrderId)
-            && str_contains($verifiedGetTrack['body'], 'Menunggu Konfirmasi'),
-        'phone-verified POST lookup persists order in session for subsequent GET auto-refresh'
+            && str_contains($verifiedGetTrack['body'], 'Menunggu Konfirmasi')
+            && str_contains($verifiedGetTrack['body'], 'href="cek_pesanan.php?id=' . $createdOrderId . '" class="track-btn-secondary"'),
+        'phone-verified POST lookup persists order in session and renders GET refresh button'
     );
 
     // Customer self-cancels unconfirmed 'baru' order, then restore to 'baru' for admin workflow checks
@@ -371,8 +376,23 @@ try {
     e2e_true(
         $adminStoresList['status'] === 200
             && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
+            && str_contains($adminStoresList['body'], 'admin/auth/users.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'https://wa.me/'),
-        'admin/toko/toko.php renders quick link to store orders and store WhatsApp contact'
+        'admin/toko/toko.php renders quick link to store orders, owner account management, and WhatsApp contact'
+    );
+
+    $adminKategoriPage = http_request($baseUrl . '/admin/kategori/kategori.php', null, $adminJar);
+    e2e_true(
+        $adminKategoriPage['status'] === 200 && str_contains($adminKategoriPage['body'], 'admin/menu/menu.php?kategori='),
+        'admin/kategori/kategori.php links category menu count pills to filtered menu list'
+    );
+
+    $adminBayarPage = http_request($baseUrl . '/admin/bayar/bayar.php', null, $adminJar);
+    e2e_true(
+        $adminBayarPage['status'] === 200
+            && str_contains($adminBayarPage['body'], 'Pesanan &amp; Omzet')
+            && (!$metodeRow || str_contains($adminBayarPage['body'], 'admin/pesanan/pesanan.php?bayar=' . (int) $metodeRow['id_metode'])),
+        'admin/bayar/bayar.php renders payment transaction & revenue summary links'
     );
 
     $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
@@ -617,6 +637,31 @@ try {
         'store owner sees own store order, wait-time badge, quick Proses button, payment filter/breakdown, and customer WhatsApp deep-link'
     );
     $orderCsrf = extract_csrf($ownerOrders['body'], 'admin/pesanan/pesanan.php');
+
+    // Guard against setting status='dikirim' without a delivery partner
+    $missingCourierRes = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => $orderCsrf,
+            'id' => (string) $createdOrderId,
+            'status' => 'dikirim',
+            'id_mitra' => '',
+            'return_bayar' => $metodeRow ? (string) $metodeRow['id_metode'] : 'none',
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $missingCourierRes['status'] === 302
+            && str_contains($missingCourierRes['location'], 'error=courier_required'),
+        'update_status rejects dikirim status without courier and redirects with error=courier_required'
+    );
+    $courierErrPage = http_request($baseUrl . '/admin/pesanan/' . $missingCourierRes['location'], null, $ownerJar);
+    e2e_true(
+        $courierErrPage['status'] === 200
+            && str_contains($courierErrPage['body'], 'Pilih mitra pengiriman terlebih dahulu')
+            && str_contains($courierErrPage['body'], 'order-modal-actions'),
+        'admin/pesanan/pesanan.php displays courier_required alert and modal quick-action bar'
+    );
 
     // Quick 1-click Terima & Proses transitions baru -> diproses and preserves return_bayar
     $bayarReturnVal = $metodeRow ? (string) $metodeRow['id_metode'] : 'none';
@@ -1286,7 +1331,21 @@ try {
         'super-admin deletes review and preserves active sort in redirect'
     );
 
-    // 4. Admin password reset + live is_active = 0 eviction of active session
+    // 4. Admin password reset + live is_active = 0 eviction of active session + user filters
+    $usersFiltered = http_request(
+        $baseUrl . '/admin/auth/users.php?role=toko&status=aktif&toko=' . $storeId . '&q=' . rawurlencode($ownerUsername),
+        null,
+        $adminJar
+    );
+    e2e_true(
+        $usersFiltered['status'] === 200
+            && str_contains($usersFiltered['body'], 'Daftar Akun (1)')
+            && str_contains($usersFiltered['body'], '<strong>' . e($ownerUsername) . '</strong>')
+            && !str_contains($usersFiltered['body'], '<strong>' . e($adminUsername) . '</strong>')
+            && str_contains($usersFiltered['body'], 'value="' . $storeId . '" selected'),
+        'admin/auth/users.php filters accounts by role/status/toko/query and preselects store in add form'
+    );
+
     $usersPage = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
     e2e_true($usersPage['status'] === 200, 'admin loads users.php');
     $usersCsrf = extract_csrf($usersPage['body'], 'admin/auth/users.php');

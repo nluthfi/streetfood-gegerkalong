@@ -932,6 +932,49 @@ for (const rel of [
     assert.equal(sharedClipboardUrl, 'https://example.test/public/page_menu.php?id_toko=2');
     assert.equal(shareBtnLabel.textContent, 'Tersalin!');
 
+    // 7c. Reorder #cart hash opens drawer even when all saved items are sold out so #cartSyncNotice is visible
+    const emptySyncOverlay = makeElement({ id: 'cartOverlay' });
+    const emptySyncDrawer = makeElement({ id: 'cartDrawer' });
+    const emptySyncNotice = makeElement({ id: 'cartSyncNotice', hidden: true });
+    const soldOutOnlyItem = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '99', nama: 'Habis', title: 'habis', search: 'habis', rasa: '', katId: '1', harga: '15000', foto: '', available: '0', terlaris: '0', sold: '0', order: '0' },
+    });
+    const emptySyncIds = {
+        ...pageMenuIds,
+        cartOverlay: emptySyncOverlay,
+        cartDrawer: emptySyncDrawer,
+        cartSyncNotice: emptySyncNotice,
+        cartItemsList: makeElement({ id: 'cartItemsList' }),
+        'qty-99': makeElement({ id: 'qty-99' }),
+    };
+    const emptySyncCtx = vm.createContext({
+        localStorage: makeStorage({
+            streetfood_cart_toko_2: JSON.stringify({
+                '99': { nama: 'Habis', harga: 15000, foto: '', qty: 2 },
+            }),
+        }),
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { origin: 'https://example.test', pathname: '/public/page_menu.php', hash: '#cart' },
+            history: { replaceState() {} },
+            addEventListener() {},
+        },
+        document: {
+            getElementById: id => emptySyncIds[id] || null,
+            querySelector: sel => (sel === '.menu-item[data-id="99"]' ? soldOutOnlyItem : null),
+            querySelectorAll: sel => (sel === '.menu-item' ? [soldOutOnlyItem] : []),
+            addEventListener() {},
+        },
+    });
+    vm.runInContext(pageMenuRaw, emptySyncCtx);
+    assert.equal(emptySyncOverlay.classList.contains('show'), true);
+    assert.equal(emptySyncDrawer.classList.contains('show'), true);
+    assert.equal(emptySyncNotice.hidden, false);
+    assert.match(emptySyncNotice.textContent, /1 menu sudah tidak tersedia/);
+
     clearBtn.dispatchEvent('click');
     assert.equal(storage.getItem('streetfood_recent_orders'), null);
     assert.equal(box.hidden, true);

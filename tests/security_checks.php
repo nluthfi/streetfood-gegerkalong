@@ -328,4 +328,8 @@ check_true(
     'render_admin_pagination renders escaped links and marks active page'
 );
 
+check_true(csv_safe_cell("=SUM(A1)\n+1") === "'=SUM(A1) +1", 'csv_safe_cell neutralizes formula prefixes and newlines');
+check_true(csv_safe_cell('Bakso Biasa') === 'Bakso Biasa', 'csv_safe_cell leaves normal values intact');
+check_true(function_exists('output_csv_download'), 'output_csv_download helper is defined');
+
 echo "All security and validation checks passed.\n";
