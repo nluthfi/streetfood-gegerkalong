@@ -137,14 +137,17 @@ $revSummaryStmt->execute();
 $revSummary = $revSummaryStmt->get_result()->fetch_assoc();
 $totalReviews = (int) ($revSummary['total_reviews'] ?? 0);
 
+$showAllReviews = ($_GET['reviews'] ?? '') === 'all';
+$reviewLimit = $showAllReviews ? 500 : 100;
+
 $reviews = [];
 $stmtRev = $koneksi->prepare(
     'SELECT * FROM review
      WHERE id_toko = ?
      ORDER BY tanggal_review DESC, id_review DESC
-     LIMIT 100'
+     LIMIT ?'
 );
-$stmtRev->bind_param('i', $id_toko);
+$stmtRev->bind_param('ii', $id_toko, $reviewLimit);
 $stmtRev->execute();
 $r = $stmtRev->get_result();
 if ($r) {
@@ -552,7 +555,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             <?php foreach ($reviews as $idx => $rv):
                 $starCount = max(0, min(5, (int) ($rv['rating'] ?? 0)));
             ?>
-            <div class="review-card<?= $idx >= 5 ? ' is-hidden-review' : '' ?>" data-rating="<?= $starCount ?>" data-order="<?= $idx ?>">
+            <div class="review-card<?= (!$showAllReviews && $idx >= 5) ? ' is-hidden-review' : '' ?>" data-rating="<?= $starCount ?>" data-order="<?= $idx ?>">
                 <div class="review-top">
                     <div class="review-avatar"><?= e(mb_strtoupper(mb_substr((string) $rv['nama_pengulas'], 0, 1, 'UTF-8'), 'UTF-8')) ?></div>
                     <div>
@@ -571,9 +574,17 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                 Tidak ada ulasan dengan rating tersebut
             </div>
             <?php if (count($reviews) > 5): ?>
-            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()">
-                Lihat <?= count($reviews) - 5 ?> ulasan lainnya
+            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1"' : '' ?>>
+                <?= $showAllReviews ? 'Sembunyikan ulasan' : 'Lihat ' . (count($reviews) - 5) . ' ulasan lainnya' ?>
             </button>
+            <?php endif; ?>
+            <?php if (!$showAllReviews && $totalReviews > count($reviews)):
+                $allReviewsArgs = array_merge($_GET, ['id_toko' => $id_toko, 'reviews' => 'all']);
+            ?>
+            <div class="reviews-older-note">
+                Menampilkan <?= number_format(count($reviews)) ?> ulasan terbaru dari <?= number_format($totalReviews) ?> ulasan ·
+                <a href="<?= e('page_menu.php?' . http_build_query($allReviewsArgs) . '#reviewsList') ?>" id="loadAllReviewsLink">Muat semua ulasan</a>
+            </div>
             <?php endif; ?>
             <?php endif; ?>
         </div>
@@ -883,6 +894,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (menuState.terlaris) params.set('terlaris', '1');
         if (menuState.tersedia) params.set('tersedia', '1');
         if (menuState.sort) params.set('sort', menuState.sort);
+        if (new URLSearchParams(window.location.search).get('reviews') === 'all') params.set('reviews', 'all');
         const newUrl = window.location.pathname + '?' + params.toString() + window.location.hash;
         window.history.replaceState(null, '', newUrl);
     }
