@@ -85,6 +85,7 @@ $menuCounts = [];
 $orderCounts = [];
 $mitraByToko = [];
 $metodeByToko = [];
+$ownerByToko = [];
 if ($toko) {
     $tokoIds = array_map(static fn(array $t): int => (int) $t['id_toko'], $toko);
     $placeholders = implode(',', array_fill(0, count($tokoIds), '?'));
@@ -128,6 +129,18 @@ if ($toko) {
     $metodeStmt->execute();
     foreach ($metodeStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $metodeByToko[(int) $row['id_toko']][] = $row['metode_pembayaran'];
+    }
+
+    $ownerStmt = $koneksi->prepare(
+        "SELECT id_toko, username, is_active
+         FROM users
+         WHERE role = 'toko' AND id_toko IN ($placeholders)
+         ORDER BY is_active DESC, id_user ASC"
+    );
+    $ownerStmt->bind_param($idTypes, ...$tokoIds);
+    $ownerStmt->execute();
+    foreach ($ownerStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $ownerByToko[(int) $row['id_toko']][] = $row;
     }
 }
 
@@ -257,6 +270,15 @@ include '../../app/views/layout/sidebar.php';
                                     </a>
                                     <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat pesanan toko ini">
                                         <?= number_format($orderCount) ?> pesanan
+                                    </a>
+                                    <?php
+                                    $owners = $ownerByToko[$tid] ?? [];
+                                    $ownerLabel = $owners
+                                        ? (count($owners) === 1 ? 'Akun: ' . $owners[0]['username'] : count($owners) . ' akun')
+                                        : 'Buat akun';
+                                    ?>
+                                    <a href="<?= e(app_url('admin/auth/users.php?toko=' . $tid)) ?>" class="usage-pill" title="Kelola akun pemilik toko ini">
+                                        <?= e($ownerLabel) ?>
                                     </a>
                                 </div>
                             </td>

@@ -4,12 +4,67 @@ require_admin(['admin']);
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
 
-$users = $koneksi->query(
-    'SELECT u.id_user, u.username, u.role, u.id_toko, u.is_active, t.nama_toko
+$roleFilter = trim((string) ($_GET['role'] ?? ''));
+if (!in_array($roleFilter, ['admin', 'toko'], true)) {
+    $roleFilter = '';
+}
+$statusFilter = trim((string) ($_GET['status'] ?? ''));
+if (!in_array($statusFilter, ['aktif', 'nonaktif'], true)) {
+    $statusFilter = '';
+}
+$tokoFilter = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
+if ($tokoFilter === false || $tokoFilter === null || $tokoFilter < 1) {
+    $tokoFilter = 0;
+}
+$keyword = trim((string) ($_GET['q'] ?? ''));
+
+$where = [];
+$params = [];
+$types = '';
+if ($roleFilter !== '') {
+    $where[] = 'u.role = ?';
+    $params[] = $roleFilter;
+    $types .= 's';
+}
+if ($statusFilter === 'aktif') {
+    $where[] = 'u.is_active = 1';
+} elseif ($statusFilter === 'nonaktif') {
+    $where[] = 'u.is_active = 0';
+}
+if ($tokoFilter > 0) {
+    $where[] = 'u.id_toko = ?';
+    $params[] = $tokoFilter;
+    $types .= 'i';
+}
+if ($keyword !== '') {
+    $like = "%{$keyword}%";
+    $where[] = '(u.username LIKE ? OR t.nama_toko LIKE ?)';
+    $params[] = $like;
+    $params[] = $like;
+    $types .= 'ss';
+}
+$whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+$userStmt = $koneksi->prepare(
+    "SELECT u.id_user, u.username, u.role, u.id_toko, u.is_active, t.nama_toko
      FROM users u
      LEFT JOIN toko t ON t.id_toko = u.id_toko
-     ORDER BY u.id_user ASC'
-)->fetch_all(MYSQLI_ASSOC);
+     $whereSql
+     ORDER BY u.id_user ASC"
+);
+if ($params) {
+    $userStmt->bind_param($types, ...$params);
+}
+$userStmt->execute();
+$users = $userStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$userStats = $koneksi->query(
+    "SELECT COUNT(*) AS total_cnt,
+            COALESCE(SUM(CASE WHEN role = 'admin' AND is_active = 1 THEN 1 ELSE 0 END), 0) AS active_admin_cnt,
+            COALESCE(SUM(CASE WHEN role = 'toko' AND is_active = 1 THEN 1 ELSE 0 END), 0) AS active_toko_cnt
+     FROM users"
+)->fetch_assoc() ?: [];
+$hasUserFilters = $roleFilter !== '' || $statusFilter !== '' || $tokoFilter > 0 || $keyword !== '';
 
 $stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
 $currentUserId = (int) ($_SESSION['id_user'] ?? 0);
@@ -79,8 +134,10 @@ include '../../app/views/layout/sidebar.php';
                         <label for="id_toko" class="form-label">Toko Terhubung</label>
                         <select id="id_toko" name="id_toko" class="form-select" required>
                             <option value="">-- Pilih Toko --</option>
-                            <?php foreach ($stores as $store): ?>
-                            <option value="<?= (int) $store['id_toko'] ?>">
+                            <?php foreach ($stores as $store):
+                                $sid = (int) $store['id_toko'];
+                            ?>
+                            <option value="<?= $sid ?>"<?= $tokoFilter === $sid ? ' selected' : '' ?>>
                                 <?= e($store['nama_toko']) ?>
                             </option>
                             <?php endforeach; ?>
@@ -99,9 +156,40 @@ include '../../app/views/layout/sidebar.php';
                 <div class="table-header">
                     <div>
                         <h4>Daftar Akun (<?= number_format(count($users)) ?>)</h4>
-                        <p>Kelola akses admin platform dan pemilik toko</p>
+                        <p>
+                            <?= number_format((int) ($userStats['active_admin_cnt'] ?? 0)) ?> admin aktif ·
+                            <?= number_format((int) ($userStats['active_toko_cnt'] ?? 0)) ?> pemilik toko aktif
+                        </p>
                     </div>
                 </div>
+
+                <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
+                    <select name="role" class="form-select" style="max-width: 160px;" aria-label="Filter peran akun">
+                        <option value="">Semua Peran</option>
+                        <option value="toko"<?= $roleFilter === 'toko' ? ' selected' : '' ?>>Pemilik Toko</option>
+                        <option value="admin"<?= $roleFilter === 'admin' ? ' selected' : '' ?>>Admin</option>
+                    </select>
+                    <select name="status" class="form-select" style="max-width: 150px;" aria-label="Filter status akun">
+                        <option value="">Semua Status</option>
+                        <option value="aktif"<?= $statusFilter === 'aktif' ? ' selected' : '' ?>>Aktif</option>
+                        <option value="nonaktif"<?= $statusFilter === 'nonaktif' ? ' selected' : '' ?>>Nonaktif</option>
+                    </select>
+                    <select name="toko" class="form-select" style="max-width: 190px;" aria-label="Filter toko akun">
+                        <option value="0">Semua Toko</option>
+                        <?php foreach ($stores as $store):
+                            $sid = (int) $store['id_toko'];
+                        ?>
+                        <option value="<?= $sid ?>"<?= $tokoFilter === $sid ? ' selected' : '' ?>>
+                            <?= e($store['nama_toko']) ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <input class="form-control flex-grow-1" style="min-width: 160px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari username atau toko..." aria-label="Kata kunci akun">
+                    <button type="submit" class="btn btn-outline-secondary">Filter</button>
+                    <?php if ($hasUserFilters): ?>
+                    <a href="users.php" class="btn btn-outline-secondary">Reset</a>
+                    <?php endif; ?>
+                </form>
 
                 <div class="table-responsive">
                     <table class="custom-table">
@@ -155,6 +243,11 @@ include '../../app/views/layout/sidebar.php';
                                 </td>
                             </tr>
                         <?php endforeach; ?>
+                        <?php if (!$users): ?>
+                            <tr>
+                                <td colspan="5" class="text-center">Tidak ada akun yang sesuai filter.</td>
+                            </tr>
+                        <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
