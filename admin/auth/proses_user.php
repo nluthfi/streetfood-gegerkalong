@@ -37,8 +37,7 @@ if ($action === 'create') {
 
     $validationError = validate_new_user_input($username, $password, $role, $storeId);
     if ($validationError !== null) {
-        header('Location: users.php?error=' . $validationError);
-        exit;
+        $redirectUsers(['error' => $validationError]);
     }
 
     try {
@@ -46,16 +45,14 @@ if ($action === 'create') {
             assert_existing_ids($koneksi, 'toko', 'id_toko', [$storeId], 'Toko');
         }
     } catch (InvalidArgumentException) {
-        header('Location: users.php?error=toko');
-        exit;
+        $redirectUsers(['error' => 'toko']);
     }
 
     $dupStmt = $koneksi->prepare('SELECT id_user FROM users WHERE username = ? LIMIT 1');
     $dupStmt->bind_param('s', $username);
     $dupStmt->execute();
     if ($dupStmt->get_result()->fetch_assoc()) {
-        header('Location: users.php?error=duplicate');
-        exit;
+        $redirectUsers(['error' => 'duplicate']);
     }
 
     $hash = password_hash($password, PASSWORD_DEFAULT);
@@ -63,8 +60,7 @@ if ($action === 'create') {
     $ins->bind_param('sssi', $username, $hash, $role, $storeId);
     $ins->execute();
 
-    header('Location: users.php?success=created');
-    exit;
+    $redirectUsers(['success' => 'created']);
 }
 
 if ($action === 'toggle') {

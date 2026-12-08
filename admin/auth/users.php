@@ -123,6 +123,7 @@ include '../../app/views/layout/sidebar.php';
                 <form action="proses_user.php" method="POST">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="create">
+                    <?php $renderUserReturnFields(); ?>
 
                     <div class="mb-3">
                         <label for="username" class="form-label">Username</label>
@@ -230,7 +231,13 @@ include '../../app/views/layout/sidebar.php';
                                         <?= $isTokoRole ? 'Pemilik Toko' : 'Admin' ?>
                                     </span>
                                 </td>
-                                <td><?= $isTokoRole ? e($u['nama_toko'] ?: '-') : 'Semua Toko' ?></td>
+                                <td>
+                                    <?php if ($isTokoRole && !empty($u['id_toko']) && !empty($u['nama_toko'])): ?>
+                                    <a href="<?= e(app_url('admin/toko/edit_toko.php?id=' . (int) $u['id_toko'])) ?>" class="review-store-link"><?= e($u['nama_toko']) ?></a>
+                                    <?php else: ?>
+                                    <?= $isTokoRole ? e($u['nama_toko'] ?: '-') : 'Semua Toko' ?>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <span class="order-status-badge <?= $isActive ? 'order-status-selesai' : 'order-status-dibatalkan' ?>">
                                         <?= $isActive ? 'Aktif' : 'Nonaktif' ?>
