@@ -201,6 +201,9 @@ include '../../app/views/layout/sidebar.php';
                 <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
             </div>
             <div class="d-flex gap-2 flex-wrap">
+                <button type="button" id="printOrdersSummaryBtn" class="btn btn-outline-light">
+                    <i class="fa-solid fa-print" aria-hidden="true"></i> Cetak Rekap
+                </button>
                 <?php if ($storeScopeId === null): ?>
                 <a href="<?= e($exportStoresHref) ?>" class="btn btn-outline-secondary">
                     <i class="fa-solid fa-store" aria-hidden="true"></i> Rekap Toko CSV
@@ -213,6 +216,30 @@ include '../../app/views/layout/sidebar.php';
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
                 </a>
             </div>
+        </div>
+
+        <?php
+        $printPeriod = ($dateFrom !== '' || $dateTo !== '')
+            ? (($dateFrom !== '' ? $dateFrom : 'Awal') . ' s/d ' . ($dateTo !== '' ? $dateTo : 'Sekarang'))
+            : 'Semua Tanggal';
+        $printStatusText = $statusFilter !== '' ? ($statusLabels[$statusFilter] ?? $statusFilter) : 'Semua Status';
+        $printScopeTitle = 'Street Food Gegerkalong';
+        if ($effectiveStoreId !== null) {
+            if (!empty($orders[0]['nama_toko'])) {
+                $printScopeTitle = (string) $orders[0]['nama_toko'];
+            } else {
+                foreach ($allToko as $tOpt) {
+                    if ((int) $tOpt['id_toko'] === $effectiveStoreId) {
+                        $printScopeTitle = (string) $tOpt['nama_toko'];
+                        break;
+                    }
+                }
+            }
+        }
+        ?>
+        <div class="orders-print-header" aria-hidden="true">
+            <strong>Rekap Kasir &amp; Pesanan – <?= e($printScopeTitle) ?></strong>
+            <span>Periode: <?= e($printPeriod) ?> · Status: <?= e($printStatusText) ?> · Dicetak: <?= e(date('d M Y, H:i')) ?> WIB</span>
         </div>
 
         <div class="track-auto-refresh admin-auto-refresh mb-3" id="ordersAutoRefreshBar" role="status">
@@ -417,8 +444,13 @@ include '../../app/views/layout/sidebar.php';
                                 <?php else: ?>
                                 <small class="text-muted"><?= e($order['no_telepon']) ?></small>
                                 <?php endif; ?>
-                                <?php if (!empty($order['alamat_pengiriman'])): ?>
+                                <?php if (!empty($order['alamat_pengiriman'])):
+                                    $rowMapsUrl = google_maps_search_url($order['alamat_pengiriman']);
+                                ?>
                                 <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
+                                <?php if ($rowMapsUrl !== null): ?>
+                                <a href="<?= e($rowMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">Maps</a>
+                                <?php endif; ?>
                                 <?php endif; ?>
                                 <?php $orderNote = trim((string) ($order['catatan'] ?? '')); ?>
                                 <?php if ($orderNote !== ''):
@@ -445,9 +477,12 @@ include '../../app/views/layout/sidebar.php';
                             </td>
                             <td>
                                 <div>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></div>
-                                <?php if (!empty($order['metode_pembayaran'])): ?>
-                                <small class="text-muted"><?= e($order['metode_pembayaran']) ?></small>
-                                <?php endif; ?>
+                                <?php
+                                $payText = trim((string) ($order['metode_pembayaran'] ?? ''));
+                                $courierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
+                                $metaLine = $payText !== '' ? ($payText . ' · ' . $courierText) : $courierText;
+                                ?>
+                                <small class="text-muted"><?= e($metaLine) ?></small>
                             </td>
                             <td>
                                 <div class="d-flex flex-column gap-2">
@@ -704,6 +739,7 @@ include '../../app/views/layout/sidebar.php';
     document.querySelectorAll('.btn-print-order').forEach((btn) => {
         btn.addEventListener('click', () => window.print());
     });
+    document.getElementById('printOrdersSummaryBtn')?.addEventListener('click', () => window.print());
 
     const refreshBar = document.getElementById('ordersAutoRefreshBar');
     const refreshText = document.getElementById('ordersAutoRefreshText');
