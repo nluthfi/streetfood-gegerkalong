@@ -147,14 +147,15 @@ $recentStmt->execute();
 $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $topMenuStmt = $koneksi->prepare("
-    SELECT dp.id_menu, dp.nama_menu, t.nama_toko,
+    SELECT dp.id_menu, dp.nama_menu, t.nama_toko, m.is_available,
            SUM(dp.jumlah) AS qty_sold,
            SUM(dp.subtotal) AS revenue
     FROM detail_pesanan dp
     JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
     JOIN toko t ON t.id_toko = p.id_toko
+    LEFT JOIN menu m ON m.id_menu = dp.id_menu
     WHERE p.status <> 'dibatalkan'" . ($storeScopeId !== null ? ' AND p.id_toko = ?' : '') . "
-    GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko
+    GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko, m.is_available
     ORDER BY qty_sold DESC, revenue DESC
     LIMIT 5
 ");
@@ -260,6 +261,12 @@ include '../app/views/layout/sidebar.php';
                         <i class="fa-solid fa-star" aria-hidden="true"></i>
                         <span><?= e(number_format($storeRating, 1)) ?></span>
                     </span>
+                    <?php endif; ?>
+                    <?php if ($menuHabisCount > 0): ?>
+                    <a href="<?= app_url('admin/menu/menu.php?status=habis') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                        <span><?= number_format($menuHabisCount) ?> menu habis</span>
+                    </a>
                     <?php endif; ?>
                 </div>
                 <form action="<?= app_url('admin/toko/update_hours.php') ?>" method="POST" class="dashboard-hours-form mt-3">
@@ -556,10 +563,22 @@ include '../app/views/layout/sidebar.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($topMenus as $rank => $top): ?>
+                    <?php foreach ($topMenus as $rank => $top):
+                        $topMenuId = (int) ($top['id_menu'] ?? 0);
+                        $topSoldOut = $top['is_available'] !== null && (int) $top['is_available'] === 0;
+                    ?>
                     <tr>
                         <td>#<?= $rank + 1 ?></td>
-                        <td><?= e($top['nama_menu']) ?></td>
+                        <td>
+                            <?php if ($topMenuId > 0): ?>
+                            <a href="<?= e(app_url('admin/menu/edit_menu.php?id=' . $topMenuId)) ?>" class="review-store-link"><?= e($top['nama_menu']) ?></a>
+                            <?php else: ?>
+                            <?= e($top['nama_menu']) ?>
+                            <?php endif; ?>
+                            <?php if ($topSoldOut): ?>
+                            <span class="order-status-badge order-status-dibatalkan ms-1">Habis</span>
+                            <?php endif; ?>
+                        </td>
                         <?php if ($storeScopeId === null): ?>
                         <td><?= e($top['nama_toko']) ?></td>
                         <?php endif; ?>
