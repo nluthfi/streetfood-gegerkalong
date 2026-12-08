@@ -66,7 +66,15 @@ $errorMessages = [
                         <tr>
                             <td><?= $index + 1 ?></td>
                             <td><?= e($row['kategori_makanan']) ?></td>
-                            <td><span class="usage-pill"><?= number_format($jumlahMenu) ?> menu</span></td>
+                            <td>
+                                <?php if ($jumlahMenu > 0): ?>
+                                <a href="<?= e(app_url('admin/menu/menu.php?kategori=' . $idKategori)) ?>" class="usage-pill text-decoration-none" title="Lihat menu di kategori ini">
+                                    <?= number_format($jumlahMenu) ?> menu
+                                </a>
+                                <?php else: ?>
+                                <span class="usage-pill">0 menu</span>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="edit_kategori.php?id=<?= $idKategori ?>" class="btn-action edit" aria-label="Edit kategori <?= e($row['kategori_makanan']) ?>">

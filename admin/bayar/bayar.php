@@ -6,6 +6,7 @@ include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/alerts.php';
 include '../../app/views/layout/media.php';
 include '../../app/config/database.php';
+require_once __DIR__ . '/../pesanan/_filters.php';
 
 $result = $koneksi->query(
     'SELECT b.id_metode, b.metode_pembayaran, b.logo, COUNT(mt.id_toko) AS jumlah_toko
@@ -15,6 +16,13 @@ $result = $koneksi->query(
      ORDER BY b.metode_pembayaran ASC, b.id_metode ASC'
 );
 $methods = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+$payPerfById = [];
+foreach (fetch_order_payment_summary($koneksi, build_order_filters(null, [])) as $payRow) {
+    $payId = (int) ($payRow['id_metode'] ?? 0);
+    if ($payId > 0) {
+        $payPerfById[$payId] = $payRow;
+    }
+}
 
 $successMessages = [
     'tambah' => 'Metode pembayaran berhasil ditambahkan.',
@@ -56,6 +64,7 @@ $errorMessages = [
                             <th>Logo</th>
                             <th>Metode Pembayaran</th>
                             <th>Digunakan</th>
+                            <th>Pesanan &amp; Omzet</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -64,6 +73,9 @@ $errorMessages = [
                         <?php foreach ($methods as $index => $row):
                             $idMetode = (int) $row['id_metode'];
                             $jumlahToko = (int) $row['jumlah_toko'];
+                            $payPerf = $payPerfById[$idMetode] ?? null;
+                            $payOrders = (int) ($payPerf['order_count'] ?? 0);
+                            $payRevenue = (int) ($payPerf['revenue'] ?? 0);
                         ?>
                         <tr>
                             <td><?= $index + 1 ?></td>
@@ -72,6 +84,15 @@ $errorMessages = [
                             </td>
                             <td><?= e($row['metode_pembayaran']) ?></td>
                             <td><span class="usage-pill"><?= number_format($jumlahToko) ?> toko</span></td>
+                            <td>
+                                <?php if ($payOrders > 0): ?>
+                                <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['bayar' => $idMetode]))) ?>" class="review-store-link">
+                                    <?= number_format($payOrders) ?> pesanan · Rp <?= number_format($payRevenue, 0, ',', '.') ?>
+                                </a>
+                                <?php else: ?>
+                                <span class="text-muted">0 pesanan</span>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <div class="d-flex gap-1">
                                     <a href="edit_bayar.php?id=<?= $idMetode ?>" class="btn-action edit" aria-label="Edit metode <?= e($row['metode_pembayaran']) ?>">
@@ -90,7 +111,7 @@ $errorMessages = [
                         <?php endforeach; ?>
                         <?php if (!$methods): ?>
                         <tr>
-                            <td colspan="5" class="text-center">Belum ada data metode pembayaran.</td>
+                            <td colspan="6" class="text-center">Belum ada data metode pembayaran.</td>
                         </tr>
                         <?php endif; ?>
                     </tbody>
