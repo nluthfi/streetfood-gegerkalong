@@ -594,11 +594,41 @@ $statusMeta = [
         const toggleCancelBtn = document.getElementById('toggleSelfCancelBtn');
         const closeCancelBtn = document.getElementById('closeSelfCancelBtn');
         const selfCancelForm = document.getElementById('selfCancelForm');
+        const autoBar = document.getElementById('trackAutoRefreshBar');
+        const autoText = document.getElementById('trackAutoRefreshText');
+        const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
+        let userPaused = false;
+        let cancelOpen = false;
+        let refreshTimer = null;
+
+        const syncAutoRefresh = () => {
+            if (!autoBar || !autoText || !autoToggleBtn) return;
+            const targetId = parseInt(autoBar.dataset.orderId || '0', 10);
+            clearTimeout(refreshTimer);
+            autoToggleBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
+            if (userPaused) {
+                autoText.textContent = 'Pembaruan otomatis dijeda';
+                return;
+            }
+            if (cancelOpen) {
+                autoText.textContent = 'Pembaruan otomatis dijeda saat membatalkan pesanan';
+                return;
+            }
+            autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
+            if (targetId > 0) {
+                refreshTimer = setTimeout(() => {
+                    window.location.href = 'cek_pesanan.php?id=' + targetId;
+                }, 30000);
+            }
+        };
+
         if (toggleCancelBtn && selfCancelForm) {
             const setCancelOpen = (open) => {
                 selfCancelForm.hidden = !open;
                 toggleCancelBtn.hidden = open;
                 toggleCancelBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                cancelOpen = Boolean(open);
+                syncAutoRefresh();
             };
             toggleCancelBtn.addEventListener('click', () => setCancelOpen(true));
             if (closeCancelBtn) {
@@ -606,30 +636,12 @@ $statusMeta = [
             }
         }
 
-        const autoBar = document.getElementById('trackAutoRefreshBar');
-        const autoText = document.getElementById('trackAutoRefreshText');
-        const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
         if (autoBar && autoText && autoToggleBtn) {
-            const targetId = parseInt(autoBar.dataset.orderId || '0', 10);
-            let paused = false;
-            let timer = null;
-            const scheduleRefresh = () => {
-                clearTimeout(timer);
-                if (!paused && targetId > 0) {
-                    timer = setTimeout(() => {
-                        window.location.href = 'cek_pesanan.php?id=' + targetId;
-                    }, 30000);
-                }
-            };
             autoToggleBtn.addEventListener('click', () => {
-                paused = !paused;
-                autoToggleBtn.textContent = paused ? 'Lanjutkan' : 'Jeda';
-                autoText.textContent = paused
-                    ? 'Pembaruan otomatis dijeda'
-                    : 'Memperbarui status otomatis dalam 30 dtk';
-                scheduleRefresh();
+                userPaused = !userPaused;
+                syncAutoRefresh();
             });
-            scheduleRefresh();
+            syncAutoRefresh();
         }
 
         renderRecentOrders();
