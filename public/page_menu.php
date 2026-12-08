@@ -161,6 +161,7 @@ $reviewErrorMessages = [
 $reviewError = $reviewErrorMessages[(string) ($_GET['review_error'] ?? '')] ?? '';
 $rating_text = $toko['rating'] ? number_format((float) $toko['rating'], 1) : '–';
 $totalMenuCount = count($menus);
+$availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (int) ($m['is_available'] ?? 1) === 1));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -243,7 +244,7 @@ $totalMenuCount = count($menus);
                 </div>
                 <div class="hero-meta">
                     <?php if ($toko['rating']): ?>
-                    <div class="meta-item rating-item"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?></div>
+                    <a href="#reviewsList" class="meta-item rating-item" style="text-decoration:none" title="Lihat ulasan pelanggan"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?><?= $totalReviews > 0 ? ' (' . number_format($totalReviews) . ' ulasan)' : '' ?></a>
                     <?php endif; ?>
                     <?php if ($toko['lokasi']):
                         $storeMapsUrl = google_maps_search_url($toko['lokasi']);
@@ -345,7 +346,7 @@ $totalMenuCount = count($menus);
                 <?php if ($totalMenuCount > 0): ?>
                 <button type="button" class="rasa-chip rasa-chip-available <?= $filter_tersedia ? 'active' : '' ?>"
                     id="chipTersedia" onclick="toggleTersedia()">
-                    <i class="fas fa-check-circle" aria-hidden="true"></i> Tersedia Saja
+                    <i class="fas fa-check-circle" aria-hidden="true"></i> Tersedia Saja (<?= number_format($availableMenuCount) ?>)
                 </button>
                 <?php endif; ?>
 
@@ -1198,6 +1199,7 @@ $totalMenuCount = count($menus);
                 notice.hidden = false;
             }
         }
+        return removed > 0 || updated > 0;
     }
 
     document.addEventListener('keydown', (e) => {
@@ -1215,11 +1217,11 @@ $totalMenuCount = count($menus);
     } catch (_) {}
 
     syncStoreFavoriteBtn();
-    reconcileCartWithLiveMenu();
+    const cartHadSyncNotice = reconcileCartWithLiveMenu();
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));
     applyMenuFilters(false);
-    if (typeof window !== 'undefined' && window.location && window.location.hash === '#cart' && Object.keys(cart).length > 0) {
+    if (typeof window !== 'undefined' && window.location && window.location.hash === '#cart' && (Object.keys(cart).length > 0 || cartHadSyncNotice)) {
         openCart();
     }
     </script>

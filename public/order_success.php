@@ -131,10 +131,17 @@ $storeWaUrl = whatsapp_url(
                 <span><?= e($order['alamat_pengiriman']) ?></span>
             </div>
             <?php endif; ?>
-            <?php if (!empty($order['lokasi_toko'])): ?>
+            <?php if (!empty($order['lokasi_toko'])):
+                $storeMapsUrl = google_maps_search_url($order['lokasi_toko']);
+            ?>
             <div class="success-row">
                 <span>Lokasi Toko</span>
-                <span><?= e($order['lokasi_toko']) ?></span>
+                <span class="courier-contact-group">
+                    <span><?= e($order['lokasi_toko']) ?></span>
+                    <?php if ($storeMapsUrl !== null): ?>
+                    <a class="courier-map-link" href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener">Buka Maps</a>
+                    <?php endif; ?>
+                </span>
             </div>
             <?php endif; ?>
             <?php if (!empty($order['catatan'])): ?>

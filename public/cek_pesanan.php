@@ -433,14 +433,9 @@ $statusMeta = [
             $reorderItems = build_reorder_items_payload($details);
             ?>
             <div class="track-actions">
-                <form method="POST" action="cek_pesanan.php" style="flex:1;min-width:160px;display:flex">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="id_pesanan" value="<?= (int) $order['id_pesanan'] ?>">
-                    <input type="hidden" name="no_telepon" value="<?= e($inputPhone) ?>">
-                    <button type="submit" class="track-btn-secondary" style="width:100%">
-                        <i class="fas fa-rotate-right" aria-hidden="true"></i> Muat Ulang Status
-                    </button>
-                </form>
+                <a href="cek_pesanan.php?id=<?= (int) $order['id_pesanan'] ?>" class="track-btn-secondary">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i> Muat Ulang Status
+                </a>
                 <?php if ($storeWaUrl !== null): ?>
                 <a class="track-btn-whatsapp" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Toko (WA)
