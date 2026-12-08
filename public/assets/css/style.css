@@ -3343,8 +3343,55 @@ body {
     .track-meta-row span:first-child,
     .track-date,
     .track-updated-at,
-    .track-status-desc {
+    .track-status-desc,
+    .text-muted,
+    .order-summary-item span,
+    .order-items-summary-label,
+    .orders-print-header span {
         color: #4b5563 !important;
+    }
+
+    body:not(.modal-open) .main-content {
+        margin-left: 0 !important;
+        padding: 0 !important;
+    }
+
+    body:not(.modal-open) .admin-auto-refresh,
+    body:not(.modal-open) .status-filter-tabs,
+    body:not(.modal-open) .date-preset-links,
+    body:not(.modal-open) .table-container form,
+    body:not(.modal-open) .table-header .d-flex,
+    body:not(.modal-open) .pagination-nav,
+    body:not(.modal-open) .courier-map-link,
+    body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table th:last-child,
+    body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table td:last-child {
+        display: none !important;
+    }
+
+    body:not(.modal-open) .orders-print-header {
+        display: flex !important;
+        flex-direction: column;
+        gap: 2px;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #111827;
+        color: #111827 !important;
+    }
+
+    body:not(.modal-open) .table-container,
+    body:not(.modal-open) .order-summary-item,
+    body:not(.modal-open) .usage-pill {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #d1d5db !important;
+        box-shadow: none !important;
+    }
+
+    body:not(.modal-open) .custom-table th,
+    body:not(.modal-open) .custom-table td {
+        color: #111827 !important;
+        border-color: #d1d5db !important;
+        background: transparent !important;
     }
 }
 
@@ -3749,3 +3796,23 @@ a.meta-item.rating-item:hover {
 .reviews-older-note a:hover {
     text-decoration: underline;
 }
+
+.sidebar-nav-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #0f1623;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.orders-print-header {
+    display: none;
+}
+
