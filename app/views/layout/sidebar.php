@@ -3,6 +3,22 @@ $currentScript = $_SERVER['SCRIPT_NAME'] ?? '';
 $isSuperAdmin = is_super_admin();
 $userStoreId = current_user_store_id();
 
+$pendingNavOrders = 0;
+$sidebarDb = $GLOBALS['koneksi'] ?? null;
+if ($sidebarDb instanceof mysqli) {
+    if ($userStoreId !== null) {
+        $navCntStmt = $sidebarDb->prepare("SELECT COUNT(*) AS cnt FROM pesanan WHERE id_toko = ? AND status = 'baru'");
+        $navCntStmt->bind_param('i', $userStoreId);
+        $navCntStmt->execute();
+        $pendingNavOrders = (int) ($navCntStmt->get_result()->fetch_assoc()['cnt'] ?? 0);
+    } else {
+        $navCntRes = $sidebarDb->query("SELECT COUNT(*) AS cnt FROM pesanan WHERE status = 'baru'");
+        if ($navCntRes) {
+            $pendingNavOrders = (int) ($navCntRes->fetch_assoc()['cnt'] ?? 0);
+        }
+    }
+}
+
 if ($isSuperAdmin) {
     $navItems = [
         ['url' => 'admin/dashboard.php', 'match' => '/admin/dashboard.php', 'icon' => 'fa-house', 'label' => 'Dashboard'],
@@ -36,12 +52,16 @@ if ($isSuperAdmin) {
     <nav class="admin-nav" aria-label="Navigasi admin">
         <?php foreach ($navItems as $item):
             $isActive = str_contains($currentScript, $item['match']);
+            $showPendingBadge = $item['match'] === '/admin/pesanan/' && $pendingNavOrders > 0;
         ?>
         <a class="nav-link<?= $isActive ? ' active' : '' ?>" href="<?= app_url($item['url']) ?>"<?= $isActive ? ' aria-current="page"' : '' ?>>
             <span class="icon">
                 <i class="fa-solid <?= e($item['icon']) ?>" aria-hidden="true"></i>
             </span>
             <span class="description"><?= e($item['label']) ?></span>
+            <?php if ($showPendingBadge): ?>
+            <span class="sidebar-nav-badge" aria-label="<?= $pendingNavOrders ?> pesanan baru"><?= number_format($pendingNavOrders) ?></span>
+            <?php endif; ?>
         </a>
         <?php endforeach; ?>
 

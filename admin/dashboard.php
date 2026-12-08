@@ -54,6 +54,7 @@ if ($storeScopeId !== null) {
         SELECT
             (SELECT COUNT(*) FROM mitra) AS total_mitra,
             (SELECT COUNT(*) FROM toko) AS total_toko,
+            (SELECT COUNT(*) FROM toko WHERE is_paused = 1) AS paused_toko,
             (SELECT COUNT(*) FROM menu) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE is_available = 0) AS menu_habis,
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
@@ -392,11 +393,16 @@ include '../app/views/layout/sidebar.php';
             </div>
         </a>
 
-        <?php if ($storeScopeId === null): ?>
-        <a href="<?= app_url('admin/toko/toko.php') ?>" class="dashboard-card dashboard-card-link">
+        <?php if ($storeScopeId === null):
+            $pausedTokoCount = (int) ($stats['paused_toko'] ?? 0);
+        ?>
+        <a href="<?= app_url($pausedTokoCount > 0 ? 'admin/toko/toko.php?status=tutup' : 'admin/toko/toko.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Toko</h6>
                 <h3><?= number_format((int) $stats['total_toko']) ?></h3>
+                <span class="dashboard-card-sub">
+                    <?= $pausedTokoCount > 0 ? number_format($pausedTokoCount) . ' tutup sementara · cek daftar' : 'Semua toko aktif' ?>
+                </span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-store" aria-hidden="true"></i>

@@ -240,6 +240,14 @@ include '../../app/views/layout/sidebar.php';
                                     <span><?= e(number_format((float) $row['rating'], 1)) ?></span>
                                 </span>
                                 <?php endif; ?>
+                                <?php $storeNoticePreview = trim((string) ($row['catatan_toko'] ?? '')); ?>
+                                <?php if ($storeNoticePreview !== ''):
+                                    $shortNotice = mb_strlen($storeNoticePreview, 'UTF-8') > 60
+                                        ? mb_substr($storeNoticePreview, 0, 57, 'UTF-8') . '…'
+                                        : $storeNoticePreview;
+                                ?>
+                                <br><small class="order-note-preview" title="<?= e($storeNoticePreview) ?>"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> <?= e($shortNotice) ?></small>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <div><?= e($hoursLabel) ?></div>
