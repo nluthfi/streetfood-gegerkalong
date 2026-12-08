@@ -3726,3 +3726,26 @@ a.meta-item.rating-item:hover {
 .order-modal-actions form {
     display: inline-flex;
 }
+
+.usage-pill-warn {
+    border-color: rgba(240, 165, 0, 0.45);
+    background: rgba(240, 165, 0, 0.14);
+    color: #fde68a;
+}
+
+.reviews-older-note {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.reviews-older-note a {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.reviews-older-note a:hover {
+    text-decoration: underline;
+}
