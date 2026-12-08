@@ -14,50 +14,34 @@ if ($mode === 'stores') {
         exit('Akses ditolak.');
     }
     $stores = fetch_store_performance_summary($koneksi, $filters);
-    $filename = 'rekap-toko-pesanan-' . date('Ymd-His') . '.csv';
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '"');
-    header('Cache-Control: no-store');
-
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Nama Toko', 'Operasional', 'Rating', 'Total Pesanan', 'Selesai', 'Total Penjualan (Rp)'], ',', '"', '\\');
-    foreach ($stores as $store) {
-        $row = [
-            (string) $store['nama_toko'],
-            ((int) ($store['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
-            !empty($store['rating']) ? number_format((float) $store['rating'], 1) : '-',
-            (string) (int) $store['total_orders'],
-            (string) (int) $store['completed_orders'],
-            (string) (int) $store['total_revenue'],
-        ];
-        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
-    }
-    fclose($out);
-    exit;
+    $rows = array_map(static fn(array $store): array => [
+        (string) $store['nama_toko'],
+        ((int) ($store['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
+        !empty($store['rating']) ? number_format((float) $store['rating'], 1) : '-',
+        (string) (int) $store['total_orders'],
+        (string) (int) $store['completed_orders'],
+        (string) (int) $store['total_revenue'],
+    ], $stores);
+    output_csv_download(
+        'rekap-toko-pesanan-' . date('Ymd-His') . '.csv',
+        ['Nama Toko', 'Operasional', 'Rating', 'Total Pesanan', 'Selesai', 'Total Penjualan (Rp)'],
+        $rows
+    );
 }
 
 if ($mode === 'items') {
     $items = fetch_order_item_summary($koneksi, $filters);
-    $filename = 'rekap-menu-pesanan-' . date('Ymd-His') . '.csv';
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '"');
-    header('Cache-Control: no-store');
-
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Nama Menu', 'Toko', 'Terjual (Porsi)', 'Total Penjualan (Rp)'], ',', '"', '\\');
-    foreach ($items as $item) {
-        $row = [
-            (string) $item['nama_menu'],
-            (string) $item['nama_toko'],
-            (string) (int) $item['qty_sold'],
-            (string) (int) $item['revenue'],
-        ];
-        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
-    }
-    fclose($out);
-    exit;
+    $rows = array_map(static fn(array $item): array => [
+        (string) $item['nama_menu'],
+        (string) $item['nama_toko'],
+        (string) (int) $item['qty_sold'],
+        (string) (int) $item['revenue'],
+    ], $items);
+    output_csv_download(
+        'rekap-menu-pesanan-' . date('Ymd-His') . '.csv',
+        ['Nama Menu', 'Toko', 'Terjual (Porsi)', 'Total Penjualan (Rp)'],
+        $rows
+    );
 }
 
 $whereSql = $filters['whereSql'];
@@ -96,33 +80,9 @@ if ($orders) {
     }
 }
 
-$filename = 'laporan-pesanan-' . date('Ymd-His') . '.csv';
-header('Content-Type: text/csv; charset=UTF-8');
-header('Content-Disposition: attachment; filename="' . $filename . '"');
-header('Cache-Control: no-store');
-
-$out = fopen('php://output', 'wb');
-fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, [
-    'ID Pesanan',
-    'Tanggal',
-    'Toko',
-    'Pemesan',
-    'No Telepon',
-    'Alamat Pengiriman',
-    'Pembayaran',
-    'Mitra Pengiriman',
-    'Status',
-    'Alasan Pembatalan',
-    'Pembaruan Status',
-    'Total (Rp)',
-    'Item Pesanan',
-    'Catatan',
-], ',', '"', '\\');
-
-foreach ($orders as $order) {
+$rows = array_map(static function (array $order) use ($itemsByOrder): array {
     $oid = (int) $order['id_pesanan'];
-    $row = [
+    return [
         '#' . $oid,
         (string) $order['tanggal_pesanan'],
         (string) $order['nama_toko'],
@@ -138,7 +98,25 @@ foreach ($orders as $order) {
         implode('; ', $itemsByOrder[$oid] ?? []),
         (string) ($order['catatan'] ?? ''),
     ];
-    fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
-}
-fclose($out);
-exit;
+}, $orders);
+
+output_csv_download(
+    'laporan-pesanan-' . date('Ymd-His') . '.csv',
+    [
+        'ID Pesanan',
+        'Tanggal',
+        'Toko',
+        'Pemesan',
+        'No Telepon',
+        'Alamat Pengiriman',
+        'Pembayaran',
+        'Mitra Pengiriman',
+        'Status',
+        'Alasan Pembatalan',
+        'Pembaruan Status',
+        'Total (Rp)',
+        'Item Pesanan',
+        'Catatan',
+    ],
+    $rows
+);

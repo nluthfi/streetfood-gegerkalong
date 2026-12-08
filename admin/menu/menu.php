@@ -97,29 +97,21 @@ if (($_GET['export'] ?? '') === 'csv') {
     $exportStmt->execute();
     $exportRows = $exportStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $filename = 'daftar-menu-' . date('Ymd-His') . '.csv';
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '"');
-    header('Cache-Control: no-store');
-
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['ID Menu', 'Nama Menu', 'Toko', 'Kategori', 'Harga', 'Ketersediaan', 'Terjual', 'Deskripsi'], ',', '"', '\\');
-    foreach ($exportRows as $mRow) {
-        $csvRow = [
-            '#' . (int) $mRow['id_menu'],
-            (string) $mRow['nama_menu'],
-            (string) ($mRow['nama_toko'] ?? '-'),
-            (string) ($mRow['kategori_makanan'] ?? '-'),
-            (string) (int) $mRow['harga'],
-            (int) ($mRow['is_available'] ?? 1) === 1 ? 'Tersedia' : 'Habis',
-            (string) (int) ($mRow['qty_sold'] ?? 0),
-            (string) ($mRow['deskripsi'] ?? ''),
-        ];
-        fputcsv($out, array_map('csv_safe_cell', $csvRow), ',', '"', '\\');
-    }
-    fclose($out);
-    exit;
+    $rows = array_map(static fn(array $mRow): array => [
+        '#' . (int) $mRow['id_menu'],
+        (string) $mRow['nama_menu'],
+        (string) ($mRow['nama_toko'] ?? '-'),
+        (string) ($mRow['kategori_makanan'] ?? '-'),
+        (string) (int) $mRow['harga'],
+        (int) ($mRow['is_available'] ?? 1) === 1 ? 'Tersedia' : 'Habis',
+        (string) (int) ($mRow['qty_sold'] ?? 0),
+        (string) ($mRow['deskripsi'] ?? ''),
+    ], $exportRows);
+    output_csv_download(
+        'daftar-menu-' . date('Ymd-His') . '.csv',
+        ['ID Menu', 'Nama Menu', 'Toko', 'Kategori', 'Harga', 'Ketersediaan', 'Terjual', 'Deskripsi'],
+        $rows
+    );
 }
 
 $countSql = "SELECT COUNT(*) AS total

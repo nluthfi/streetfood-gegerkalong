@@ -476,6 +476,26 @@ function csv_safe_cell(mixed $value): string
 }
 
 /**
+ * Streams a UTF-8 BOM CSV download with formula neutralization and terminates execution.
+ */
+function output_csv_download(string $filename, array $headers, iterable $rows): never
+{
+    $safeName = preg_replace('/[^A-Za-z0-9._-]/', '-', $filename) ?: 'export.csv';
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $safeName . '"');
+    header('Cache-Control: no-store');
+
+    $out = fopen('php://output', 'wb');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, $headers, ',', '"', '\\');
+    foreach ($rows as $row) {
+        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
+    }
+    fclose($out);
+    exit;
+}
+
+/**
  * Generates a 32-hex cryptographic token for lightweight courier order access.
  */
 function generate_delivery_token(): string

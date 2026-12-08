@@ -191,27 +191,19 @@ if (($_GET['export'] ?? '') === 'csv') {
     $exportStmt->execute();
     $exportRows = $exportStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $filename = 'laporan-ulasan-' . date('Ymd-His') . '.csv';
-    header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="' . $filename . '"');
-    header('Cache-Control: no-store');
-
-    $out = fopen('php://output', 'wb');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['ID Ulasan', 'Tanggal', 'Toko', 'Pengulas', 'Rating', 'Komentar'], ',', '"', '\\');
-    foreach ($exportRows as $rev) {
-        $row = [
-            '#' . (int) $rev['id_review'],
-            (string) $rev['tanggal_review'],
-            (string) $rev['nama_toko'],
-            (string) $rev['nama_pengulas'],
-            (string) (int) $rev['rating'],
-            (string) $rev['komentar'],
-        ];
-        fputcsv($out, array_map('csv_safe_cell', $row), ',', '"', '\\');
-    }
-    fclose($out);
-    exit;
+    $rows = array_map(static fn(array $rev): array => [
+        '#' . (int) $rev['id_review'],
+        (string) $rev['tanggal_review'],
+        (string) $rev['nama_toko'],
+        (string) $rev['nama_pengulas'],
+        (string) (int) $rev['rating'],
+        (string) $rev['komentar'],
+    ], $exportRows);
+    output_csv_download(
+        'laporan-ulasan-' . date('Ymd-His') . '.csv',
+        ['ID Ulasan', 'Tanggal', 'Toko', 'Pengulas', 'Rating', 'Komentar'],
+        $rows
+    );
 }
 
 $countSql = "SELECT COUNT(*) AS total
