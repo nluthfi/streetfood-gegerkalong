@@ -591,6 +591,13 @@ try {
             && str_contains($pausedStoreList['body'], 'tutup sementara'),
         'admin/toko/toko.php filters paused stores and displays status counts'
     );
+    $pausedDashCheck = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $pausedDashCheck['status'] === 200
+            && str_contains($pausedDashCheck['body'], 'admin/toko/toko.php?status=tutup')
+            && str_contains($pausedDashCheck['body'], 'tutup sementara'),
+        'admin/dashboard.php surfaces paused store count and links to filtered toko list'
+    );
     $unpauseFromList = http_request(
         $baseUrl . '/admin/toko/toggle_pause.php',
         ['csrf_token' => $adminTokoCsrf, 'id' => (string) $storeId, 'return_status' => 'aktif'],
@@ -644,12 +651,16 @@ try {
     e2e_true(
         $ownerOrders['status'] === 200
             && str_contains($ownerOrders['body'], '#' . $createdOrderId)
+            && str_contains($ownerOrders['body'], 'sidebar-nav-badge')
+            && str_contains($ownerOrders['body'], 'printOrdersSummaryBtn')
+            && str_contains($ownerOrders['body'], 'orders-print-header')
             && str_contains($ownerOrders['body'], 'order-wait-badge')
             && str_contains($ownerOrders['body'], 'Terima &amp; Proses')
             && str_contains($ownerOrders['body'], 'https://wa.me/6281234567890')
+            && str_contains($ownerOrders['body'], 'https://www.google.com/maps/search/?api=1&amp;query=')
             && str_contains($ownerOrders['body'], 'filterBayar')
             && str_contains($ownerOrders['body'], 'Ringkasan pembayaran dan saluran pengiriman'),
-        'store owner sees own store order, wait-time badge, quick Proses button, payment filter/breakdown, and customer WhatsApp deep-link'
+        'store owner sees sidebar badge, cashier print recap, delivery Maps link, wait-time badge, quick Proses button, and customer WhatsApp deep-link'
     );
     $adminOrdersCheck = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $adminJar);
     e2e_true(
@@ -1363,14 +1374,38 @@ try {
         $usersFiltered['status'] === 200
             && str_contains($usersFiltered['body'], 'Daftar Akun (1)')
             && str_contains($usersFiltered['body'], '<strong>' . e($ownerUsername) . '</strong>')
+            && str_contains($usersFiltered['body'], 'admin/toko/edit_toko.php?id=' . $storeId)
             && !str_contains($usersFiltered['body'], '<strong>' . e($adminUsername) . '</strong>')
             && str_contains($usersFiltered['body'], 'value="' . $storeId . '" selected'),
-        'admin/auth/users.php filters accounts by role/status/toko/query and preselects store in add form'
+        'admin/auth/users.php filters accounts by role/status/toko/query, links store names, and preselects store in add form'
     );
 
     $usersPage = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
     e2e_true($usersPage['status'] === 200, 'admin loads users.php');
     $usersCsrf = extract_csrf($usersPage['body'], 'admin/auth/users.php');
+
+    $dupCreateRes = http_request(
+        $baseUrl . '/admin/auth/proses_user.php',
+        [
+            'csrf_token' => $usersCsrf,
+            'action' => 'create',
+            'username' => $ownerUsername,
+            'password' => 'validPass123',
+            'role' => 'toko',
+            'id_toko' => (string) $storeId,
+            'return_role' => 'toko',
+            'return_toko' => (string) $storeId,
+            'return_q' => $ownerUsername,
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $dupCreateRes['status'] === 302
+            && str_contains($dupCreateRes['location'], 'error=duplicate')
+            && str_contains($dupCreateRes['location'], 'role=toko')
+            && str_contains($dupCreateRes['location'], 'toko=' . $storeId),
+        'admin/auth/proses_user.php preserves filters on create redirect'
+    );
 
     // Deleting a store with an assigned owner account is blocked cleanly
     $deleteUsedStore = http_request(

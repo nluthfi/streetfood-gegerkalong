@@ -844,9 +844,12 @@ for (const rel of [
     assert.equal(selfCancelForm.hidden, false);
     assert.equal(toggleCancelBtn.hidden, true);
     assert.equal(toggleCancelBtn.getAttribute('aria-expanded'), 'true');
+    assert.equal(autoRefreshText.textContent, 'Pembaruan otomatis dijeda saat membatalkan pesanan');
     closeCancelBtn.dispatchEvent('click');
     assert.equal(selfCancelForm.hidden, true);
     assert.equal(toggleCancelBtn.hidden, false);
+    assert.equal(autoRefreshText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
+    assert.equal(scheduledRefreshCount, 3);
 
     trackCopyBtn.dispatchEvent('click');
     await new Promise(r => setImmediate(r));
