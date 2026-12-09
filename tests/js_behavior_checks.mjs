@@ -341,6 +341,18 @@ for (const rel of [
     assert.equal(reviewCards[1].hidden, true);
     assert.equal(reviewCards[0].hidden, false);
 
+    ids.reviewRatingFilter.value = 'low';
+    ctx.applyReviewFilterAndSort();
+    assert.equal(reviewCards[0].hidden, true);
+    assert.equal(reviewCards[1].hidden, false);
+    assert.equal(reviewCards[4].hidden, false);
+
+    ids.reviewRatingFilter.value = 'high';
+    ctx.applyReviewFilterAndSort();
+    assert.equal(reviewCards[0].hidden, false);
+    assert.equal(reviewCards[1].hidden, true);
+    assert.equal(reviewCards[2].hidden, false);
+
     ids.reviewForm.dispatchEvent('submit', { preventDefault() {} });
     assert.equal(ids.reviewSubmitBtn.disabled, true);
     (winListeners.pageshow || []).forEach(fn => fn());
@@ -599,6 +611,11 @@ for (const rel of [
     const refreshBar = makeElement({ id: 'ordersAutoRefreshBar' });
     const refreshText = makeElement({ id: 'ordersAutoRefreshText' });
     const refreshBtn = makeElement({ id: 'toggleOrdersRefreshBtn' });
+    const selectAllOrders = makeElement({ id: 'selectAllOrders', checked: false, indeterminate: false });
+    const bulkOrderBox1 = makeElement({ checked: false });
+    const bulkOrderBox2 = makeElement({ checked: false });
+    const bulkSelectedOrderCount = makeElement({ id: 'bulkSelectedOrderCount', textContent: '0 pesanan dipilih' });
+    const bulkOrderBtn = makeElement({ disabled: true });
     const docListeners = {};
     const sessStore = makeStorage();
     const intervals = [];
@@ -622,6 +639,8 @@ for (const rel of [
                 ordersAutoRefreshBar: refreshBar,
                 ordersAutoRefreshText: refreshText,
                 toggleOrdersRefreshBtn: refreshBtn,
+                selectAllOrders,
+                bulkSelectedOrderCount,
             }[id] || null),
             addEventListener(type, fn) {
                 (docListeners[type] ||= []).push(fn);
@@ -631,6 +650,8 @@ for (const rel of [
                 if (sel === '.courier-link-input[data-courier-path]') return [courierInput];
                 if (sel === '.btn-wa-courier[data-courier-path]') return [courierWaLink];
                 if (sel === '.btn-copy-courier') return [];
+                if (sel === '.order-bulk-checkbox') return [bulkOrderBox1, bulkOrderBox2];
+                if (sel === '[data-bulk-order-btn]') return [bulkOrderBtn];
                 if (sel === '.custom-table form select, .custom-table form input') return [statusSelect, reasonInput];
                 return [];
             },
@@ -644,6 +665,23 @@ for (const rel of [
     assert.match(courierWaLink.href, /^https:\/\/wa\.me\/\?text=.*https%3A%2F%2Fstreetfood\.example%2Fpublic%2Fkurir\.php/);
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
     assert.equal(intervals.length, 1);
+
+    // Selecting bulk order checkboxes updates count/buttons and pauses auto-refresh
+    bulkOrderBox1.checked = true;
+    bulkOrderBox1.dispatchEvent('change');
+    assert.equal(bulkSelectedOrderCount.textContent, '1 pesanan dipilih');
+    assert.equal(bulkOrderBtn.disabled, false);
+    assert.equal(selectAllOrders.indeterminate, true);
+    assert.match(refreshText.textContent, /pesanan dipilih/);
+    selectAllOrders.checked = true;
+    selectAllOrders.dispatchEvent('change');
+    assert.equal(bulkOrderBox2.checked, true);
+    assert.equal(bulkSelectedOrderCount.textContent, '2 pesanan dipilih');
+    selectAllOrders.checked = false;
+    selectAllOrders.dispatchEvent('change');
+    assert.equal(bulkSelectedOrderCount.textContent, '0 pesanan dipilih');
+    assert.equal(bulkOrderBtn.disabled, true);
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
 
     intervals[0]();
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 29 dtk');
@@ -1068,9 +1106,10 @@ for (const rel of [
     assert.match(css, /\.track-auto-refresh[\s\S]*display:\s*none\s*!important/);
     assert.match(css, /body:not\(\.modal-open\) \.table-container > nav/);
     assert.match(css, /body:not\(\.modal-open\) \.order-courier-quick/);
+    assert.match(css, /body:not\(\.modal-open\) \.order-bulk-col/);
 }
 
-// 9. receipt.js clipboard fallback (order code & courier address) and pesanan inline courier copy
+// 9. receipt.js clipboard fallback (order code & courier address) and pesanan inline courier copy + double-click guard
 {
     const receiptRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
     const copyOrderBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#88' } });
@@ -1078,13 +1117,23 @@ for (const rel of [
     const appended = [];
     let execOk = false;
     let lastCopied = '';
+    let nextTimerId = 1;
+    const scheduled = new Map();
+    const fakeSetTimeout = fn => {
+        const id = nextTimerId++;
+        scheduled.set(id, fn);
+        return id;
+    };
+    const fakeClearTimeout = id => {
+        scheduled.delete(id);
+    };
     const receiptIds = {
         copyOrderCodeBtn: copyOrderBtn,
         copyCourierAddressBtn: copyAddrBtn,
     };
     const receiptCtx = vm.createContext({
-        setTimeout,
-        clearTimeout,
+        setTimeout: fakeSetTimeout,
+        clearTimeout: fakeClearTimeout,
         navigator: {},
         window: { location: { href: '' }, print() {} },
         document: {
@@ -1114,11 +1163,19 @@ for (const rel of [
     await copyOrderBtn.dispatchEvent('click');
     assert.equal(lastCopied, '#88');
     assert.equal(copyOrderBtn.textContent, 'Tersalin!');
+    // Rapid second click must not overwrite original label with 'Tersalin!'
+    await copyOrderBtn.dispatchEvent('click');
+    for (const fn of scheduled.values()) fn();
+    scheduled.clear();
+    assert.equal(copyOrderBtn.textContent, 'Salin');
     assert.equal(appended.length, 0);
 
     await copyAddrBtn.dispatchEvent('click');
     assert.equal(lastCopied, 'Jl. Gegerkalong 10');
     assert.equal(copyAddrBtn.textContent, 'Tersalin!');
+    for (const fn of scheduled.values()) fn();
+    scheduled.clear();
+    assert.equal(copyAddrBtn.textContent, 'Salin');
     assert.equal(appended.length, 0);
 
     const pesananScripts = extractScripts('admin/pesanan/pesanan.php');
@@ -1131,11 +1188,16 @@ for (const rel of [
     });
     const adminAppended = [];
     let adminCopied = '';
+    const adminScheduled = new Map();
     const pesananCtx = vm.createContext({
         URL,
-        setTimeout,
+        setTimeout: fn => {
+            const id = nextTimerId++;
+            adminScheduled.set(id, fn);
+            return id;
+        },
         setInterval: () => 0,
-        clearTimeout,
+        clearTimeout: id => { adminScheduled.delete(id); },
         navigator: {},
         window: { location: { origin: 'http://localhost:8080', reload() {} }, print() {} },
         document: {
@@ -1160,6 +1222,10 @@ for (const rel of [
     await inlineCopyBtn.dispatchEvent('click');
     assert.equal(adminCopied, 'http://localhost:8080/public/kurir.php?token=0123456789abcdef0123456789abcdef');
     assert.equal(inlineCopyBtn.textContent, 'Tersalin!');
+    await inlineCopyBtn.dispatchEvent('click');
+    for (const fn of adminScheduled.values()) fn();
+    adminScheduled.clear();
+    assert.equal(inlineCopyBtn.innerHTML, 'Salin');
     assert.equal(adminAppended.length, 0);
 }
 

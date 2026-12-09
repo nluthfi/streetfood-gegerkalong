@@ -199,8 +199,10 @@ try {
     $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     e2e_true(
         $checkoutRes['status'] === 200
+            && str_contains($checkoutRes['body'], 'Ubah Keranjang')
+            && str_contains($checkoutRes['body'], 'page_menu.php?id_toko=' . $storeId . '#cart')
             && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
-        'customer checkout GET returns 200 with store Maps link'
+        'customer checkout GET returns 200 with edit-cart link and store Maps link'
     );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
@@ -231,6 +233,8 @@ try {
     e2e_true(
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
+            && str_contains($receiptRes['body'], 'Cek Pesanan')
+            && str_contains($receiptRes['body'], 'nav-order-badge')
             && str_contains($receiptRes['body'], 'streetfood_recent_orders')
             && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
             && str_contains($receiptRes['body'], 'printReceiptBtn')
@@ -702,8 +706,68 @@ try {
         'admin/pesanan/pesanan.php displays courier_required alert and modal quick-action bar'
     );
 
-    // Quick 1-click Terima & Proses transitions baru -> diproses and preserves return_bayar
+    // Bulk order status validation + filter retention + cross-store isolation
     $bayarReturnVal = $metodeRow ? (string) $metodeRow['id_metode'] : 'none';
+    $bulkEmptyOrders = http_request(
+        $baseUrl . '/admin/pesanan/bulk_status.php',
+        ['csrf_token' => $orderCsrf, 'bulk_status' => 'diproses', 'return_bayar' => $bayarReturnVal],
+        $ownerJar
+    );
+    e2e_true(
+        $bulkEmptyOrders['status'] === 302
+            && str_contains($bulkEmptyOrders['location'], 'error=noselection')
+            && str_contains($bulkEmptyOrders['location'], 'bayar=' . $bayarReturnVal),
+        'bulk_status redirects with error=noselection when no order IDs selected'
+    );
+
+    $otherOrderRow = $db->query('SELECT id_pesanan FROM pesanan WHERE id_toko <> ' . $storeId . ' LIMIT 1')->fetch_assoc();
+    if ($otherOrderRow) {
+        $bulkCrossOrder = http_request(
+            $baseUrl . '/admin/pesanan/bulk_status.php',
+            ['csrf_token' => $orderCsrf, 'bulk_status' => 'diproses', 'ids' => [(string) $otherOrderRow['id_pesanan']]],
+            $ownerJar
+        );
+        e2e_true($bulkCrossOrder['status'] === 403, 'bulk_status blocks cross-store order updates');
+    }
+
+    $bulkProcessRes = http_request(
+        $baseUrl . '/admin/pesanan/bulk_status.php',
+        [
+            'csrf_token' => $orderCsrf,
+            'bulk_status' => 'diproses',
+            'ids' => [(string) $createdOrderId],
+            'return_bayar' => $bayarReturnVal,
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $bulkProcessRes['status'] === 302
+            && str_contains($bulkProcessRes['location'], 'success=bulk_status')
+            && str_contains($bulkProcessRes['location'], 'bayar=' . $bayarReturnVal),
+        'bulk_status transitions baru -> diproses and preserves active filters'
+    );
+
+    $bulkNoopRes = http_request(
+        $baseUrl . '/admin/pesanan/bulk_status.php',
+        ['csrf_token' => $orderCsrf, 'bulk_status' => 'diproses', 'ids' => [(string) $createdOrderId]],
+        $ownerJar
+    );
+    e2e_true(
+        $bulkNoopRes['status'] === 302 && str_contains($bulkNoopRes['location'], 'error=bulk_noop'),
+        'bulk_status reports error=bulk_noop when no selected orders match eligible status'
+    );
+
+    $bulkCompleteRes = http_request(
+        $baseUrl . '/admin/pesanan/bulk_status.php',
+        ['csrf_token' => $orderCsrf, 'bulk_status' => 'selesai', 'ids' => [(string) $createdOrderId]],
+        $ownerJar
+    );
+    e2e_true(
+        $bulkCompleteRes['status'] === 302 && str_contains($bulkCompleteRes['location'], 'success=bulk_status'),
+        'bulk_status transitions diproses -> selesai'
+    );
+
+    // Quick 1-click Terima & Proses transitions baru -> diproses and preserves return_bayar
     $quickProcessRes = http_request(
         $baseUrl . '/admin/pesanan/update_status.php',
         [
@@ -1403,6 +1467,22 @@ try {
             && str_contains($ownerReviewsCsv['body'], $revLowMarker)
             && (!$otherStoreRow || !str_contains($ownerReviewsCsv['body'], $otherRevMarker)),
         'store owner CSV export on admin/ulasan/ulasan.php returns only own store reviews'
+    );
+
+    $ownerStoresExportBlocked = http_request($baseUrl . '/admin/ulasan/ulasan.php?export=stores', null, $ownerJar);
+    e2e_true(
+        $ownerStoresExportBlocked['status'] === 403,
+        'store owner is blocked from exporting platform-wide store rating summary CSV'
+    );
+
+    $adminStoreSummaryCsv = http_request($baseUrl . '/admin/ulasan/ulasan.php?export=stores', null, $adminJar);
+    e2e_true(
+        $adminStoreSummaryCsv['status'] === 200
+            && str_contains(strtolower($adminStoreSummaryCsv['headers']), 'text/csv')
+            && str_contains($adminStoreSummaryCsv['body'], 'Rata-Rata Rating')
+            && str_contains($adminStoreSummaryCsv['body'], 'Ulasan <= 3 Bintang')
+            && str_contains($adminStoreSummaryCsv['body'], (string) $storeName),
+        'super-admin exports per-store rating summary CSV from ulasan.php?export=stores'
     );
 
     $ownerDelReview = http_request(
