@@ -94,12 +94,18 @@ $avgPrev30d = isset($trendRow['avg_prev_30d']) && $trendRow['avg_prev_30d'] !== 
 $trendDelta = ($avg30d !== null && $avgPrev30d !== null) ? round($avg30d - $avgPrev30d, 2) : null;
 
 $storeRatingSummary = [];
-if ($storeScopeId === null && $tokoFilter === 0) {
+$exportMode = trim((string) ($_GET['export'] ?? ''));
+if ($exportMode === 'stores' && $storeScopeId !== null) {
+    http_response_code(403);
+    exit('Akses ditolak.');
+}
+if ($storeScopeId === null && ($tokoFilter === 0 || $exportMode === 'stores')) {
     $storeSummaryStmt = $koneksi->prepare(
         'SELECT t.id_toko, t.nama_toko,
                 COUNT(r.id_review) AS review_count,
                 ROUND(AVG(r.rating), 2) AS avg_rating,
                 COALESCE(SUM(CASE WHEN r.rating >= 4 THEN 1 ELSE 0 END), 0) AS positive_count,
+                COALESCE(SUM(CASE WHEN r.rating <= 3 THEN 1 ELSE 0 END), 0) AS low_count,
                 COALESCE(SUM(CASE WHEN r.tanggal_review >= ? THEN 1 ELSE 0 END), 0) AS recent_count
          FROM toko t
          JOIN review r ON r.id_toko = t.id_toko
@@ -109,6 +115,27 @@ if ($storeScopeId === null && $tokoFilter === 0) {
     $storeSummaryStmt->bind_param('s', $recent30Start);
     $storeSummaryStmt->execute();
     $storeRatingSummary = $storeSummaryStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+
+if ($exportMode === 'stores') {
+    $rows = array_map(static function (array $sr): array {
+        $sCount = (int) $sr['review_count'];
+        $sPosPct = $sCount > 0 ? (int) round(((int) $sr['positive_count'] / $sCount) * 100) : 0;
+        return [
+            '#' . (int) $sr['id_toko'],
+            (string) $sr['nama_toko'],
+            number_format((float) $sr['avg_rating'], 2, '.', ''),
+            $sPosPct . '%',
+            (string) $sCount,
+            (string) (int) $sr['low_count'],
+            (string) (int) $sr['recent_count'],
+        ];
+    }, $storeRatingSummary);
+    output_csv_download(
+        'ringkasan-rating-toko-' . date('Ymd-His') . '.csv',
+        ['ID Toko', 'Nama Toko', 'Rata-Rata Rating', 'Kepuasan >= 4 (%)', 'Total Ulasan', 'Ulasan <= 3 Bintang', '30 Hari Terakhir'],
+        $rows
+    );
 }
 
 foreach ($distRows as $row) {
@@ -447,8 +474,11 @@ include '../../app/views/layout/sidebar.php';
         <div class="table-header">
             <div>
                 <h4>Ringkasan Rating per Toko</h4>
-                <p>Perbandingan rata-rata rating, kepuasan ≥4★, dan ulasan 30 hari terakhir</p>
+                <p>Perbandingan rata-rata rating, kepuasan ≥4★, ulasan perlu perhatian (≤3★), dan 30 hari terakhir</p>
             </div>
+            <a href="ulasan.php?export=stores" class="btn btn-outline-success">
+                <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor Ringkasan CSV
+            </a>
         </div>
         <div class="table-responsive">
             <table class="custom-table">
@@ -457,6 +487,7 @@ include '../../app/views/layout/sidebar.php';
                         <th>Toko</th>
                         <th>Rata-Rata</th>
                         <th>Kepuasan ≥ 4★</th>
+                        <th>Perlu Perhatian (≤ 3★)</th>
                         <th>Total Ulasan</th>
                         <th>30 Hari Terakhir</th>
                     </tr>
@@ -465,6 +496,7 @@ include '../../app/views/layout/sidebar.php';
                     <?php foreach ($storeRatingSummary as $sr):
                         $sCount = (int) $sr['review_count'];
                         $sPosPct = $sCount > 0 ? (int) round(((int) $sr['positive_count'] / $sCount) * 100) : 0;
+                        $sLowCount = (int) ($sr['low_count'] ?? 0);
                     ?>
                     <tr>
                         <td>
@@ -479,6 +511,15 @@ include '../../app/views/layout/sidebar.php';
                             </span>
                         </td>
                         <td><?= $sPosPct ?>%</td>
+                        <td>
+                            <?php if ($sLowCount > 0): ?>
+                            <a href="<?= e($buildReviewHref(['toko' => (int) $sr['id_toko'], 'rating' => 'low', 'page' => 1])) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                                <?= number_format($sLowCount) ?> ulasan
+                            </a>
+                            <?php else: ?>
+                            <span class="text-muted">0</span>
+                            <?php endif; ?>
+                        </td>
                         <td><span class="usage-pill"><?= number_format($sCount) ?> ulasan</span></td>
                         <td><?= number_format((int) $sr['recent_count']) ?> ulasan</td>
                     </tr>
