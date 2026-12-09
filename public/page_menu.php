@@ -676,16 +676,30 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         const btn = document.getElementById('shareStoreBtn');
         const url = window.location.origin + window.location.pathname + '?id_toko=' + STORE_ID;
         const title = (btn && btn.dataset && btn.dataset.storeName) || document.title || 'Street Food Gegerkalong';
+        let copied = false;
         try {
             if (navigator.share) {
                 await navigator.share({ title, url });
                 return;
             }
-            await navigator.clipboard.writeText(url);
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            } else if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                copied = Boolean(document.execCommand('copy'));
+                document.body.removeChild(ta);
+            }
         } catch (err) {
             if (err && err.name === 'AbortError') return;
         }
-        if (btn) {
+        if (copied && btn) {
             const label = btn.querySelector('span');
             if (label) {
                 const prev = label.textContent;

@@ -373,7 +373,15 @@ include '../../app/views/layout/sidebar.php';
 
                 <div class="detail-item">
                     <span class="detail-label">Lokasi</span>
-                    <span class="detail-value"><?= e($row['lokasi'] ?: '-') ?></span>
+                    <?php $tokoModalMapsUrl = google_maps_search_url($row['lokasi'] ?? null); ?>
+                    <span class="detail-value d-inline-flex align-items-center gap-2 flex-wrap">
+                        <span><?= e($row['lokasi'] ?: '-') ?></span>
+                        <?php if ($tokoModalMapsUrl !== null): ?>
+                        <a href="<?= e($tokoModalMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link">
+                            <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Maps
+                        </a>
+                        <?php endif; ?>
+                    </span>
                 </div>
 
                 <?php if (!empty($row['catatan_toko'])): ?>
