@@ -495,6 +495,18 @@ include '../../app/views/layout/sidebar.php';
                                 $metaLine = $payText !== '' ? ($payText . ' · ' . $courierText) : $courierText;
                                 ?>
                                 <small class="text-muted"><?= e($metaLine) ?></small>
+                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
+                                    $rowCourierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
+                                ?>
+                                <div class="order-courier-quick d-flex align-items-center gap-1 flex-wrap mt-1">
+                                    <a href="<?= e($rowCourierPath) ?>" target="_blank" rel="noopener" class="courier-map-link" title="Buka halaman konfirmasi kurir">
+                                        <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kurir
+                                    </a>
+                                    <button type="button" class="btn-copy-code btn-copy-courier" data-courier-path="<?= e($rowCourierPath) ?>" title="Salin tautan konfirmasi kurir" aria-label="Salin tautan kurir pesanan #<?= $oid ?>">
+                                        Salin
+                                    </button>
+                                </div>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <div class="d-flex flex-column gap-2">

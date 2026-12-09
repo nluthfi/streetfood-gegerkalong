@@ -311,7 +311,11 @@ $customerWaHref = whatsapp_url(
             <?php else: ?>
             <div class="review-alert review-alert-error mb-0">
                 <i class="fas fa-ban" aria-hidden="true"></i>
+                <?php if (!empty($order['alasan_batal'])): ?>
+                <span><strong>Pesanan dibatalkan:</strong> <?= e($order['alasan_batal']) ?></span>
+                <?php else: ?>
                 <span>Pesanan ini telah dibatalkan.</span>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
         </div>
