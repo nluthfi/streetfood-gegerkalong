@@ -234,6 +234,15 @@ include '../../app/views/layout/sidebar.php';
                         break;
                     }
                 }
+                if ($printScopeTitle === 'Street Food Gegerkalong') {
+                    $scopeNameStmt = $koneksi->prepare('SELECT nama_toko FROM toko WHERE id_toko = ? LIMIT 1');
+                    $scopeNameStmt->bind_param('i', $effectiveStoreId);
+                    $scopeNameStmt->execute();
+                    $scopeNameRow = $scopeNameStmt->get_result()->fetch_assoc();
+                    if (!empty($scopeNameRow['nama_toko'])) {
+                        $printScopeTitle = (string) $scopeNameRow['nama_toko'];
+                    }
+                }
             }
         }
         ?>

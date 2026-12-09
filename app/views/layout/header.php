@@ -18,7 +18,7 @@ require_admin();
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="<?= app_url('public/assets/css/style.css?v=20261208c') ?>">
+    <link rel="stylesheet" href="<?= app_url('public/assets/css/style.css?v=20261209a') ?>">
     <link rel="stylesheet" href="<?= app_url('public/assets/css/form.css?v=20261201c') ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
