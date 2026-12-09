@@ -247,7 +247,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                 </div>
                 <div class="hero-meta">
                     <?php if ($toko['rating']): ?>
-                    <a href="#reviewsList" class="meta-item rating-item" style="text-decoration:none" title="Lihat ulasan pelanggan"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?><?= $totalReviews > 0 ? ' (' . number_format($totalReviews) . ' ulasan)' : '' ?></a>
+                    <a href="#reviewsSection" class="meta-item rating-item" style="text-decoration:none" title="Lihat ulasan pelanggan"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?><?= $totalReviews > 0 ? ' (' . number_format($totalReviews) . ' ulasan)' : '' ?></a>
                     <?php endif; ?>
                     <?php if ($toko['lokasi']):
                         $storeMapsUrl = google_maps_search_url($toko['lokasi']);
@@ -524,7 +524,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         </div>
 
         <!-- REVIEWS -->
-        <div class="reviews-section">
+        <div class="reviews-section" id="reviewsSection">
             <div class="reviews-header">
                 <span>Ulasan Pelanggan</span>
                 <?php if ($totalReviews > 0): ?>
@@ -541,6 +541,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             <div class="reviews-controls">
                 <select id="reviewRatingFilter" class="review-filter-select" aria-label="Filter rating ulasan" onchange="applyReviewFilterAndSort()">
                     <option value="0">Semua Rating</option>
+                    <option value="high">Positif (≥ 4★)</option>
+                    <option value="low">Kritis (≤ 3★)</option>
                     <?php for ($star = 5; $star >= 1; $star--): ?>
                     <option value="<?= $star ?>"><?= $star ?> ★</option>
                     <?php endfor; ?>
@@ -1139,7 +1141,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         const list = document.getElementById('reviewsList');
         if (!list) return;
         const cards = [...document.querySelectorAll('#reviewsList .review-card')];
-        const ratingVal = parseInt(document.getElementById('reviewRatingFilter')?.value || '0', 10) || 0;
+        const ratingRaw = document.getElementById('reviewRatingFilter')?.value || '0';
+        const ratingVal = /^\d+$/.test(ratingRaw) ? parseInt(ratingRaw, 10) : 0;
         const sortVal = document.getElementById('reviewSortSelect')?.value || 'newest';
         const btn = document.getElementById('toggleReviewsBtn');
         const emptyEl = document.getElementById('emptyFilteredReviews');
@@ -1148,7 +1151,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         const matching = [];
         cards.forEach(card => {
             const cardRating = parseInt(card.dataset.rating || '0', 10) || 0;
-            const ok = ratingVal === 0 || cardRating === ratingVal;
+            let ok = true;
+            if (ratingRaw === 'high') ok = cardRating >= 4;
+            else if (ratingRaw === 'low') ok = cardRating > 0 && cardRating <= 3;
+            else if (ratingVal > 0) ok = cardRating === ratingVal;
             card.hidden = !ok;
             card.classList.toggle('is-hidden-review', !ok);
             if (ok) matching.push(card);
