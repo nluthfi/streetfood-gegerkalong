@@ -672,6 +672,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         syncStoreFavoriteBtn();
     }
 
+    let shareLabelOrig = '';
+    let shareResetTimer = null;
     async function shareStore() {
         const btn = document.getElementById('shareStoreBtn');
         const url = window.location.origin + window.location.pathname + '?id_toko=' + STORE_ID;
@@ -702,9 +704,13 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (copied && btn) {
             const label = btn.querySelector('span');
             if (label) {
-                const prev = label.textContent;
+                if (!shareResetTimer) shareLabelOrig = label.textContent;
+                else clearTimeout(shareResetTimer);
                 label.textContent = 'Tersalin!';
-                setTimeout(() => { label.textContent = prev; }, 1600);
+                shareResetTimer = setTimeout(() => {
+                    label.textContent = shareLabelOrig;
+                    shareResetTimer = null;
+                }, 1600);
             }
         }
     }

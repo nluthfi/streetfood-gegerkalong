@@ -770,6 +770,8 @@ include '../../app/views/layout/sidebar.php';
     });
 
     document.querySelectorAll('.btn-copy-courier').forEach((btn) => {
+        let origHtml = '';
+        let resetTimer = null;
         btn.addEventListener('click', async () => {
             const target = btn.dataset.target ? document.getElementById(btn.dataset.target) : null;
             let textToCopy = target ? target.value : '';
@@ -802,9 +804,13 @@ include '../../app/views/layout/sidebar.php';
                 }
             } catch (_) {}
             if (!copied) return;
-            const original = btn.innerHTML;
+            if (!resetTimer) origHtml = btn.innerHTML;
+            else clearTimeout(resetTimer);
             btn.textContent = 'Tersalin!';
-            setTimeout(() => { btn.innerHTML = original; }, 1600);
+            resetTimer = setTimeout(() => {
+                btn.innerHTML = origHtml;
+                resetTimer = null;
+            }, 1600);
         });
     });
 

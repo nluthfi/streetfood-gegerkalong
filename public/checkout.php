@@ -102,8 +102,8 @@ try {
     render_public_error(
         'Checkout Tidak Valid',
         $message,
-        'page_menu.php?id_toko=' . (int) $idToko,
-        'Kembali ke Toko'
+        'page_menu.php?id_toko=' . (int) $idToko . '#cart',
+        'Kembali ke Keranjang'
     );
 }
 ?>
@@ -180,7 +180,12 @@ try {
     </div>
 
     <div class="checkout-card">
-        <h2>Ringkasan Pesanan (<?= number_format($totalQty) ?> item)</h2>
+        <div class="checkout-section-head">
+            <h2>Ringkasan Pesanan (<?= number_format($totalQty) ?> item)</h2>
+            <a href="page_menu.php?id_toko=<?= (int) $idToko ?>#cart" class="checkout-edit-cart-link">
+                <i class="fas fa-pen" aria-hidden="true"></i> Ubah Keranjang
+            </a>
+        </div>
         <?php foreach ($items as $item):
             $imgSrc = public_asset_url($item['foto_menu'] ?? '', 'makanan');
         ?>

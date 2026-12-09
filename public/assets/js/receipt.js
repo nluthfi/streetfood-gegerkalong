@@ -30,12 +30,18 @@
     ].forEach(({ id, attr }) => {
         const btn = document.getElementById(id);
         if (!btn) return;
+        let origLabel = '';
+        let resetTimer = null;
         btn.addEventListener('click', async () => {
             const val = (btn.dataset && btn.dataset[attr]) || '';
             if (!(await copyTextWithFallback(val))) return;
-            const prev = btn.textContent;
+            if (!resetTimer) origLabel = btn.textContent;
+            else clearTimeout(resetTimer);
             btn.textContent = 'Tersalin!';
-            setTimeout(() => { btn.textContent = prev; }, 1600);
+            resetTimer = setTimeout(() => {
+                btn.textContent = origLabel;
+                resetTimer = null;
+            }, 1600);
         });
     });
 

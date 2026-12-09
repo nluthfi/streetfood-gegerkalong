@@ -82,6 +82,16 @@ $storeWaUrl = whatsapp_url(
         <div class="logo-icon">🍜</div>
         <div class="logo-text">STREET FOOD<small>Gegerkalong</small></div>
     </a>
+    <div class="topbar-right">
+        <?php $sessionOrderCount = session_recent_order_count(); ?>
+        <a class="btn-nav-link" href="cek_pesanan.php">
+            <span aria-hidden="true">🧾</span>
+            <span>Cek Pesanan</span>
+            <?php if ($sessionOrderCount > 0): ?>
+            <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
+            <?php endif; ?>
+        </a>
+    </div>
 </header>
 <main class="success-wrap">
     <div class="success-card">
