@@ -7,14 +7,14 @@ require '../../app/config/database.php';
 try {
     $id = post_int('id');
 
-    $returnRating = filter_input(INPUT_POST, 'return_rating', FILTER_VALIDATE_INT);
+    $returnRating = post_text('return_rating', 10, false);
     $returnToko = filter_input(INPUT_POST, 'return_toko', FILTER_VALIDATE_INT);
     $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
     $returnQ = post_text('return_q', 100, false);
     $returnSort = post_text('return_sort', 20, false);
 
     $query = [];
-    if ($returnRating !== false && $returnRating !== null && $returnRating >= 1 && $returnRating <= 5) {
+    if (in_array($returnRating, ['low', 'high', '1', '2', '3', '4', '5'], true)) {
         $query['rating'] = $returnRating;
     }
     if ($returnToko !== false && $returnToko !== null && $returnToko >= 1) {

@@ -44,9 +44,10 @@ if ($storeScopeId !== null) {
             (SELECT COUNT(*) FROM menu WHERE id_toko = ?) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ? AND is_available = 0) AS menu_habis,
             0 AS total_pembayaran,
-            (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan
+            (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan,
+            (SELECT COUNT(*) FROM review WHERE id_toko = ? AND rating <= 3) AS low_reviews
     ");
-    $statsStmt->bind_param('iii', $storeScopeId, $storeScopeId, $storeScopeId);
+    $statsStmt->bind_param('iiii', $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId);
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
 } else {
@@ -58,7 +59,8 @@ if ($storeScopeId !== null) {
             (SELECT COUNT(*) FROM menu) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE is_available = 0) AS menu_habis,
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
-            (SELECT COUNT(*) FROM review) AS total_ulasan
+            (SELECT COUNT(*) FROM review) AS total_ulasan,
+            (SELECT COUNT(*) FROM review WHERE rating <= 3) AS low_reviews
     ")->fetch_assoc();
 }
 
@@ -199,6 +201,7 @@ foreach ($peakHours as $ph) {
     }
 }
 $menuHabisCount = (int) ($stats['menu_habis'] ?? 0);
+$lowReviewsCount = (int) ($stats['low_reviews'] ?? 0);
 
 $reviewWhere = $storeScopeId !== null ? 'WHERE r.id_toko = ?' : '';
 $recentReviewStmt = $koneksi->prepare("
@@ -385,11 +388,13 @@ include '../app/views/layout/sidebar.php';
             </div>
         </a>
 
-        <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="dashboard-card dashboard-card-link">
+        <a href="<?= app_url($lowReviewsCount > 0 ? 'admin/ulasan/ulasan.php?rating=low' : 'admin/ulasan/ulasan.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Ulasan</h6>
                 <h3><?= number_format((int) $stats['total_ulasan']) ?></h3>
-                <span class="dashboard-card-sub"><?= $storeScopeId === null ? 'Kelola ulasan pelanggan' : 'Lihat ulasan toko' ?></span>
+                <span class="dashboard-card-sub">
+                    <?= $lowReviewsCount > 0 ? number_format($lowReviewsCount) . ' ulasan ≤ 3★ · perlu perhatian' : ($storeScopeId === null ? 'Kelola ulasan pelanggan' : 'Lihat ulasan toko') ?>
+                </span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-star" aria-hidden="true"></i>
@@ -888,9 +893,17 @@ include '../app/views/layout/sidebar.php';
                 <h4>Ulasan Terbaru</h4>
                 <p>5 ulasan pelanggan terakhir<?= $storeScopeId !== null ? ' untuk toko Anda' : '' ?></p>
             </div>
-            <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="btn btn-outline-secondary">
-                Lihat Semua Ulasan
-            </a>
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($lowReviewsCount > 0): ?>
+                <a href="<?= app_url('admin/ulasan/ulasan.php?rating=low') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span><?= number_format($lowReviewsCount) ?> perlu perhatian (≤ 3★)</span>
+                </a>
+                <?php endif; ?>
+                <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="btn btn-outline-secondary">
+                    Lihat Semua Ulasan
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">

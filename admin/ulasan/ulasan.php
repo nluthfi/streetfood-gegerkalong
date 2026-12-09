@@ -6,10 +6,9 @@ require_once '../../app/views/layout/alerts.php';
 
 $storeScopeId = current_user_store_id();
 
-$ratingFilter = filter_input(INPUT_GET, 'rating', FILTER_VALIDATE_INT);
-if ($ratingFilter === false || $ratingFilter === null || $ratingFilter < 1 || $ratingFilter > 5) {
-    $ratingFilter = 0;
-}
+$rawRating = trim((string) ($_GET['rating'] ?? ''));
+$allowedRatings = ['low', 'high', '5', '4', '3', '2', '1'];
+$ratingFilter = in_array($rawRating, $allowedRatings, true) ? $rawRating : '';
 
 if ($storeScopeId !== null) {
     $tokoFilter = $storeScopeId;
@@ -126,9 +125,13 @@ $where = [];
 $params = [];
 $types = '';
 
-if ($ratingFilter > 0) {
+if ($ratingFilter === 'low') {
+    $where[] = 'r.rating <= 3';
+} elseif ($ratingFilter === 'high') {
+    $where[] = 'r.rating >= 4';
+} elseif ($ratingFilter !== '') {
     $where[] = 'r.rating = ?';
-    $params[] = $ratingFilter;
+    $params[] = (int) $ratingFilter;
     $types .= 'i';
 }
 if ($tokoFilter > 0) {
@@ -149,13 +152,13 @@ $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
 $buildReviewHref = static function (array $overrides = []) use ($ratingFilter, $tokoFilter, $keyword, $sortFilter, $storeScopeId): string {
     $args = [];
-    $rating = $overrides['rating'] ?? $ratingFilter;
+    $rating = (string) ($overrides['rating'] ?? $ratingFilter);
     $toko = $storeScopeId !== null ? 0 : ($overrides['toko'] ?? $tokoFilter);
     $q = $overrides['q'] ?? $keyword;
     $sort = $overrides['sort'] ?? $sortFilter;
     $targetPage = $overrides['page'] ?? 1;
 
-    if ($rating > 0) {
+    if ($rating !== '') {
         $args['rating'] = $rating;
     }
     if ($toko > 0) {
@@ -235,7 +238,7 @@ $listStmt->bind_param($listTypes, ...$listParams);
 $listStmt->execute();
 $reviews = $listStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$hasActiveFilters = $ratingFilter > 0 || ($storeScopeId === null && $tokoFilter > 0) || $keyword !== '' || $sortFilter !== 'newest';
+$hasActiveFilters = $ratingFilter !== '' || ($storeScopeId === null && $tokoFilter > 0) || $keyword !== '' || $sortFilter !== 'newest';
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -309,13 +312,27 @@ include '../../app/views/layout/sidebar.php';
         </div>
         <?php endif; ?>
 
+        <?php
+        $lowRatingCount = $ratingCounts[1] + $ratingCounts[2] + $ratingCounts[3];
+        $highRatingCount = $ratingCounts[4] + $ratingCounts[5];
+        ?>
         <div class="status-filter-tabs" role="navigation" aria-label="Filter rating ulasan">
-            <a href="<?= e($buildReviewHref(['rating' => 0, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 0 ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => '', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === '' ? ' active' : '' ?>">
                 <span>Semua</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[0]) ?></span>
             </a>
-            <?php for ($star = 5; $star >= 1; $star--): ?>
-            <a href="<?= e($buildReviewHref(['rating' => $star, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === $star ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => 'low', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'low' ? ' active' : '' ?>">
+                <span>Perlu Perhatian (≤ 3★)</span>
+                <span class="status-tab-count"><?= number_format($lowRatingCount) ?></span>
+            </a>
+            <a href="<?= e($buildReviewHref(['rating' => 'high', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'high' ? ' active' : '' ?>">
+                <span>Positif (≥ 4★)</span>
+                <span class="status-tab-count"><?= number_format($highRatingCount) ?></span>
+            </a>
+            <?php for ($star = 5; $star >= 1; $star--):
+                $starKey = (string) $star;
+            ?>
+            <a href="<?= e($buildReviewHref(['rating' => $starKey, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === $starKey ? ' active' : '' ?>">
                 <span><?= $star ?> ★</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[$star]) ?></span>
             </a>
@@ -323,8 +340,8 @@ include '../../app/views/layout/sidebar.php';
         </div>
 
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
-            <?php if ($ratingFilter > 0): ?>
-            <input type="hidden" name="rating" value="<?= $ratingFilter ?>">
+            <?php if ($ratingFilter !== ''): ?>
+            <input type="hidden" name="rating" value="<?= e($ratingFilter) ?>">
             <?php endif; ?>
             <?php if ($storeScopeId === null): ?>
             <select name="toko" class="form-select" style="max-width: 240px;" aria-label="Filter berdasarkan toko">
@@ -398,7 +415,7 @@ include '../../app/views/layout/sidebar.php';
                                     <form action="hapus_ulasan.php" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus ulasan ini? Rating toko akan dihitung ulang.')">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="id" value="<?= $rid ?>">
-                                        <input type="hidden" name="return_rating" value="<?= $ratingFilter ?>">
+                                        <input type="hidden" name="return_rating" value="<?= e($ratingFilter) ?>">
                                         <input type="hidden" name="return_toko" value="<?= $tokoFilter ?>">
                                         <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                         <input type="hidden" name="return_sort" value="<?= e($sortFilter) ?>">
