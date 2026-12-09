@@ -5,7 +5,7 @@
  */
 function build_order_filters(?int $storeScopeId, array $query): array
 {
-    $allowedStatuses = ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+    $allowedStatuses = ['aktif', 'baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
     $status = trim((string) ($query['status'] ?? ''));
     if (!in_array($status, $allowedStatuses, true)) {
         $status = '';
@@ -43,7 +43,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $params[] = $effectiveStoreId;
         $types .= 'i';
     }
-    if ($status !== '') {
+    if ($status === 'aktif') {
+        $where[] = "p.status IN ('baru', 'diproses', 'dikirim')";
+    } elseif ($status !== '') {
         $where[] = 'p.status = ?';
         $params[] = $status;
         $types .= 's';

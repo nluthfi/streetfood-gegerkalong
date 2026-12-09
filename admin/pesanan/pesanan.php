@@ -26,6 +26,7 @@ $offset = ($page - 1) * $perPage;
 
 $statusCounts = [
     'all' => 0,
+    'aktif' => 0,
     'baru' => 0,
     'diproses' => 0,
     'dikirim' => 0,
@@ -46,6 +47,7 @@ while ($row = $countResult->fetch_assoc()) {
         $statusCounts['all'] += (int) $row['cnt'];
     }
 }
+$statusCounts['aktif'] = $statusCounts['baru'] + $statusCounts['diproses'] + $statusCounts['dikirim'];
 
 $summarySql = "SELECT
                    COUNT(*) AS total,
@@ -116,6 +118,7 @@ if ($orders) {
 
 $statusLabels = [
     '' => 'Semua',
+    'aktif' => 'Aktif',
     'baru' => 'Baru',
     'diproses' => 'Diproses',
     'dikirim' => 'Dikirim',

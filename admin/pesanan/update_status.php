@@ -43,7 +43,7 @@ try {
     if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
         $returnQuery['toko'] = $returnToko;
     }
-    if (in_array($returnStatus, $allowedStatuses, true)) {
+    if (in_array($returnStatus, array_merge(['aktif'], $allowedStatuses), true)) {
         $returnQuery['status'] = $returnStatus;
     }
     if (in_array($returnMitra, ['direct', 'courier'], true) || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
