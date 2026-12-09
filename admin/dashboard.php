@@ -134,9 +134,12 @@ for ($i = 0; $i < 7; $i++) {
 }
 
 $recentStmt = $koneksi->prepare("
-    SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan, t.nama_toko
+    SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
+           t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
+    LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+    LEFT JOIN bayar b ON b.id_metode = p.id_metode
     {$scopeJoinWhere}
     ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
     LIMIT 8
@@ -496,9 +499,16 @@ include '../app/views/layout/sidebar.php';
                 <h4>Pesanan Terbaru</h4>
                 <p>8 pesanan terakhir dari pelanggan</p>
             </div>
-            <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
-                Lihat Semua Pesanan
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <?php if ((int) $orderStats['pesanan_aktif'] > 0): ?>
+                <a href="<?= app_url('admin/pesanan/pesanan.php?status=aktif') ?>" class="btn btn-outline-warning">
+                    Pesanan Aktif (<?= number_format((int) $orderStats['pesanan_aktif']) ?>)
+                </a>
+                <?php endif; ?>
+                <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-primary">
+                    Lihat Semua Pesanan
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">
@@ -506,7 +516,9 @@ include '../app/views/layout/sidebar.php';
                 <thead>
                     <tr>
                         <th>ID</th>
+                        <?php if ($storeScopeId === null): ?>
                         <th>Toko</th>
+                        <?php endif; ?>
                         <th>Pemesan</th>
                         <th>Total</th>
                         <th>Status</th>
@@ -517,15 +529,28 @@ include '../app/views/layout/sidebar.php';
                     <?php foreach ($recentOrders as $order):
                         $meta = $statusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru'];
                         $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . (int) $order['id_pesanan']]));
+                        $recentTelUrl = tel_url($order['no_telepon'] ?? null);
+                        $recentPayText = trim((string) ($order['metode_pembayaran'] ?? ''));
+                        $recentCourierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
+                        $recentMetaLine = $recentPayText !== '' ? ($recentPayText . ' · ' . $recentCourierText) : $recentCourierText;
                     ?>
                     <tr>
                         <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= (int) $order['id_pesanan'] ?></a></td>
+                        <?php if ($storeScopeId === null): ?>
                         <td><?= e($order['nama_toko']) ?></td>
+                        <?php endif; ?>
                         <td>
                             <?= e($order['nama_pemesan']) ?><br>
+                            <?php if ($recentTelUrl !== null): ?>
+                            <small><a href="<?= e($recentTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
+                            <?php else: ?>
                             <small class="text-muted"><?= e($order['no_telepon']) ?></small>
+                            <?php endif; ?>
                         </td>
-                        <td>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></td>
+                        <td>
+                            <div>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></div>
+                            <small class="text-muted"><?= e($recentMetaLine) ?></small>
+                        </td>
                         <td>
                             <span class="order-status-badge <?= e($meta['class']) ?>">
                                 <?= e($meta['label']) ?>
@@ -536,7 +561,7 @@ include '../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                     <?php if (!$recentOrders): ?>
                     <tr>
-                        <td colspan="6" class="text-center">Belum ada pesanan masuk.</td>
+                        <td colspan="<?= $storeScopeId === null ? 6 : 5 ?>" class="text-center">Belum ada pesanan masuk.</td>
                     </tr>
                     <?php endif; ?>
                 </tbody>
