@@ -196,7 +196,12 @@ try {
         null,
         $customerJar
     );
-    e2e_true($checkoutRes['status'] === 200, 'customer checkout GET returns 200');
+    $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
+    e2e_true(
+        $checkoutRes['status'] === 200
+            && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
+        'customer checkout GET returns 200 with store Maps link'
+    );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
     $deliveryAddress = 'Jl. Gegerkalong Girang No. 45';
@@ -222,7 +227,6 @@ try {
     $createdOrderId = (int) $om[1];
 
     $receiptRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $customerJar);
-    $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     $expectedDeliveryMapsUrl = google_maps_search_url($deliveryAddress);
     e2e_true(
         $receiptRes['status'] === 200
@@ -768,8 +772,9 @@ try {
     $ordersAfterProses = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
     e2e_true(
         $ordersAfterProses['status'] === 200
-            && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai')),
-        'admin/pesanan/pesanan.php renders next one-click progression button after diproses'
+            && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai'))
+            && (!$mitraRow || (str_contains($ordersAfterProses['body'], 'order-courier-quick') && str_contains($ordersAfterProses['body'], 'data-courier-path'))),
+        'admin/pesanan/pesanan.php renders next one-click progression button and inline courier quick-copy'
     );
 
     // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard + filter retention)
@@ -931,6 +936,20 @@ try {
         $cancelCsv['status'] === 200 && str_contains($cancelCsv['body'], $cancelReason),
         'export_csv includes cancellation reason'
     );
+
+    if ($mitraRow) {
+        $cancelledTokenRow = $db->query('SELECT delivery_token FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
+        $cancelledToken = (string) ($cancelledTokenRow['delivery_token'] ?? '');
+        if ($cancelledToken !== '') {
+            $kurirCancelled = http_request($baseUrl . '/public/kurir.php?token=' . urlencode($cancelledToken), null, $anonJar);
+            e2e_true(
+                $kurirCancelled['status'] === 200
+                    && str_contains($kurirCancelled['body'], 'Pesanan dibatalkan:')
+                    && str_contains($kurirCancelled['body'], $cancelReason),
+                'public/kurir.php displays cancellation reason on cancelled orders'
+            );
+        }
+    }
 
     $fallbackMitra = $mitraRow ?: $db->query('SELECT id_mitra FROM mitra ORDER BY id_mitra ASC LIMIT 1')->fetch_assoc();
     $assignedMitraId = $fallbackMitra ? (string) $fallbackMitra['id_mitra'] : '';
@@ -1329,8 +1348,26 @@ try {
         $ownerDashReviews['status'] === 200
             && str_contains($ownerDashReviews['body'], 'Ulasan Terbaru')
             && str_contains($ownerDashReviews['body'], $revHighMarker)
+            && str_contains($ownerDashReviews['body'], 'admin/ulasan/ulasan.php?rating=low')
+            && str_contains($ownerDashReviews['body'], 'perlu perhatian')
             && (!$otherStoreRow || !str_contains($ownerDashReviews['body'], $otherRevMarker)),
-        'store owner dashboard renders scoped Ulasan Terbaru panel'
+        'store owner dashboard renders scoped Ulasan Terbaru panel and low-rating triage link'
+    );
+
+    $ownerLowReviews = http_request($baseUrl . '/admin/ulasan/ulasan.php?rating=low', null, $ownerJar);
+    e2e_true(
+        $ownerLowReviews['status'] === 200
+            && str_contains($ownerLowReviews['body'], $revLowMarker)
+            && !str_contains($ownerLowReviews['body'], $revHighMarker),
+        'admin/ulasan/ulasan.php?rating=low filters <=3 star reviews'
+    );
+
+    $ownerHighReviews = http_request($baseUrl . '/admin/ulasan/ulasan.php?rating=high', null, $ownerJar);
+    e2e_true(
+        $ownerHighReviews['status'] === 200
+            && str_contains($ownerHighReviews['body'], $revHighMarker)
+            && !str_contains($ownerHighReviews['body'], $revLowMarker),
+        'admin/ulasan/ulasan.php?rating=high filters >=4 star reviews'
     );
 
     $adminDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
@@ -1376,13 +1413,13 @@ try {
     e2e_true($ownerDelReview['status'] === 403, 'store owner is blocked from deleting customer reviews');
 
     $adminReviewsPage = http_request(
-        $baseUrl . '/admin/ulasan/ulasan.php?toko=' . $storeId . '&sort=rating_asc&q=' . rawurlencode('E2E'),
+        $baseUrl . '/admin/ulasan/ulasan.php?rating=low&toko=' . $storeId . '&sort=rating_asc&q=' . rawurlencode('E2E'),
         null,
         $adminJar
     );
     e2e_true(
         $adminReviewsPage['status'] === 200 && str_contains($adminReviewsPage['body'], $revLowMarker),
-        'super-admin filters reviews by store, keyword, and sort'
+        'super-admin filters reviews by low rating, store, keyword, and sort'
     );
     $adminReviewCsrf = extract_csrf($adminReviewsPage['body'], 'admin/ulasan/ulasan.php');
     $adminDelReview = http_request(
@@ -1390,6 +1427,7 @@ try {
         [
             'csrf_token' => $adminReviewCsrf,
             'id' => (string) $revLowId,
+            'return_rating' => 'low',
             'return_toko' => (string) $storeId,
             'return_sort' => 'rating_asc',
             'return_q' => 'E2E',
@@ -1399,8 +1437,9 @@ try {
     e2e_true(
         $adminDelReview['status'] === 302
             && str_contains($adminDelReview['location'], 'success=hapus')
+            && str_contains($adminDelReview['location'], 'rating=low')
             && str_contains($adminDelReview['location'], 'sort=rating_asc'),
-        'super-admin deletes review and preserves active sort in redirect'
+        'super-admin deletes review and preserves rating=low and active sort in redirect'
     );
 
     // 4. Admin password reset + live is_active = 0 eviction of active session + user filters

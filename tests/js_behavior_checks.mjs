@@ -1067,6 +1067,100 @@ for (const rel of [
     const css = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
     assert.match(css, /\.track-auto-refresh[\s\S]*display:\s*none\s*!important/);
     assert.match(css, /body:not\(\.modal-open\) \.table-container > nav/);
+    assert.match(css, /body:not\(\.modal-open\) \.order-courier-quick/);
+}
+
+// 9. receipt.js clipboard fallback (order code & courier address) and pesanan inline courier copy
+{
+    const receiptRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    const copyOrderBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#88' } });
+    const copyAddrBtn = makeElement({ id: 'copyCourierAddressBtn', textContent: 'Salin', dataset: { copyAddress: 'Jl. Gegerkalong 10' } });
+    const appended = [];
+    let execOk = false;
+    let lastCopied = '';
+    const receiptIds = {
+        copyOrderCodeBtn: copyOrderBtn,
+        copyCourierAddressBtn: copyAddrBtn,
+    };
+    const receiptCtx = vm.createContext({
+        setTimeout,
+        clearTimeout,
+        navigator: {},
+        window: { location: { href: '' }, print() {} },
+        document: {
+            body: {
+                appendChild(node) { appended.push(node); },
+                removeChild(node) {
+                    const i = appended.indexOf(node);
+                    if (i !== -1) appended.splice(i, 1);
+                },
+            },
+            createElement: tag => makeElement({ id: tag }),
+            execCommand(cmd) {
+                if (cmd === 'copy' && appended[0]) lastCopied = appended[0].value;
+                return execOk;
+            },
+            getElementById: id => receiptIds[id] || null,
+        },
+    });
+    vm.runInContext(receiptRaw, receiptCtx);
+
+    await copyOrderBtn.dispatchEvent('click');
+    assert.equal(copyOrderBtn.textContent, 'Salin');
+    await copyAddrBtn.dispatchEvent('click');
+    assert.equal(copyAddrBtn.textContent, 'Salin');
+
+    execOk = true;
+    await copyOrderBtn.dispatchEvent('click');
+    assert.equal(lastCopied, '#88');
+    assert.equal(copyOrderBtn.textContent, 'Tersalin!');
+    assert.equal(appended.length, 0);
+
+    await copyAddrBtn.dispatchEvent('click');
+    assert.equal(lastCopied, 'Jl. Gegerkalong 10');
+    assert.equal(copyAddrBtn.textContent, 'Tersalin!');
+    assert.equal(appended.length, 0);
+
+    const pesananScripts = extractScripts('admin/pesanan/pesanan.php');
+    const pesananRaw = pesananScripts[pesananScripts.length - 1];
+    const inlineCopyBtn = makeElement({
+        id: 'inlineCourierCopy',
+        innerHTML: 'Salin',
+        textContent: 'Salin',
+        dataset: { courierPath: '/public/kurir.php?token=0123456789abcdef0123456789abcdef' },
+    });
+    const adminAppended = [];
+    let adminCopied = '';
+    const pesananCtx = vm.createContext({
+        URL,
+        setTimeout,
+        setInterval: () => 0,
+        clearTimeout,
+        navigator: {},
+        window: { location: { origin: 'http://localhost:8080', reload() {} }, print() {} },
+        document: {
+            body: {
+                appendChild(node) { adminAppended.push(node); },
+                removeChild(node) {
+                    const i = adminAppended.indexOf(node);
+                    if (i !== -1) adminAppended.splice(i, 1);
+                },
+            },
+            createElement: tag => makeElement({ id: tag }),
+            execCommand(cmd) {
+                if (cmd === 'copy' && adminAppended[0]) adminCopied = adminAppended[0].value;
+                return true;
+            },
+            getElementById: () => null,
+            querySelectorAll: sel => (sel === '.btn-copy-courier' ? [inlineCopyBtn] : []),
+            addEventListener() {},
+        },
+    });
+    vm.runInContext(pesananRaw, pesananCtx);
+    await inlineCopyBtn.dispatchEvent('click');
+    assert.equal(adminCopied, 'http://localhost:8080/public/kurir.php?token=0123456789abcdef0123456789abcdef');
+    assert.equal(inlineCopyBtn.textContent, 'Tersalin!');
+    assert.equal(adminAppended.length, 0);
 }
 
 console.log('All JS behavior checks passed.');
