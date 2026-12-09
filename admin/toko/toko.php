@@ -258,7 +258,10 @@ include '../../app/views/layout/sidebar.php';
                                     <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
                                     <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
                                     <input type="hidden" name="return_page" value="<?= $page ?>">
-                                    <?php $isPaused = (int) ($row['is_paused'] ?? 0) === 1; ?>
+                                    <?php
+                                    $isPaused = (int) ($row['is_paused'] ?? 0) === 1;
+                                    $isScheduleOpen = is_store_open($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, null, $isPaused);
+                                    ?>
                                     <button type="submit"
                                         class="order-status-badge <?= $isPaused ? 'order-status-dibatalkan' : 'order-status-selesai' ?> border-0"
                                         style="cursor:pointer"
@@ -266,6 +269,9 @@ include '../../app/views/layout/sidebar.php';
                                         aria-label="Ubah status operasional <?= e($row['nama_toko']) ?> (saat ini <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>)">
                                         <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>
                                     </button>
+                                    <?php if (!$isPaused && $isScheduleOpen === false): ?>
+                                    <small class="text-muted ms-1">(di luar jam)</small>
+                                    <?php endif; ?>
                                 </form>
                             </td>
                             <td>

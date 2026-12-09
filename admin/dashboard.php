@@ -560,6 +560,17 @@ include '../app/views/layout/sidebar.php';
                             <span class="order-status-badge <?= e($meta['class']) ?>">
                                 <?= e($meta['label']) ?>
                             </span>
+                            <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)):
+                                $recentTs = strtotime((string) $order['tanggal_pesanan']);
+                                if ($recentTs !== false && $recentTs <= time()):
+                                    $recentElapsedMin = (int) floor((time() - $recentTs) / 60);
+                            ?>
+                            <div class="mt-1">
+                                <small class="order-wait-badge<?= ($order['status'] === 'baru' && $recentElapsedMin >= 15) ? ' is-overdue' : '' ?>" title="Durasi sejak pesanan masuk">
+                                    <?= e(format_duration_minutes($recentElapsedMin)) ?> lalu
+                                </small>
+                            </div>
+                            <?php endif; endif; ?>
                         </td>
                         <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
                     </tr>
@@ -580,9 +591,17 @@ include '../app/views/layout/sidebar.php';
                 <h4>Menu Terlaris</h4>
                 <p>5 menu paling banyak dipesan (tidak termasuk pesanan dibatalkan)</p>
             </div>
-            <a href="<?= app_url('admin/menu/menu.php') ?>" class="btn btn-outline-secondary">
-                Kelola Menu
-            </a>
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($menuHabisCount > 0): ?>
+                <a href="<?= app_url('admin/menu/menu.php?status=habis') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span><?= number_format($menuHabisCount) ?> menu habis</span>
+                </a>
+                <?php endif; ?>
+                <a href="<?= app_url('admin/menu/menu.php') ?>" class="btn btn-outline-secondary">
+                    Kelola Menu
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">
