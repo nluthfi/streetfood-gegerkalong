@@ -3365,6 +3365,7 @@ body {
     body:not(.modal-open) .table-container > nav,
     body:not(.modal-open) .courier-map-link,
     body:not(.modal-open) .order-courier-quick,
+    body:not(.modal-open) .order-bulk-col,
     body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table th:last-child,
     body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table td:last-child {
         display: none !important;
@@ -3817,4 +3818,36 @@ a.meta-item.rating-item:hover {
 .orders-print-header {
     display: none;
 }
+
+.checkout-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.checkout-section-head h2 {
+    margin-bottom: 0;
+}
+
+.checkout-edit-cart-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(240, 165, 0, 0.35);
+    background: rgba(240, 165, 0, 0.1);
+}
+
+.checkout-edit-cart-link:hover {
+    background: rgba(240, 165, 0, 0.18);
+}
+
 
