@@ -3364,6 +3364,7 @@ body {
     body:not(.modal-open) .table-header .d-flex,
     body:not(.modal-open) .table-container > nav,
     body:not(.modal-open) .courier-map-link,
+    body:not(.modal-open) .order-courier-quick,
     body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table th:last-child,
     body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table td:last-child {
         display: none !important;
