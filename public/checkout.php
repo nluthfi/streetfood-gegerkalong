@@ -141,10 +141,19 @@ try {
     <div class="checkout-card">
         <h1>Checkout</h1>
         <p><?= e($storeName) ?></p>
-        <?php if ($storeLokasi !== '' || $hoursLabel !== ''): ?>
+        <?php if ($storeLokasi !== '' || $hoursLabel !== ''):
+            $checkoutStoreMapsUrl = $storeLokasi !== '' ? google_maps_search_url($storeLokasi) : null;
+        ?>
         <div class="checkout-store-meta">
             <?php if ($storeLokasi !== ''): ?>
-            <span><i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i> <?= e($storeLokasi) ?></span>
+            <span>
+                <i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i> <?= e($storeLokasi) ?>
+                <?php if ($checkoutStoreMapsUrl !== null): ?>
+                <a class="courier-map-link ms-1" href="<?= e($checkoutStoreMapsUrl) ?>" target="_blank" rel="noopener">
+                    <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
+                </a>
+                <?php endif; ?>
+            </span>
             <?php endif; ?>
             <?php if ($hoursLabel !== ''): ?>
             <span><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hoursLabel) ?></span>

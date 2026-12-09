@@ -998,6 +998,15 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeFilter();
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const tag = e.target && e.target.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+            const searchEl = document.getElementById('searchInput');
+            if (searchEl && typeof searchEl.focus === 'function') {
+                e.preventDefault();
+                searchEl.focus();
+            }
+        }
     });
 
     if (typeof window.addEventListener === 'function') {
