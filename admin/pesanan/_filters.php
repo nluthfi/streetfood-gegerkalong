@@ -142,6 +142,59 @@ function build_order_filters(?int $storeScopeId, array $query): array
 }
 
 /**
+ * Extracts validated return-filter query parameters from an order action POST payload.
+ */
+function order_return_query_from_post(array $post, ?int $storeScopeId): array
+{
+    $allowedStatuses = ['aktif', 'baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+    $returnQuery = [];
+
+    if ($storeScopeId === null) {
+        $returnToko = filter_var($post['return_toko'] ?? null, FILTER_VALIDATE_INT);
+        if ($returnToko !== false && $returnToko > 0) {
+            $returnQuery['toko'] = $returnToko;
+        }
+    }
+
+    $returnStatus = trim((string) ($post['return_status'] ?? ''));
+    if (in_array($returnStatus, $allowedStatuses, true)) {
+        $returnQuery['status'] = $returnStatus;
+    }
+
+    $returnMitra = trim((string) ($post['return_mitra'] ?? ''));
+    if (in_array($returnMitra, ['direct', 'courier'], true) || ($returnMitra !== '' && ctype_digit($returnMitra) && (int) $returnMitra > 0)) {
+        $returnQuery['mitra'] = $returnMitra;
+    }
+
+    $returnBayar = trim((string) ($post['return_bayar'] ?? ''));
+    if ($returnBayar === 'none' || ($returnBayar !== '' && ctype_digit($returnBayar) && (int) $returnBayar > 0)) {
+        $returnQuery['bayar'] = $returnBayar;
+    }
+
+    $returnQ = mb_substr(trim((string) ($post['return_q'] ?? '')), 0, 100);
+    if ($returnQ !== '') {
+        $returnQuery['q'] = $returnQ;
+    }
+
+    $returnDari = validate_date_ymd(trim((string) ($post['return_dari'] ?? '')));
+    if ($returnDari !== '') {
+        $returnQuery['dari'] = $returnDari;
+    }
+
+    $returnSampai = validate_date_ymd(trim((string) ($post['return_sampai'] ?? '')));
+    if ($returnSampai !== '') {
+        $returnQuery['sampai'] = $returnSampai;
+    }
+
+    $returnPage = filter_var($post['return_page'] ?? null, FILTER_VALIDATE_INT);
+    if ($returnPage !== false && $returnPage >= 2) {
+        $returnQuery['page'] = $returnPage;
+    }
+
+    return $returnQuery;
+}
+
+/**
  * Builds the WHERE clause for item breakdown queries, excluding cancelled orders unless explicitly filtered.
  */
 function order_items_where_sql(array $filters): string
