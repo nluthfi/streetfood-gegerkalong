@@ -380,12 +380,14 @@ try {
     );
 
     $adminStoresList = http_request($baseUrl . '/admin/toko/toko.php', null, $adminJar);
+    $expectedTokoModalMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     e2e_true(
         $adminStoresList['status'] === 200
             && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'admin/auth/users.php?toko=' . $storeId)
-            && str_contains($adminStoresList['body'], 'https://wa.me/'),
-        'admin/toko/toko.php renders quick link to store orders, owner account management, and WhatsApp contact'
+            && str_contains($adminStoresList['body'], 'https://wa.me/')
+            && ($expectedTokoModalMapsUrl === null || str_contains($adminStoresList['body'], e($expectedTokoModalMapsUrl))),
+        'admin/toko/toko.php renders quick link to store orders, owner account management, WhatsApp contact, and store Maps link'
     );
 
     $adminKategoriPage = http_request($baseUrl . '/admin/kategori/kategori.php', null, $adminJar);
@@ -720,11 +722,48 @@ try {
     $ownerDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
     e2e_true(
         $ownerDashRes['status'] === 200
-            && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)'),
-        'admin/dashboard.php renders monthly payment and channel breakdown'
+            && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)')
+            && str_contains($ownerDashRes['body'], 'admin/pesanan/pesanan.php?status=aktif')
+            && str_contains($ownerDashRes['body'], 'Pesanan Aktif ('),
+        'admin/dashboard.php renders monthly payment/channel breakdown and active orders queue link'
     );
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
+
+    $activeFilterRes = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=aktif&q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
+    e2e_true(
+        $activeFilterRes['status'] === 200
+            && str_contains($activeFilterRes['body'], '#' . $createdOrderId)
+            && str_contains($activeFilterRes['body'], 'name="return_status" value="aktif"'),
+        'admin/pesanan/pesanan.php?status=aktif lists active orders and preserves return_status=aktif'
+    );
+
+    $aktifKeepRes = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => extract_csrf($activeFilterRes['body'], 'pesanan status=aktif'),
+            'id' => (string) $createdOrderId,
+            'status' => 'diproses',
+            'id_mitra' => $mitraRow ? (string) $mitraRow['id_mitra'] : '',
+            'return_status' => 'aktif',
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $aktifKeepRes['status'] === 302 && str_contains($aktifKeepRes['location'], 'status=aktif'),
+        'update_status preserves return_status=aktif in redirect'
+    );
+
+    $emptyOwnerRecapRes = http_request(
+        $baseUrl . '/admin/pesanan/pesanan.php?status=dibatalkan&q=NONEXISTENT_RECAP_XYZ',
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $emptyOwnerRecapRes['status'] === 200
+            && str_contains($emptyOwnerRecapRes['body'], 'Rekap Kasir &amp; Pesanan – ' . e($storeName)),
+        'store owner empty filtered pesanan print header still resolves store name'
+    );
 
     $ordersAfterProses = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
     e2e_true(

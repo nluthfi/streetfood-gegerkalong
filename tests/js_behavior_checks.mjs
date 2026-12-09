@@ -983,4 +983,90 @@ for (const rel of [
     assert.equal(box.hidden, true);
 }
 
+// 8. shareStore() execCommand fallback and @media print CSS rules
+{
+    const pageMenuRaw = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 7;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+    const shareFallbackLabel = makeElement({ textContent: 'Bagikan' });
+    const shareFallbackBtn = makeElement({ id: 'shareStoreBtn', dataset: { storeName: 'Warung Fallback' } });
+    shareFallbackBtn.querySelector = sel => (sel === 'span' ? shareFallbackLabel : null);
+    const appendedNodes = [];
+    let execCopyResult = false;
+    let copiedFallbackValue = '';
+    const fallbackIds = {
+        cartCount: makeElement({ id: 'cartCount' }),
+        cartItems: makeElement({ id: 'cartItems' }),
+        cartTotal: makeElement({ id: 'cartTotal' }),
+        cartTotalDrawer: makeElement({ id: 'cartTotalDrawer' }),
+        cartClearBtn: makeElement({ id: 'cartClearBtn' }),
+        checkoutButton: makeElement({ id: 'checkoutButton' }),
+        cartFloat: makeElement({ id: 'cartFloat' }),
+        cartItemsList: makeElement({ id: 'cartItemsList' }),
+        cartSyncNotice: makeElement({ id: 'cartSyncNotice', hidden: true }),
+        cartOverlay: makeElement({ id: 'cartOverlay' }),
+        cartDrawer: makeElement({ id: 'cartDrawer' }),
+        menuFlatList: makeElement({ id: 'menuFlatList', hidden: true }),
+        menuGroupedList: makeElement({ id: 'menuGroupedList', hidden: false }),
+        emptyMenu: makeElement({ id: 'emptyMenu', hidden: true }),
+        visibleMenuCount: makeElement({ id: 'visibleMenuCount' }),
+        katNav: makeElement({ id: 'katNav' }),
+        storeFavBtn: makeElement({ id: 'storeFavBtn' }),
+        shareStoreBtn: shareFallbackBtn,
+    };
+    const fallbackCtx = vm.createContext({
+        localStorage: makeStorage(),
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        navigator: {},
+        window: {
+            location: { origin: 'http://localhost:8080', pathname: '/public/page_menu.php', hash: '' },
+            history: { replaceState() {} },
+            addEventListener() {},
+        },
+        document: {
+            body: {
+                appendChild(node) { appendedNodes.push(node); },
+                removeChild(node) {
+                    const i = appendedNodes.indexOf(node);
+                    if (i !== -1) appendedNodes.splice(i, 1);
+                },
+            },
+            createElement: tag => makeElement({ id: tag }),
+            execCommand(cmd) {
+                if (cmd === 'copy' && appendedNodes[0]) {
+                    copiedFallbackValue = appendedNodes[0].value;
+                }
+                return execCopyResult;
+            },
+            getElementById: id => fallbackIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener() {},
+        },
+    });
+    vm.runInContext(pageMenuRaw, fallbackCtx);
+
+    await fallbackCtx.shareStore();
+    assert.equal(shareFallbackLabel.textContent, 'Bagikan');
+    assert.equal(appendedNodes.length, 0);
+
+    execCopyResult = true;
+    await fallbackCtx.shareStore();
+    assert.equal(copiedFallbackValue, 'http://localhost:8080/public/page_menu.php?id_toko=7');
+    assert.equal(shareFallbackLabel.textContent, 'Tersalin!');
+    assert.equal(appendedNodes.length, 0);
+
+    const css = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+    assert.match(css, /\.track-auto-refresh[\s\S]*display:\s*none\s*!important/);
+    assert.match(css, /body:not\(\.modal-open\) \.table-container > nav/);
+}
+
 console.log('All JS behavior checks passed.');

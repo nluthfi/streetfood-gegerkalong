@@ -332,4 +332,17 @@ check_true(csv_safe_cell("=SUM(A1)\n+1") === "'=SUM(A1) +1", 'csv_safe_cell neut
 check_true(csv_safe_cell('Bakso Biasa') === 'Bakso Biasa', 'csv_safe_cell leaves normal values intact');
 check_true(function_exists('output_csv_download'), 'output_csv_download helper is defined');
 
+$aktifOrderFilter = build_order_filters(null, ['status' => 'aktif']);
+check_true(
+    ($aktifOrderFilter['status'] ?? '') === 'aktif'
+        && ($aktifOrderFilter['activeQuery']['status'] ?? '') === 'aktif'
+        && str_contains($aktifOrderFilter['whereSql'], "p.status IN ('baru', 'diproses', 'dikirim')")
+        && $aktifOrderFilter['params'] === [],
+    'build_order_filters maps status=aktif to active order statuses without extra bindings'
+);
+check_true(
+    order_items_where_sql($aktifOrderFilter) === $aktifOrderFilter['whereSql'],
+    'order_items_where_sql keeps status=aktif clause intact'
+);
+
 echo "All security and validation checks passed.\n";
