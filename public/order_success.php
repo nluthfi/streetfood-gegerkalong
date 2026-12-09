@@ -206,6 +206,6 @@ try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 } catch (_) {}
 </script>
-<script src="assets/js/receipt.js?v=20261202c"></script>
+<script src="assets/js/receipt.js?v=20261209b"></script>
 </body>
 </html>

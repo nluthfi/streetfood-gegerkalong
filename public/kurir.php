@@ -317,20 +317,6 @@ $customerWaHref = whatsapp_url(
         </div>
     </section>
 </main>
-<script>
-(() => {
-    const copyAddrBtn = document.getElementById('copyCourierAddressBtn');
-    if (!copyAddrBtn) return;
-    copyAddrBtn.addEventListener('click', async () => {
-        const val = copyAddrBtn.dataset.copyAddress || '';
-        try {
-            await navigator.clipboard.writeText(val);
-        } catch (_) {}
-        const prev = copyAddrBtn.textContent;
-        copyAddrBtn.textContent = 'Tersalin!';
-        setTimeout(() => { copyAddrBtn.textContent = prev; }, 1600);
-    });
-})();
-</script>
+<script src="assets/js/receipt.js?v=20261209b"></script>
 </body>
 </html>

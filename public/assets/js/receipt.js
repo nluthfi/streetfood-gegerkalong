@@ -1,18 +1,43 @@
 (() => {
     if (typeof document === 'undefined') return;
 
-    const copyBtn = document.getElementById('copyOrderCodeBtn');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', async () => {
-            const val = copyBtn.dataset.copyOrder || '';
-            try {
+    async function copyTextWithFallback(val) {
+        if (!val) return false;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                 await navigator.clipboard.writeText(val);
-            } catch (_) {}
-            const prev = copyBtn.textContent;
-            copyBtn.textContent = 'Tersalin!';
-            setTimeout(() => { copyBtn.textContent = prev; }, 1600);
-        });
+                return true;
+            }
+            if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
+                const ta = document.createElement('textarea');
+                ta.value = val;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = Boolean(document.execCommand('copy'));
+                document.body.removeChild(ta);
+                return ok;
+            }
+        } catch (_) {}
+        return false;
     }
+
+    [
+        { id: 'copyOrderCodeBtn', attr: 'copyOrder' },
+        { id: 'copyCourierAddressBtn', attr: 'copyAddress' },
+    ].forEach(({ id, attr }) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+            const val = (btn.dataset && btn.dataset[attr]) || '';
+            if (!(await copyTextWithFallback(val))) return;
+            const prev = btn.textContent;
+            btn.textContent = 'Tersalin!';
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+        });
+    });
 
     const printBtn = document.getElementById('printReceiptBtn');
     if (printBtn) {

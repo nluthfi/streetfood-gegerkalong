@@ -734,14 +734,37 @@ include '../../app/views/layout/sidebar.php';
 
     document.querySelectorAll('.btn-copy-courier').forEach((btn) => {
         btn.addEventListener('click', async () => {
-            const target = document.getElementById(btn.dataset.target || '');
-            if (!target) return;
-            try {
-                await navigator.clipboard.writeText(target.value);
-            } catch (_) {
-                target.select();
-                document.execCommand('copy');
+            const target = btn.dataset.target ? document.getElementById(btn.dataset.target) : null;
+            let textToCopy = target ? target.value : '';
+            if (!textToCopy && btn.dataset.courierPath) {
+                try {
+                    textToCopy = new URL(btn.dataset.courierPath, window.location.origin).href;
+                } catch (_) {
+                    textToCopy = btn.dataset.courierPath;
+                }
             }
+            if (!textToCopy) return;
+            let copied = false;
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(textToCopy);
+                    copied = true;
+                } else if (target && typeof document.execCommand === 'function') {
+                    target.select();
+                    copied = Boolean(document.execCommand('copy'));
+                } else if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
+                    const ta = document.createElement('textarea');
+                    ta.value = textToCopy;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    copied = Boolean(document.execCommand('copy'));
+                    document.body.removeChild(ta);
+                }
+            } catch (_) {}
+            if (!copied) return;
             const original = btn.innerHTML;
             btn.textContent = 'Tersalin!';
             setTimeout(() => { btn.innerHTML = original; }, 1600);
