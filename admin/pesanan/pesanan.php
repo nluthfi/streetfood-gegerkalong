@@ -127,9 +127,12 @@ $statusLabels = [
 ];
 $successMessages = [
     'status' => 'Status pesanan berhasil diperbarui.',
+    'bulk_status' => 'Status pesanan terpilih berhasil diperbarui.',
 ];
 $errorMessages = [
     'courier_required' => 'Pilih mitra pengiriman terlebih dahulu sebelum mengubah status menjadi Dikirim.',
+    'noselection' => 'Pilih minimal satu pesanan terlebih dahulu.',
+    'bulk_noop' => 'Tidak ada pesanan terpilih yang memenuhi syarat perubahan status tersebut.',
 ];
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
@@ -416,11 +419,28 @@ include '../../app/views/layout/sidebar.php';
             <?php endforeach; ?>
         </div>
 
+        <form id="bulkOrderForm" action="bulk_status.php" method="POST" class="bulk-menu-bar mb-3">
+            <?= csrf_field() ?>
+            <?php $renderOrderReturnFields(); ?>
+            <span class="bulk-menu-count" id="bulkSelectedOrderCount">0 pesanan dipilih</span>
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="submit" name="bulk_status" value="diproses" class="btn btn-sm btn-outline-warning" data-bulk-order-btn disabled>
+                    <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Tandai Diproses
+                </button>
+                <button type="submit" name="bulk_status" value="selesai" class="btn btn-sm btn-outline-success" data-bulk-order-btn disabled>
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai
+                </button>
+            </div>
+        </form>
+
         <div class="table-responsive">
             <div class="table-scroll">
                 <table class="custom-table">
                     <thead>
                         <tr>
+                            <th class="order-bulk-col" style="width: 38px;">
+                                <input type="checkbox" id="selectAllOrders" class="form-check-input" aria-label="Pilih semua pesanan di halaman ini">
+                            </th>
                             <th>ID</th>
                             <th>Toko</th>
                             <th>Pemesan</th>
@@ -438,6 +458,11 @@ include '../../app/views/layout/sidebar.php';
                         $itemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $details));
                     ?>
                         <tr>
+                            <td class="order-bulk-col">
+                                <input type="checkbox" name="ids[]" value="<?= $oid ?>" form="bulkOrderForm"
+                                    class="form-check-input order-bulk-checkbox"
+                                    aria-label="Pilih pesanan #<?= $oid ?>">
+                            </td>
                             <td>#<?= $oid ?></td>
                             <td>
                                 <?php if ($storeScopeId === null):
@@ -570,7 +595,7 @@ include '../../app/views/layout/sidebar.php';
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$orders): ?>
-                        <tr><td colspan="8" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
+                        <tr><td colspan="9" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
@@ -791,6 +816,31 @@ include '../../app/views/layout/sidebar.php';
     const refreshBar = document.getElementById('ordersAutoRefreshBar');
     const refreshText = document.getElementById('ordersAutoRefreshText');
     const refreshBtn = document.getElementById('toggleOrdersRefreshBtn');
+    let hasBulkSelection = false;
+    let renderRefreshState = () => {};
+
+    const selectAllOrders = document.getElementById('selectAllOrders');
+    const orderBulkBoxes = Array.from(document.querySelectorAll('.order-bulk-checkbox'));
+    const bulkOrderCountEl = document.getElementById('bulkSelectedOrderCount');
+    const bulkOrderButtons = Array.from(document.querySelectorAll('[data-bulk-order-btn]'));
+    if (selectAllOrders && bulkOrderCountEl) {
+        const syncBulkOrders = () => {
+            const checked = orderBulkBoxes.filter((b) => b.checked).length;
+            bulkOrderCountEl.textContent = `${checked} pesanan dipilih`;
+            bulkOrderButtons.forEach((btn) => { btn.disabled = checked === 0; });
+            selectAllOrders.checked = orderBulkBoxes.length > 0 && checked === orderBulkBoxes.length;
+            selectAllOrders.indeterminate = checked > 0 && checked < orderBulkBoxes.length;
+            hasBulkSelection = checked > 0;
+            renderRefreshState();
+        };
+        selectAllOrders.addEventListener('change', () => {
+            orderBulkBoxes.forEach((b) => { b.checked = selectAllOrders.checked; });
+            syncBulkOrders();
+        });
+        orderBulkBoxes.forEach((b) => b.addEventListener('change', syncBulkOrders));
+        syncBulkOrders();
+    }
+
     if (refreshBar && refreshText && refreshBtn) {
         const PAUSE_KEY = 'streetfood_orders_autorefresh_paused';
         let secondsLeft = 30;
@@ -802,14 +852,16 @@ include '../../app/views/layout/sidebar.php';
             userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
         } catch (_) {}
 
-        const renderRefreshState = () => {
+        renderRefreshState = () => {
             if (userPaused) {
                 refreshText.textContent = 'Auto-refresh dijeda';
                 refreshBtn.textContent = 'Lanjutkan';
-            } else if (isDirty || openModals > 0) {
+            } else if (isDirty || hasBulkSelection || openModals > 0) {
                 refreshText.textContent = openModals > 0
                     ? 'Auto-refresh dijeda saat detail terbuka'
-                    : 'Auto-refresh dijeda karena ada perubahan belum disimpan';
+                    : (hasBulkSelection && !isDirty
+                        ? 'Auto-refresh dijeda saat pesanan dipilih'
+                        : 'Auto-refresh dijeda karena ada perubahan belum disimpan');
                 refreshBtn.textContent = 'Jeda';
             } else {
                 refreshText.textContent = `Memperbarui daftar pesanan otomatis dalam ${secondsLeft} dtk`;
@@ -849,7 +901,7 @@ include '../../app/views/layout/sidebar.php';
         });
 
         setInterval(() => {
-            if (userPaused || isDirty || openModals > 0) return;
+            if (userPaused || isDirty || hasBulkSelection || openModals > 0) return;
             secondsLeft = Math.max(0, secondsLeft - 1);
             if (secondsLeft === 0) {
                 window.location.reload();
