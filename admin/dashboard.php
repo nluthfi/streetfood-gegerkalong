@@ -136,7 +136,7 @@ for ($i = 0; $i < 7; $i++) {
 }
 
 $recentStmt = $koneksi->prepare("
-    SELECT p.id_pesanan, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
+    SELECT p.id_pesanan, p.id_mitra, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -228,9 +228,11 @@ $statusMeta = [
 $successMessages = [
     'store_status' => 'Status operasional toko berhasil diperbarui.',
     'store_hours' => 'Jam operasional dan info toko berhasil diperbarui.',
+    'order_status' => 'Status pesanan berhasil diperbarui.',
 ];
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
+    'courier_required' => 'Pilih mitra pengiriman di halaman Pesanan sebelum mengubah status menjadi Dikirim.',
 ];
 $pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);
 $pageTitle = ($pendingOrdersCount > 0 ? "({$pendingOrdersCount} Baru) " : '') . 'Dashboard – Street Food';
@@ -528,6 +530,7 @@ include '../app/views/layout/sidebar.php';
                         <th>Total</th>
                         <th>Status</th>
                         <th>Waktu</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -573,11 +576,36 @@ include '../app/views/layout/sidebar.php';
                             <?php endif; endif; ?>
                         </td>
                         <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
+                        <td>
+                            <div class="d-flex gap-1 flex-wrap align-items-center">
+                                <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)): ?>
+                                <form action="<?= app_url('admin/pesanan/update_status.php') ?>" method="POST" class="d-inline">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="id" value="<?= (int) $order['id_pesanan'] ?>">
+                                    <input type="hidden" name="return_to" value="dashboard">
+                                    <?php if ($order['status'] === 'baru'): ?>
+                                    <button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold">
+                                        <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Proses
+                                    </button>
+                                    <?php elseif ($order['status'] === 'diproses' && !empty($order['id_mitra'])): ?>
+                                    <button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold">
+                                        <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim
+                                    </button>
+                                    <?php else: ?>
+                                    <button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold">
+                                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Selesai
+                                    </button>
+                                    <?php endif; ?>
+                                </form>
+                                <?php endif; ?>
+                                <a href="<?= e($orderHref) ?>" class="btn btn-sm btn-outline-secondary">Detail</a>
+                            </div>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (!$recentOrders): ?>
                     <tr>
-                        <td colspan="<?= $storeScopeId === null ? 6 : 5 ?>" class="text-center">Belum ada pesanan masuk.</td>
+                        <td colspan="<?= $storeScopeId === null ? 7 : 6 ?>" class="text-center">Belum ada pesanan masuk.</td>
                     </tr>
                     <?php endif; ?>
                 </tbody>
