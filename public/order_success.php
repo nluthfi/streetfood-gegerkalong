@@ -161,6 +161,13 @@ $storeWaUrl = whatsapp_url(
                 </span>
             </div>
             <?php endif; ?>
+            <?php $receiptStoreTelUrl = tel_url($order['telepon_toko'] ?? null); ?>
+            <?php if ($receiptStoreTelUrl !== null): ?>
+            <div class="success-row">
+                <span>Telepon Toko</span>
+                <a class="courier-call-link" href="<?= e($receiptStoreTelUrl) ?>"><?= e($order['telepon_toko']) ?></a>
+            </div>
+            <?php endif; ?>
             <?php if (!empty($order['catatan'])): ?>
             <div class="success-row">
                 <span>Catatan</span>

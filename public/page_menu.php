@@ -221,6 +221,12 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                     <?php endif; ?>
                 </button>
             </form>
+            <?php if (!empty($_SESSION['login'])): ?>
+            <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+                <i class="fa-solid fa-gauge" aria-hidden="true"></i>
+                <span>Dashboard</span>
+            </a>
+            <?php endif; ?>
         </div>
     </header>
 
