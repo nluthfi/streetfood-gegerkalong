@@ -1014,6 +1014,11 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
 
     if (typeof window.addEventListener === 'function') {
         window.addEventListener('pageshow', syncStoreCartBadges);
+        window.addEventListener('storage', (e) => {
+            if (!e || !e.key || e.key.startsWith('streetfood_cart_toko_')) {
+                syncStoreCartBadges();
+            }
+        });
     }
 
     syncFavoriteUI();

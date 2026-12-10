@@ -787,7 +787,12 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         const clearBtn = document.getElementById('cartClearBtn');
         if (clearBtn) clearBtn.hidden = count === 0;
         const checkoutBtn = document.getElementById('checkoutButton');
-        if (checkoutBtn) checkoutBtn.disabled = count === 0 || !STORE_CAN_ORDER;
+        if (checkoutBtn) {
+            checkoutBtn.disabled = count === 0 || !STORE_CAN_ORDER;
+            if (STORE_CAN_ORDER) {
+                checkoutBtn.innerHTML = '<i class="fas fa-receipt" aria-hidden="true"></i> ' + (count > 0 ? 'Checkout · ' + fmt(total) : 'Checkout');
+            }
+        }
         const el = document.getElementById('cartFloat');
         count > 0 ? el.classList.add('visible') : el.classList.remove('visible');
         syncCategoryCartCounts(count);
