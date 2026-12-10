@@ -136,6 +136,18 @@ $revSummaryStmt->bind_param('i', $id_toko);
 $revSummaryStmt->execute();
 $revSummary = $revSummaryStmt->get_result()->fetch_assoc();
 $totalReviews = (int) ($revSummary['total_reviews'] ?? 0);
+$starDist = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+if ($totalReviews > 0) {
+    $starDistStmt = $koneksi->prepare('SELECT rating, COUNT(*) AS cnt FROM review WHERE id_toko = ? GROUP BY rating');
+    $starDistStmt->bind_param('i', $id_toko);
+    $starDistStmt->execute();
+    foreach ($starDistStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sdRow) {
+        $sdRating = (int) ($sdRow['rating'] ?? 0);
+        if (isset($starDist[$sdRating])) {
+            $starDist[$sdRating] = (int) $sdRow['cnt'];
+        }
+    }
+}
 
 $showAllReviews = ($_GET['reviews'] ?? '') === 'all';
 $reviewLimit = $showAllReviews ? 500 : 100;
@@ -538,6 +550,19 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             <div class="no-review"><i class="far fa-comment-dots" aria-hidden="true"
                     style="font-size:32px;opacity:.4;display:block;margin-bottom:8px"></i> Belum ada ulasan</div>
             <?php else: ?>
+            <?php if ($totalReviews > 0): ?>
+            <div class="review-dist-bar review-dist-public" aria-label="Distribusi rating ulasan">
+                <?php for ($star = 5; $star >= 1; $star--):
+                    $starPct = (int) round(($starDist[$star] / $totalReviews) * 100);
+                ?>
+                <button type="button" class="review-dist-item" data-star-filter="<?= $star ?>" aria-pressed="false" onclick="filterReviewsByStar(<?= $star ?>)">
+                    <span class="review-dist-label"><?= $star ?>★</span>
+                    <span class="review-dist-track"><span class="review-dist-fill" style="width: <?= $starPct ?>%"></span></span>
+                    <span class="review-dist-pct"><?= $starPct ?>% (<?= number_format($starDist[$star]) ?>)</span>
+                </button>
+                <?php endfor; ?>
+            </div>
+            <?php endif; ?>
             <div class="reviews-controls">
                 <select id="reviewRatingFilter" class="review-filter-select" aria-label="Filter rating ulasan" onchange="applyReviewFilterAndSort()">
                     <option value="0">Semua Rating</option>
@@ -1166,6 +1191,11 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         });
 
         if (emptyEl) emptyEl.hidden = matching.length > 0;
+        document.querySelectorAll('.review-dist-item[data-star-filter]').forEach(starBtn => {
+            const active = (starBtn.dataset.starFilter || '') === ratingRaw;
+            starBtn.classList.toggle('active', active);
+            starBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
         if (btn) {
             btn.hidden = matching.length <= 5;
             if (matching.length > 5) {
@@ -1174,6 +1204,14 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                     : 'Lihat ' + (matching.length - 5) + ' ulasan lainnya';
             }
         }
+    }
+
+    function filterReviewsByStar(star) {
+        const select = document.getElementById('reviewRatingFilter');
+        if (!select) return;
+        const nextVal = String(star);
+        select.value = select.value === nextVal ? '0' : nextVal;
+        applyReviewFilterAndSort();
     }
 
     function toggleMoreReviews() {
