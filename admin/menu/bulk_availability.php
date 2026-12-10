@@ -46,7 +46,8 @@ try {
     }
     $upd->execute();
 
-    header('Location: ' . menu_return_target($_POST, $storeScopeId, ['success' => 'bulk_availability']));
+    $resultFlag = $upd->affected_rows > 0 ? ['success' => 'bulk_availability'] : ['error' => 'bulk_noop'];
+    header('Location: ' . menu_return_target($_POST, $storeScopeId, $resultFlag));
     exit;
 } catch (Throwable $error) {
     admin_error($error, 'Status ketersediaan menu gagal diperbarui secara massal.');

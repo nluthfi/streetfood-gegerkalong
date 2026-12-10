@@ -246,6 +246,7 @@ $errorMessages = [
     'used' => 'Menu tidak dapat dihapus karena tercatat dalam riwayat pesanan.',
     'notfound' => 'Data menu tidak ditemukan.',
     'noselection' => 'Pilih minimal satu menu terlebih dahulu.',
+    'bulk_noop' => 'Tidak ada menu terpilih yang mengalami perubahan status.',
 ];
 
 $addMenuHref = 'tambah_menu.php' . ($activeMenuFilters ? '?' . http_build_query($activeMenuFilters) : '');
@@ -339,10 +340,10 @@ include '../../app/views/layout/sidebar.php';
             <?php render_menu_return_fields($activeMenuFilters); ?>
             <span class="bulk-menu-count" id="bulkSelectedCount">0 menu dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
-                <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn>
+                <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn disabled>
                     <i class="fa-solid fa-check" aria-hidden="true"></i> Tandai Tersedia
                 </button>
-                <button type="submit" name="availability" value="0" class="btn btn-sm btn-outline-warning" data-bulk-btn>
+                <button type="submit" name="availability" value="0" class="btn btn-sm btn-outline-warning" data-bulk-btn disabled>
                     <i class="fa-solid fa-ban" aria-hidden="true"></i> Tandai Habis
                 </button>
             </div>
