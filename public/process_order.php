@@ -114,7 +114,7 @@ try {
     if (!($e instanceof InvalidArgumentException)) {
         error_log('Order processing failed: ' . $e->getMessage());
     }
-    $backUrl = ($rawIdToko && $rawIdToko > 0) ? 'page_menu.php?id_toko=' . (int) $rawIdToko : 'index.php';
-    $backLabel = ($rawIdToko && $rawIdToko > 0) ? 'Kembali ke Toko' : 'Daftar Toko';
+    $backUrl = ($rawIdToko && $rawIdToko > 0) ? 'page_menu.php?id_toko=' . (int) $rawIdToko . '#cart' : 'index.php';
+    $backLabel = ($rawIdToko && $rawIdToko > 0) ? 'Kembali ke Keranjang' : 'Daftar Toko';
     render_public_error('Pesanan Gagal Diproses', $message, $backUrl, $backLabel);
 }

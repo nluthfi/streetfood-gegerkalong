@@ -409,6 +409,15 @@ $statusMeta = [
                     </span>
                 </div>
                 <?php endif; ?>
+                <?php $trackStoreTelUrl = tel_url($order['telepon_toko'] ?? null); ?>
+                <?php if ($trackStoreTelUrl !== null): ?>
+                <div class="track-meta-row">
+                    <span>Telepon Toko</span>
+                    <a class="courier-call-link" href="<?= e($trackStoreTelUrl) ?>">
+                        <i class="fas fa-phone" aria-hidden="true"></i> <?= e($order['telepon_toko']) ?>
+                    </a>
+                </div>
+                <?php endif; ?>
                 <?php if (!empty($order['catatan'])): ?>
                 <div class="track-meta-row">
                     <span>Catatan</span>
