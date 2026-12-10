@@ -14,7 +14,7 @@ try {
         throw new InvalidArgumentException('Status tidak valid.');
     }
 
-    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token, status FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token, status, alasan_batal FROM pesanan WHERE id_pesanan = ? LIMIT 1');
     $check->bind_param('i', $id);
     $check->execute();
     $existing = $check->get_result()->fetch_assoc();
@@ -26,15 +26,25 @@ try {
         exit('Akses ditolak.');
     }
 
-    $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
-    $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
-    if ($idMitra !== null) {
-        assert_existing_ids($koneksi, 'mitra', 'id_mitra', [$idMitra], 'Mitra');
+    $hasMitraField = array_key_exists('id_mitra', $_POST);
+    if ($hasMitraField) {
+        $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
+        $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
+        if ($idMitra !== null) {
+            assert_existing_ids($koneksi, 'mitra', 'id_mitra', [$idMitra], 'Mitra');
+        }
+    } else {
+        $idMitra = $existing['id_mitra'] !== null ? (int) $existing['id_mitra'] : null;
     }
 
+    $returnTo = trim((string) ($_POST['return_to'] ?? ''));
     $returnQuery = order_return_query_from_post($_POST, current_user_store_id());
 
     if ($status === 'dikirim' && $idMitra === null) {
+        if ($returnTo === 'dashboard') {
+            header('Location: ../dashboard.php?error=courier_required');
+            exit;
+        }
         header('Location: pesanan.php?' . http_build_query(array_merge(['error' => 'courier_required'], $returnQuery)));
         exit;
     }
@@ -48,8 +58,14 @@ try {
         $nextToken = (string) $existing['delivery_token'];
     }
 
-    $rawReason = post_text('alasan_batal', 255, false);
-    $alasanBatal = ($status === 'dibatalkan' && $rawReason !== '') ? $rawReason : null;
+    if ($status !== 'dibatalkan') {
+        $alasanBatal = null;
+    } elseif (array_key_exists('alasan_batal', $_POST)) {
+        $rawReason = post_text('alasan_batal', 255, false);
+        $alasanBatal = $rawReason !== '' ? $rawReason : null;
+    } else {
+        $alasanBatal = $existing['alasan_batal'] !== null ? (string) $existing['alasan_batal'] : null;
+    }
     $statusChanged = ((string) ($existing['status'] ?? '') !== $status) ? 1 : 0;
 
     $stmt = $koneksi->prepare(
@@ -61,6 +77,10 @@ try {
     $stmt->bind_param('sissii', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id);
     $stmt->execute();
 
+    if ($returnTo === 'dashboard') {
+        header('Location: ../dashboard.php?success=order_status');
+        exit;
+    }
     header('Location: pesanan.php?' . http_build_query(array_merge(['success' => 'status'], $returnQuery)));
     exit;
 } catch (Throwable $e) {

@@ -24,6 +24,10 @@
         return false;
     }
 
+    if (typeof window !== 'undefined') {
+        window.streetfoodCopyText = copyTextWithFallback;
+    }
+
     [
         { id: 'copyOrderCodeBtn', attr: 'copyOrder' },
         { id: 'copyCourierAddressBtn', attr: 'copyAddress' },

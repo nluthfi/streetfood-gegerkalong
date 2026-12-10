@@ -632,6 +632,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         </div>
     </div>
 
+    <script src="assets/js/receipt.js?v=20261209c"></script>
     <script>
     const STORE_ID = <?= (int) $id_toko ?>;
     const STORE_CAN_ORDER = <?= $closed_reason === null ? 'true' : 'false' ?>;
@@ -686,19 +687,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                 await navigator.share({ title, url });
                 return;
             }
-            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                await navigator.clipboard.writeText(url);
-                copied = true;
-            } else if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
-                const ta = document.createElement('textarea');
-                ta.value = url;
-                ta.setAttribute('readonly', '');
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                copied = Boolean(document.execCommand('copy'));
-                document.body.removeChild(ta);
+            if (typeof window.streetfoodCopyText === 'function') {
+                copied = await window.streetfoodCopyText(url);
             }
         } catch (err) {
             if (err && err.name === 'AbortError') return;

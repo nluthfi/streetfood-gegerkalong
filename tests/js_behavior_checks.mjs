@@ -964,6 +964,8 @@ for (const rel of [
             addEventListener() {},
         },
     });
+    const receiptSource7b = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInContext(receiptSource7b, pageMenuCtx);
     vm.runInContext(pageMenuRaw, pageMenuCtx);
     assert.equal(drawerOverlay.classList.contains('show'), true);
     assert.equal(drawerPanel.classList.contains('show'), true);
@@ -1090,6 +1092,8 @@ for (const rel of [
             addEventListener() {},
         },
     });
+    const receiptSource = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInContext(receiptSource, fallbackCtx);
     vm.runInContext(pageMenuRaw, fallbackCtx);
 
     await fallbackCtx.shareStore();
