@@ -136,7 +136,7 @@ for ($i = 0; $i < 7; $i++) {
 }
 
 $recentStmt = $koneksi->prepare("
-    SELECT p.id_pesanan, p.id_mitra, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
+    SELECT p.id_pesanan, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -598,6 +598,11 @@ include '../app/views/layout/sidebar.php';
                                     <?php endif; ?>
                                 </form>
                                 <?php endif; ?>
+                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])): ?>
+                                <a href="<?= e(app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']))) ?>" target="_blank" rel="noopener" class="courier-map-link" title="Buka halaman konfirmasi kurir">
+                                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kurir
+                                </a>
+                                <?php endif; ?>
                                 <a href="<?= e($orderHref) ?>" class="btn btn-sm btn-outline-secondary">Detail</a>
                             </div>
                         </td>
@@ -685,15 +690,20 @@ include '../app/views/layout/sidebar.php';
                 <h4>Performa Mitra Pengiriman</h4>
                 <p>Jumlah pengantaran aktif/selesai dan estimasi rata-rata waktu selesai (non-dibatalkan)</p>
             </div>
-            <?php if ($storeScopeId === null): ?>
-            <a href="<?= app_url('admin/mitra/mitra.php') ?>" class="btn btn-outline-secondary">
-                Kelola Mitra
-            </a>
-            <?php else: ?>
-            <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-outline-secondary">
-                Lihat Pesanan
-            </a>
-            <?php endif; ?>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=mitra')) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Mitra CSV
+                </a>
+                <?php if ($storeScopeId === null): ?>
+                <a href="<?= app_url('admin/mitra/mitra.php') ?>" class="btn btn-outline-secondary">
+                    Kelola Mitra
+                </a>
+                <?php else: ?>
+                <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-outline-secondary">
+                    Lihat Pesanan
+                </a>
+                <?php endif; ?>
+            </div>
         </div>
 
         <div class="table-responsive">
