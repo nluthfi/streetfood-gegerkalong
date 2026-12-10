@@ -8,7 +8,7 @@ const rootDir = path.resolve(import.meta.dirname, '..');
 function extractScripts(relPath) {
     const html = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
     const scripts = [];
-    const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+    const re = /<script\b(?:<\?[\s\S]*?\?>|[^>])*>([\s\S]*?)<\/script>/gi;
     let m;
     while ((m = re.exec(html)) !== null) {
         if (m[1].trim() !== '') {
@@ -1248,6 +1248,7 @@ for (const rel of [
             addEventListener() {},
         },
     });
+    vm.runInContext(receiptRaw, pesananCtx);
     vm.runInContext(pesananRaw, pesananCtx);
     await inlineCopyBtn.dispatchEvent('click');
     assert.equal(adminCopied, 'http://localhost:8080/public/kurir.php?token=0123456789abcdef0123456789abcdef');

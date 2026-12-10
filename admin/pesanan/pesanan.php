@@ -739,6 +739,7 @@ include '../../app/views/layout/sidebar.php';
 </div>
 <?php endforeach; ?>
 
+<script src="<?= e(app_url('public/assets/js/receipt.js?v=20261210a')) ?>"></script>
 <script>
 (() => {
     document.querySelectorAll('[data-status-select]').forEach((select) => {
@@ -783,26 +784,9 @@ include '../../app/views/layout/sidebar.php';
                 }
             }
             if (!textToCopy) return;
-            let copied = false;
-            try {
-                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                    await navigator.clipboard.writeText(textToCopy);
-                    copied = true;
-                } else if (target && typeof document.execCommand === 'function') {
-                    target.select();
-                    copied = Boolean(document.execCommand('copy'));
-                } else if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
-                    const ta = document.createElement('textarea');
-                    ta.value = textToCopy;
-                    ta.setAttribute('readonly', '');
-                    ta.style.position = 'fixed';
-                    ta.style.opacity = '0';
-                    document.body.appendChild(ta);
-                    ta.select();
-                    copied = Boolean(document.execCommand('copy'));
-                    document.body.removeChild(ta);
-                }
-            } catch (_) {}
+            const copied = typeof window.streetfoodCopyText === 'function'
+                ? await window.streetfoodCopyText(textToCopy)
+                : false;
             if (!copied) return;
             if (!resetTimer) origHtml = btn.innerHTML;
             else clearTimeout(resetTimer);
