@@ -427,6 +427,9 @@ include '../../app/views/layout/sidebar.php';
                 <button type="submit" name="bulk_status" value="diproses" class="btn btn-sm btn-outline-warning" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Tandai Diproses
                 </button>
+                <button type="submit" name="bulk_status" value="dikirim" class="btn btn-sm btn-outline-info" data-bulk-order-btn disabled>
+                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Tandai Dikirim
+                </button>
                 <button type="submit" name="bulk_status" value="selesai" class="btn btn-sm btn-outline-success" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai
                 </button>

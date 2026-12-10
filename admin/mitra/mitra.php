@@ -46,10 +46,15 @@ $errorMessages = [
                 <p>Mitra Street Food yang tersedia (<?= number_format(count($mitras)) ?> mitra)</p>
             </div>
 
-            <a href="tambah_mitra.php" class="btn btn-primary">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                Tambah Data
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=mitra')) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Antar CSV
+                </a>
+                <a href="tambah_mitra.php" class="btn btn-primary">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    Tambah Data
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">

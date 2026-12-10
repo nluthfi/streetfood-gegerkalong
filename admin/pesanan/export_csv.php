@@ -29,6 +29,23 @@ if ($mode === 'stores') {
     );
 }
 
+if ($mode === 'mitra') {
+    $mitras = fetch_mitra_delivery_summary($koneksi, $filters);
+    $rows = array_map(static fn(array $mitra): array => [
+        (string) $mitra['nama_mitra'],
+        (string) (int) $mitra['total_deliveries'],
+        (string) (int) $mitra['active_deliveries'],
+        (string) (int) $mitra['completed_deliveries'],
+        format_duration_minutes($mitra['avg_minutes'] ?? null),
+        (string) (int) $mitra['total_revenue'],
+    ], $mitras);
+    output_csv_download(
+        'rekap-mitra-pesanan-' . date('Ymd-His') . '.csv',
+        ['Nama Mitra', 'Total Antar', 'Sedang Dikirim', 'Selesai', 'Rata-Rata Selesai', 'Total Penjualan (Rp)'],
+        $rows
+    );
+}
+
 if ($mode === 'items') {
     $items = fetch_order_item_summary($koneksi, $filters);
     $rows = array_map(static fn(array $item): array => [

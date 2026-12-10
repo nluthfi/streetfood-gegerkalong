@@ -8,7 +8,7 @@ require_once __DIR__ . '/_filters.php';
 try {
     $storeScopeId = current_user_store_id();
     $targetStatus = trim((string) ($_POST['bulk_status'] ?? ''));
-    if (!in_array($targetStatus, ['diproses', 'selesai'], true)) {
+    if (!in_array($targetStatus, ['diproses', 'dikirim', 'selesai'], true)) {
         throw new InvalidArgumentException('Status massal tidak valid.');
     }
 
@@ -37,9 +37,11 @@ try {
         }
     }
 
-    $eligibleSql = $targetStatus === 'diproses'
-        ? "status = 'baru'"
-        : "status IN ('baru', 'diproses', 'dikirim')";
+    $eligibleSql = match ($targetStatus) {
+        'diproses' => "status = 'baru'",
+        'dikirim' => "status = 'diproses' AND id_mitra IS NOT NULL",
+        default => "status IN ('baru', 'diproses', 'dikirim')",
+    };
 
     $sql = "UPDATE pesanan SET status = ?, status_updated_at = NOW() WHERE id_pesanan IN ($placeholders) AND {$eligibleSql}";
     $bindTypes = 's' . $idTypes;
