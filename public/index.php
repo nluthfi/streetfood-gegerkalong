@@ -878,7 +878,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
             }
             if (state.sort === 'rating_asc') {
-                return (parseFloat(a.dataset.rating) || 0) - (parseFloat(b.dataset.rating) || 0);
+                const ra = parseFloat(a.dataset.rating) || 0;
+                const rb = parseFloat(b.dataset.rating) || 0;
+                return (ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER);
             }
             if (state.sort === 'nama_az') {
                 return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');

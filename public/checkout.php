@@ -236,6 +236,9 @@ try {
                 <option value="<?= (int) $dp['id_mitra'] ?>"><?= e($dp['nama_mitra']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <?php if (!$deliveryPartners): ?>
+            <small class="checkout-pickup-hint">Toko ini saat ini hanya melayani ambil langsung / pesan di tempat.</small>
+            <?php endif; ?>
             <div id="deliveryAddressGroup" class="checkout-delivery-group" hidden>
                 <label for="alamat_pengiriman">Alamat Pengantaran <small style="font-weight:400;color:var(--text-muted)">(opsional)</small></label>
                 <input id="alamat_pengiriman" name="alamat_pengiriman" maxlength="255" placeholder="Contoh: Jl. Gegerkalong Girang No. 12, Kos/Gedung...">
@@ -248,7 +251,7 @@ try {
             </label>
             <div class="checkout-actions">
                 <a href="page_menu.php?id_toko=<?= (int) $idToko ?>">Kembali ke Toko</a>
-                <button type="submit" id="checkoutSubmitBtn">Buat Pesanan</button>
+                <button type="submit" id="checkoutSubmitBtn">Buat Pesanan · Rp <?= number_format($total, 0, ',', '.') ?></button>
             </div>
         </form>
     </div>
