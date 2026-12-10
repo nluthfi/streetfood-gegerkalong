@@ -131,7 +131,7 @@ $customerWaHref = whatsapp_url(
     <title>Pengiriman #<?= $orderId ?> – <?= e($order['nama_mitra']) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261209c">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261210a">
 </head>
 <body>
 <header class="topbar">
@@ -321,6 +321,6 @@ $customerWaHref = whatsapp_url(
         </div>
     </section>
 </main>
-<script src="assets/js/receipt.js?v=20261209c"></script>
+<script src="assets/js/receipt.js?v=20261210a"></script>
 </body>
 </html>
