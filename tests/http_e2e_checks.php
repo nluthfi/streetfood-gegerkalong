@@ -134,7 +134,7 @@ try {
     // Locate an available menu with its store (preferring one with delivery partners) and an out-of-store menu
     $menuRow = $db->query(
         'SELECT m.id_menu, m.id_toko, m.nama_menu, m.harga, m.is_available,
-                t.nama_toko, t.lokasi, t.jam_buka, t.jam_tutup, t.is_paused, t.catatan_toko
+                t.nama_toko, t.lokasi, t.no_telepon, t.jam_buka, t.jam_tutup, t.is_paused, t.catatan_toko
          FROM menu m
          JOIN toko t ON t.id_toko = m.id_toko
          LEFT JOIN toko_mitra tm ON tm.id_toko = t.id_toko
@@ -232,6 +232,7 @@ try {
 
     $receiptRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $customerJar);
     $expectedDeliveryMapsUrl = google_maps_search_url($deliveryAddress);
+    $expectedStoreTelUrl = tel_url($menuRow['no_telepon'] ?? null);
     e2e_true(
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
@@ -242,9 +243,10 @@ try {
             && str_contains($receiptRes['body'], 'printReceiptBtn')
             && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
+            && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
             && (!$mitraRow || (str_contains($receiptRes['body'], $deliveryAddress) && str_contains($receiptRes['body'], e((string) $expectedDeliveryMapsUrl)))),
-        'customer session views order_success receipt with copy/print controls, store & delivery Maps links, and delivery address'
+        'customer session views order_success receipt with copy/print controls, store phone & Maps links, and delivery address'
     );
 
     $idorRes = http_request($baseUrl . '/public/' . $orderRes['location'], null, $anonJar);
@@ -299,8 +301,9 @@ try {
     e2e_true(
         $storePageRes['status'] === 200
             && str_contains($storePageRes['body'], 'hero-wa-link')
-            && str_contains($storePageRes['body'], 'Tersedia Saja ('),
-        'public/page_menu.php renders WhatsApp contact link and available menu count chip'
+            && str_contains($storePageRes['body'], 'Tersedia Saja (')
+            && !str_contains($storePageRes['body'], 'admin/dashboard.php'),
+        'public/page_menu.php renders WhatsApp contact link, available menu count chip, and hides Dashboard link when anonymous'
     );
 
     $storePageAllRevRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId . '&reviews=all', null, $anonJar);
@@ -661,6 +664,13 @@ try {
     );
     e2e_true($bulkOnRes['status'] === 302 && str_contains($bulkOnRes['location'], 'success=bulk_availability'), 'store owner bulk-restores menu availability');
 
+    $bulkMenuNoopRes = http_request(
+        $baseUrl . '/admin/menu/bulk_availability.php',
+        ['csrf_token' => $ownerMenuCsrf, 'availability' => '1', 'ids' => [(string) $menuId]],
+        $ownerJar
+    );
+    e2e_true($bulkMenuNoopRes['status'] === 302 && str_contains($bulkMenuNoopRes['location'], 'error=bulk_noop'), 'bulk_availability reports error=bulk_noop when menu availability does not change');
+
     $ownerOrders = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $ownerJar);
     e2e_true(
         $ownerOrders['status'] === 200
@@ -797,8 +807,18 @@ try {
             && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)')
             && str_contains($ownerDashRes['body'], 'admin/pesanan/pesanan.php?status=aktif')
             && str_contains($ownerDashRes['body'], 'Pesanan Aktif (')
+            && str_contains($ownerDashRes['body'], 'export_csv.php?mode=mitra')
+            && (!$mitraRow || str_contains($ownerDashRes['body'], 'public/kurir.php?token='))
             && str_contains($ownerDashRes['body'], 'name="return_to" value="dashboard"'),
-        'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, and dashboard quick order actions'
+        'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, Rekap Mitra CSV, courier quick-link, and dashboard quick order actions'
+    );
+
+    $ownerStorePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $ownerJar);
+    e2e_true(
+        $ownerStorePageRes['status'] === 200
+            && str_contains($ownerStorePageRes['body'], 'admin/dashboard.php')
+            && str_contains($ownerStorePageRes['body'], 'Dashboard'),
+        'public/page_menu.php links to Dashboard when admin or store owner is signed in'
     );
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');

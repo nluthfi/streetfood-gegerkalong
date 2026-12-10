@@ -260,6 +260,7 @@ for (const rel of [
     assert.equal(syncedCart['12'], undefined);
     assert.equal(syncedCart['10'].harga, 22000);
     assert.equal(ids.cartCount.textContent, 2);
+    assert.match(ids.checkoutButton.innerHTML, /Checkout · Rp\s*44\.000/);
     assert.equal(item1.classList.contains('in-cart'), true);
     assert.equal(item2.classList.contains('in-cart'), false);
     assert.equal(katNavAllBadge.hidden, false);
@@ -281,6 +282,8 @@ for (const rel of [
     assert.equal(katNav1Badge.textContent, '1');
 
     ctx.clearCart();
+    assert.equal(ids.checkoutButton.disabled, true);
+    assert.match(ids.checkoutButton.innerHTML, /Checkout$/);
     assert.equal(item2.classList.contains('in-cart'), false);
     assert.equal(katNavAllBadge.hidden, true);
     assert.equal(katNav1Badge.hidden, true);
@@ -547,6 +550,7 @@ for (const rel of [
             '11': { qty: 1 },
         }),
     });
+    const indexWinListeners = {};
     const ctx = {
         Intl,
         Date,
@@ -558,6 +562,7 @@ for (const rel of [
         window: {
             location: { pathname: '/public/index.php', search: '' },
             history: { replaceState() {} },
+            addEventListener: (t, fn) => (indexWinListeners[t] ||= []).push(fn),
         },
         document: {
             getElementById: id => ids[id] || null,
@@ -576,6 +581,10 @@ for (const rel of [
     assert.equal(cartPill1.hidden, true);
     assert.equal(cartPill2.hidden, false);
     assert.equal(cartPill2.textContent, '3 item di keranjang');
+    storage.setItem('streetfood_cart_toko_1', JSON.stringify({ '5': { qty: 1 } }));
+    (indexWinListeners.storage || []).forEach(fn => fn({ key: 'streetfood_cart_toko_1' }));
+    assert.equal(cartPill1.hidden, false);
+    assert.equal(cartPill1.textContent, '1 item di keranjang');
     assert.equal(ctx.isTokoOpen('00:00:00', '00:00:00', false), true);
     assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
