@@ -358,6 +358,13 @@ for (const rel of [
     assert.equal(reviewCards[0].hidden, true);
     assert.equal(reviewCards[1].hidden, false);
 
+    ctx.resetReviewFilters();
+    assert.equal(ids.reviewRatingFilter.value, '0');
+    assert.equal(ids.reviewSortSelect.value, 'newest');
+    assert.equal(starDistBtn2.classList.contains('active'), false);
+    assert.equal(reviewCards[0].hidden, false);
+    assert.equal(reviewCards[1].hidden, false);
+
     ids.reviewRatingFilter.value = 'low';
     ctx.applyReviewFilterAndSort();
     assert.equal(reviewCards[0].hidden, true);
@@ -1137,6 +1144,7 @@ for (const rel of [
     assert.match(css, /body:not\(\.modal-open\) \.table-container > nav/);
     assert.match(css, /body:not\(\.modal-open\) \.order-courier-quick/);
     assert.match(css, /body:not\(\.modal-open\) \.order-bulk-col/);
+    assert.match(css, /\.review-dist-item:disabled/);
 }
 
 // 9. receipt.js clipboard fallback (order code & courier address) and pesanan inline courier copy + double-click guard

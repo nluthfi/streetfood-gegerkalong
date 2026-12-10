@@ -323,6 +323,7 @@ try {
         $anonJar
     );
     $expectedTrackMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
+    $expectedTrackTelUrl = tel_url($menuRow['no_telepon'] ?? null);
     e2e_true(
         $trackPost['status'] === 200
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
@@ -330,8 +331,9 @@ try {
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
             && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
+            && ($expectedTrackTelUrl === null || str_contains($trackPost['body'], e($expectedTrackTelUrl)))
             && (!$mitraRow || (str_contains($trackPost['body'], $deliveryAddress) && str_contains($trackPost['body'], e((string) $expectedDeliveryMapsUrl)))),
-        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, store & delivery Maps links, and delivery address'
+        'cek_pesanan shows initial status, self-cancel option, reorder button, auto-refresh bar, store tel & Maps links, and delivery address'
     );
 
     $verifiedGetTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -864,9 +866,42 @@ try {
     e2e_true(
         $ordersAfterProses['status'] === 200
             && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai'))
+            && str_contains($ordersAfterProses['body'], 'value="dikirim"')
+            && str_contains($ordersAfterProses['body'], 'streetfoodCopyText')
             && (!$mitraRow || (str_contains($ordersAfterProses['body'], 'order-courier-quick') && str_contains($ordersAfterProses['body'], 'data-courier-path'))),
-        'admin/pesanan/pesanan.php renders next one-click progression button and inline courier quick-copy'
+        'admin/pesanan/pesanan.php renders next one-click progression button, bulk dikirim button, shared copy helper, and inline courier quick-copy'
     );
+
+    if ($mitraRow) {
+        $bulkDispatchRes = http_request(
+            $baseUrl . '/admin/pesanan/bulk_status.php',
+            ['csrf_token' => $orderCsrf, 'bulk_status' => 'dikirim', 'ids' => [(string) $createdOrderId]],
+            $ownerJar
+        );
+        e2e_true(
+            $bulkDispatchRes['status'] === 302 && str_contains($bulkDispatchRes['location'], 'success=bulk_status'),
+            'bulk_status transitions diproses courier order to dikirim'
+        );
+        $bulkDispatchRepeat = http_request(
+            $baseUrl . '/admin/pesanan/bulk_status.php',
+            ['csrf_token' => $orderCsrf, 'bulk_status' => 'dikirim', 'ids' => [(string) $createdOrderId]],
+            $ownerJar
+        );
+        e2e_true(
+            $bulkDispatchRepeat['status'] === 302 && str_contains($bulkDispatchRepeat['location'], 'error=bulk_noop'),
+            'bulk_status rejects dikirim transition when order is no longer diproses'
+        );
+    } else {
+        $bulkDispatchPickup = http_request(
+            $baseUrl . '/admin/pesanan/bulk_status.php',
+            ['csrf_token' => $orderCsrf, 'bulk_status' => 'dikirim', 'ids' => [(string) $createdOrderId]],
+            $ownerJar
+        );
+        e2e_true(
+            $bulkDispatchPickup['status'] === 302 && str_contains($bulkDispatchPickup['location'], 'error=bulk_noop'),
+            'bulk_status refuses dikirim transition for pickup order without courier'
+        );
+    }
 
     // Menu duplication (tambah_menu.php?copy= + proses_tambah.php copy_from + cross-store guard + filter retention)
     $copyFormRes = http_request($baseUrl . '/admin/menu/tambah_menu.php?copy=' . $menuId . '&status=tersedia', null, $ownerJar);
@@ -1359,8 +1394,19 @@ try {
 
         $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
         e2e_true(
-            $adminMitraPage['status'] === 200 && str_contains($adminMitraPage['body'], 'Antar (Selesai / Total)'),
-            'admin/mitra/mitra.php renders courier delivery summary columns'
+            $adminMitraPage['status'] === 200
+                && str_contains($adminMitraPage['body'], 'Antar (Selesai / Total)')
+                && str_contains($adminMitraPage['body'], 'mode=mitra'),
+            'admin/mitra/mitra.php renders courier delivery summary columns and mitra CSV link'
+        );
+
+        $mitraCsvRes = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=mitra', null, $adminJar);
+        e2e_true(
+            $mitraCsvRes['status'] === 200
+                && str_contains(strtolower($mitraCsvRes['headers']), 'text/csv')
+                && str_contains($mitraCsvRes['body'], 'Nama Mitra')
+                && str_contains($mitraCsvRes['body'], 'Total Antar'),
+            'export_csv mode=mitra returns courier performance summary CSV'
         );
 
         // Reassigning order to self-pickup revokes the courier token and switches tracker to 3-step pickup stepper
@@ -1419,8 +1465,15 @@ try {
             && str_contains($storeReviewsPage['body'], 'reviewRatingFilter')
             && str_contains($storeReviewsPage['body'], 'reviewSortSelect')
             && str_contains($storeReviewsPage['body'], 'review-dist-bar')
-            && str_contains($storeReviewsPage['body'], 'filterReviewsByStar(5)'),
-        'public/page_menu.php renders customer review filter, sort controls, and interactive star distribution'
+            && str_contains($storeReviewsPage['body'], 'filterReviewsByStar(5)')
+            && str_contains($storeReviewsPage['body'], 'resetReviewFilters()'),
+        'public/page_menu.php renders customer review filter, sort controls, interactive star distribution, and review reset'
+    );
+
+    $signedInCatalog = http_request($baseUrl . '/public/index.php', null, $adminJar);
+    e2e_true(
+        $signedInCatalog['status'] === 200 && str_contains($signedInCatalog['body'], 'admin/dashboard.php'),
+        'public/index.php links directly to Dashboard when admin session is active'
     );
 
     $ownerReviewsPage = http_request($baseUrl . '/admin/ulasan/ulasan.php?sort=rating_asc', null, $ownerJar);
@@ -1461,6 +1514,14 @@ try {
             && str_contains($ownerHighReviews['body'], $revHighMarker)
             && !str_contains($ownerHighReviews['body'], $revLowMarker),
         'admin/ulasan/ulasan.php?rating=high filters >=4 star reviews'
+    );
+
+    $ownerStar5Reviews = http_request($baseUrl . '/admin/ulasan/ulasan.php?rating=5', null, $ownerJar);
+    e2e_true(
+        $ownerStar5Reviews['status'] === 200
+            && str_contains($ownerStar5Reviews['body'], 'class="review-dist-item active" aria-current="true"')
+            && str_contains($ownerStar5Reviews['body'], 'href="ulasan.php" class="review-dist-item active"'),
+        'admin/ulasan/ulasan.php highlights active star bar and links it to reset filter'
     );
 
     $adminDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
