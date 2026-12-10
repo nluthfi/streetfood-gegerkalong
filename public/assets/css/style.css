@@ -3873,11 +3873,16 @@ a.meta-item.rating-item:hover {
     transition: 0.15s ease;
 }
 
-.review-dist-item:hover,
+.review-dist-item:hover:not(:disabled),
 .review-dist-item.active {
     border-color: var(--accent);
     background: rgba(240, 165, 0, 0.14);
     color: var(--accent);
+}
+
+.review-dist-item:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
 }
 
 .review-dist-label {
