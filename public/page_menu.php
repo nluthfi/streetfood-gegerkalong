@@ -553,12 +553,13 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             <?php if ($totalReviews > 0): ?>
             <div class="review-dist-bar review-dist-public" aria-label="Distribusi rating ulasan">
                 <?php for ($star = 5; $star >= 1; $star--):
-                    $starPct = (int) round(($starDist[$star] / $totalReviews) * 100);
+                    $starCountItem = $starDist[$star];
+                    $starPct = (int) round(($starCountItem / $totalReviews) * 100);
                 ?>
-                <button type="button" class="review-dist-item" data-star-filter="<?= $star ?>" aria-pressed="false" onclick="filterReviewsByStar(<?= $star ?>)">
+                <button type="button" class="review-dist-item" data-star-filter="<?= $star ?>" aria-pressed="false"<?= $starCountItem === 0 ? ' disabled' : '' ?> onclick="filterReviewsByStar(<?= $star ?>)">
                     <span class="review-dist-label"><?= $star ?>★</span>
                     <span class="review-dist-track"><span class="review-dist-fill" style="width: <?= $starPct ?>%"></span></span>
-                    <span class="review-dist-pct"><?= $starPct ?>% (<?= number_format($starDist[$star]) ?>)</span>
+                    <span class="review-dist-pct"><?= $starPct ?>% (<?= number_format($starCountItem) ?>)</span>
                 </button>
                 <?php endfor; ?>
             </div>
@@ -598,7 +599,11 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             </div>
             <div class="no-review" id="emptyFilteredReviews" hidden>
                 <i class="far fa-comment-dots" aria-hidden="true" style="font-size:28px;opacity:.4;display:block;margin-bottom:8px"></i>
-                Tidak ada ulasan dengan rating tersebut
+                <div>Tidak ada ulasan dengan rating tersebut</div>
+                <button type="button" class="btn-reset-inline" style="margin-top:12px" onclick="resetReviewFilters()">
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    <span>Tampilkan Semua</span>
+                </button>
             </div>
             <?php if (count($reviews) > 5): ?>
             <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1"' : '' ?>>
@@ -610,7 +615,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             ?>
             <div class="reviews-older-note">
                 Menampilkan <?= number_format(count($reviews)) ?> ulasan terbaru dari <?= number_format($totalReviews) ?> ulasan ·
-                <a href="<?= e('page_menu.php?' . http_build_query($allReviewsArgs) . '#reviewsList') ?>" id="loadAllReviewsLink">Muat semua ulasan</a>
+                <a href="<?= e('page_menu.php?' . http_build_query($allReviewsArgs) . '#reviewsSection') ?>" id="loadAllReviewsLink">Muat semua ulasan</a>
             </div>
             <?php endif; ?>
             <?php endif; ?>
@@ -1211,6 +1216,14 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (!select) return;
         const nextVal = String(star);
         select.value = select.value === nextVal ? '0' : nextVal;
+        applyReviewFilterAndSort();
+    }
+
+    function resetReviewFilters() {
+        const ratingEl = document.getElementById('reviewRatingFilter');
+        const sortEl = document.getElementById('reviewSortSelect');
+        if (ratingEl) ratingEl.value = '0';
+        if (sortEl) sortEl.value = 'newest';
         applyReviewFilterAndSort();
     }
 

@@ -156,9 +156,10 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php endif; ?>
                 </button>
             </form>
-            <a class="btn-login" href="<?= app_url('admin/auth/login.php') ?>">
-                <i class="fa-solid fa-circle-user" aria-hidden="true"></i>
-                <span>Login</span>
+            <?php $isAdminSignedIn = !empty($_SESSION['login']); ?>
+            <a class="btn-login" href="<?= app_url($isAdminSignedIn ? 'admin/dashboard.php' : 'admin/auth/login.php') ?>">
+                <i class="fa-solid <?= $isAdminSignedIn ? 'fa-gauge' : 'fa-circle-user' ?>" aria-hidden="true"></i>
+                <span><?= $isAdminSignedIn ? 'Dashboard' : 'Login' ?></span>
             </a>
         </div>
     </header>
