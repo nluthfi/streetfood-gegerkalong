@@ -197,12 +197,14 @@ try {
         $customerJar
     );
     $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
+    $expectedCheckoutTotal = number_format((int) $menuRow['harga'] * 2, 0, ',', '.');
     e2e_true(
         $checkoutRes['status'] === 200
             && str_contains($checkoutRes['body'], 'Ubah Keranjang')
             && str_contains($checkoutRes['body'], 'page_menu.php?id_toko=' . $storeId . '#cart')
+            && str_contains($checkoutRes['body'], 'Buat Pesanan · Rp ' . $expectedCheckoutTotal)
             && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
-        'customer checkout GET returns 200 with edit-cart link and store Maps link'
+        'customer checkout GET returns 200 with edit-cart link, formatted submit total, and store Maps link'
     );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
@@ -792,11 +794,36 @@ try {
         $ownerDashRes['status'] === 200
             && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)')
             && str_contains($ownerDashRes['body'], 'admin/pesanan/pesanan.php?status=aktif')
-            && str_contains($ownerDashRes['body'], 'Pesanan Aktif ('),
-        'admin/dashboard.php renders monthly payment/channel breakdown and active orders queue link'
+            && str_contains($ownerDashRes['body'], 'Pesanan Aktif (')
+            && str_contains($ownerDashRes['body'], 'name="return_to" value="dashboard"'),
+        'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, and dashboard quick order actions'
     );
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
+
+    // Quick status update from dashboard preserves id_mitra when omitted from POST and redirects to dashboard
+    $dashQuickComplete = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => extract_csrf($ownerDashRes['body'], 'admin/dashboard.php'),
+            'id' => (string) $createdOrderId,
+            'quick_status' => 'diproses',
+            'return_to' => 'dashboard',
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $dashQuickComplete['status'] === 302
+            && str_contains($dashQuickComplete['location'], 'dashboard.php?success=order_status'),
+        'dashboard quick order status updates status and redirects back to dashboard'
+    );
+    $dashUpdatedRow = $db->query('SELECT status, id_mitra FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
+    e2e_true(
+        ($dashUpdatedRow['status'] ?? '') === 'diproses'
+            && (($mitraRow === null && $dashUpdatedRow['id_mitra'] === null)
+                || ($mitraRow !== null && (int) $dashUpdatedRow['id_mitra'] === (int) $mitraRow['id_mitra'])),
+        'update_status with omitted id_mitra preserves existing courier assignment'
+    );
 
     $activeFilterRes = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=aktif&q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
     e2e_true(
@@ -1390,8 +1417,10 @@ try {
     e2e_true(
         $storeReviewsPage['status'] === 200
             && str_contains($storeReviewsPage['body'], 'reviewRatingFilter')
-            && str_contains($storeReviewsPage['body'], 'reviewSortSelect'),
-        'public/page_menu.php renders customer review filter and sort controls'
+            && str_contains($storeReviewsPage['body'], 'reviewSortSelect')
+            && str_contains($storeReviewsPage['body'], 'review-dist-bar')
+            && str_contains($storeReviewsPage['body'], 'filterReviewsByStar(5)'),
+        'public/page_menu.php renders customer review filter, sort controls, and interactive star distribution'
     );
 
     $ownerReviewsPage = http_request($baseUrl . '/admin/ulasan/ulasan.php?sort=rating_asc', null, $ownerJar);

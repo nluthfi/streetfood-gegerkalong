@@ -215,6 +215,8 @@ for (const rel of [
         streetfood_customer_profile: JSON.stringify({ nama: 'Siti Pelanggan' }),
     });
 
+    const starDistBtn5 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '5' } });
+    const starDistBtn2 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '2' } });
     const docListeners = {};
     const winListeners = {};
     const ctx = {
@@ -240,6 +242,7 @@ for (const rel of [
                 if (sel === '#reviewsList .review-card') return reviewCards;
                 if (sel === '.kat-nav-item') return katNavButtons;
                 if (sel === '.rasa-chip' || sel === '.rasa-chip[data-rasa]') return [];
+                if (sel === '.review-dist-item[data-star-filter]') return [starDistBtn5, starDistBtn2];
                 if (sel === '.star-picker input[name="rating"]') return [];
                 return [];
             },
@@ -340,6 +343,20 @@ for (const rel of [
     assert.equal(ids.emptyFilteredReviews.hidden, true);
     assert.equal(reviewCards[1].hidden, true);
     assert.equal(reviewCards[0].hidden, false);
+    assert.equal(starDistBtn5.classList.contains('active'), true);
+    assert.equal(starDistBtn5.getAttribute('aria-pressed'), 'true');
+    assert.equal(starDistBtn2.classList.contains('active'), false);
+
+    ctx.filterReviewsByStar(5);
+    assert.equal(ids.reviewRatingFilter.value, '0');
+    assert.equal(starDistBtn5.classList.contains('active'), false);
+    assert.equal(starDistBtn5.getAttribute('aria-pressed'), 'false');
+
+    ctx.filterReviewsByStar(2);
+    assert.equal(ids.reviewRatingFilter.value, '2');
+    assert.equal(starDistBtn2.classList.contains('active'), true);
+    assert.equal(reviewCards[0].hidden, true);
+    assert.equal(reviewCards[1].hidden, false);
 
     ids.reviewRatingFilter.value = 'low';
     ctx.applyReviewFilterAndSort();
@@ -582,6 +599,13 @@ for (const rel of [
     ctx.resetFilter();
     assert.equal(ids['chip-info'].classList.contains('active'), false);
     assert.equal(ids.countVisible.textContent, 2);
+
+    // rating_asc places unrated stores (0) after rated stores
+    card1.dataset.rating = '0';
+    sortEl.options.push({ value: 'rating_asc' });
+    sortEl.value = 'rating_asc';
+    ctx.applyFilters(false);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '1']);
 }
 
 // 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite
@@ -616,6 +640,8 @@ for (const rel of [
     const bulkOrderBox2 = makeElement({ checked: false });
     const bulkSelectedOrderCount = makeElement({ id: 'bulkSelectedOrderCount', textContent: '0 pesanan dipilih' });
     const bulkOrderBtn = makeElement({ disabled: true });
+    const starDistBtn5 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '5' } });
+    const starDistBtn2 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '2' } });
     const docListeners = {};
     const sessStore = makeStorage();
     const intervals = [];
