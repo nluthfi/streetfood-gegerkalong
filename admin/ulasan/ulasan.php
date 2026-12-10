@@ -329,8 +329,10 @@ include '../../app/views/layout/sidebar.php';
         <div class="review-dist-bar" aria-label="Distribusi persentase rating">
             <?php for ($star = 5; $star >= 1; $star--):
                 $pct = (int) round(($ratingCounts[$star] / $totalAllReviews) * 100);
+                $isStarActive = $ratingFilter === (string) $star;
+                $starHref = $buildReviewHref(['rating' => $isStarActive ? '' : $star, 'page' => 1]);
             ?>
-            <a href="<?= e($buildReviewHref(['rating' => $star, 'page' => 1])) ?>" class="review-dist-item">
+            <a href="<?= e($starHref) ?>" class="review-dist-item<?= $isStarActive ? ' active' : '' ?>"<?= $isStarActive ? ' aria-current="true"' : '' ?>>
                 <span class="review-dist-label"><?= $star ?>★</span>
                 <span class="review-dist-track"><span class="review-dist-fill" style="width: <?= $pct ?>%"></span></span>
                 <span class="review-dist-pct"><?= $pct ?>%</span>
