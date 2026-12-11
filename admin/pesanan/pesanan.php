@@ -455,10 +455,16 @@ include '../../app/views/layout/sidebar.php';
                         </tr>
                     </thead>
                     <tbody>
+                    <?php $customerWaByOrder = []; ?>
                     <?php foreach ($orders as $order):
                         $oid = (int) $order['id_pesanan'];
                         $details = $detailsByOrder[$oid] ?? [];
                         $itemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $details));
+                        $customerWaUrl = whatsapp_url(
+                            $order['no_telepon'] ?? null,
+                            format_order_whatsapp_message($order, $details, false)
+                        );
+                        $customerWaByOrder[$oid] = $customerWaUrl;
                     ?>
                         <tr>
                             <td class="order-bulk-col">
@@ -483,6 +489,11 @@ include '../../app/views/layout/sidebar.php';
                                 <small><a href="<?= e($rowTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
                                 <?php else: ?>
                                 <small class="text-muted"><?= e($order['no_telepon']) ?></small>
+                                <?php endif; ?>
+                                <?php if ($customerWaUrl !== null): ?>
+                                <a href="<?= e($customerWaUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link" title="Kirim pembaruan status ke WhatsApp pelanggan" aria-label="Chat WhatsApp <?= e($order['nama_pemesan']) ?>">
+                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA
+                                </a>
                                 <?php endif; ?>
                                 <?php if (!empty($order['alamat_pengiriman'])):
                                     $rowMapsUrl = google_maps_search_url($order['alamat_pengiriman']);
@@ -684,12 +695,7 @@ include '../../app/views/layout/sidebar.php';
                 </p>
                 <?php endif; ?>
                 <p class="mb-0"><strong>Catatan:</strong> <?= e($order['catatan'] ?: '-') ?></p>
-                <?php
-                $customerWaUrl = whatsapp_url(
-                    $order['no_telepon'] ?? null,
-                    format_order_whatsapp_message($order, $details, false)
-                );
-                ?>
+                <?php $customerWaUrl = $customerWaByOrder[$oid] ?? null; ?>
                 <div class="d-flex gap-2 flex-wrap mt-3 order-modal-actions">
                     <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)): ?>
                     <form action="update_status.php" method="POST" style="display:inline">
