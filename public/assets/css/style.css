@@ -3290,6 +3290,8 @@ body {
     .recent-orders-box,
     .session-orders-box,
     .track-card:not(.track-result),
+    .courier-map-link,
+    .courier-actions,
     .btn-copy-code,
     .btn-reorder {
         display: none !important;
@@ -3363,7 +3365,6 @@ body {
     body:not(.modal-open) .table-container form,
     body:not(.modal-open) .table-header .d-flex,
     body:not(.modal-open) .table-container > nav,
-    body:not(.modal-open) .courier-map-link,
     body:not(.modal-open) .hero-wa-link,
     body:not(.modal-open) .order-courier-quick,
     body:not(.modal-open) .order-bulk-col,
