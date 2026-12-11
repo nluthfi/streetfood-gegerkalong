@@ -82,7 +82,8 @@ if ($isPost) {
     $upd->bind_param('siss', $allowedNext, $orderId, $token, $currentStatus);
     $upd->execute();
 
-    header('Location: kurir.php?token=' . urlencode($token) . '&updated=' . urlencode($allowedNext));
+    $resultFlag = $upd->affected_rows === 1 ? $allowedNext : 'conflict';
+    header('Location: kurir.php?token=' . urlencode($token) . '&updated=' . urlencode($resultFlag));
     exit;
 }
 
@@ -161,6 +162,11 @@ $customerWaHref = whatsapp_url(
     <div class="review-alert review-alert-success" role="status">
         <i class="fas fa-circle-check" aria-hidden="true"></i>
         <span>Pengantaran selesai dikonfirmasi. Terima kasih!</span>
+    </div>
+    <?php elseif ($updatedFlag === 'conflict'): ?>
+    <div class="review-alert review-alert-error" role="alert">
+        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+        <span>Status pesanan sudah berubah sebelum dikonfirmasi. Periksa status terbaru di bawah ini.</span>
     </div>
     <?php endif; ?>
 
