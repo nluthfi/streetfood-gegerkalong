@@ -504,7 +504,14 @@ $statusMeta = [
                     <input type="hidden" name="no_telepon" value="<?= e($inputPhone) ?>">
                     <label for="selfCancelReason">Alasan pembatalan (opsional)</label>
                     <input id="selfCancelReason" type="text" name="alasan_batal" maxlength="200"
+                        list="selfCancelReasonPresets"
                         placeholder="Misal: salah pilih menu atau ubah jadwal">
+                    <datalist id="selfCancelReasonPresets">
+                        <option value="Salah pilih menu">
+                        <option value="Ubah jumlah atau pesanan">
+                        <option value="Ingin ganti metode pengiriman">
+                        <option value="Salah pilih toko">
+                    </datalist>
                     <div class="track-cancel-actions">
                         <button type="submit" class="btn-cancel-confirm">Konfirmasi Batalkan</button>
                         <button type="button" id="closeSelfCancelBtn" class="btn-cancel-dismiss">Tidak Jadi</button>

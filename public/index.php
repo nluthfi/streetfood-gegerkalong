@@ -985,17 +985,25 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         document.querySelectorAll('.store-cart-pill[data-cart-store]').forEach(el => {
             const storeId = el.dataset.cartStore || '';
             let totalQty = 0;
+            let totalAmount = 0;
             try {
                 const parsed = JSON.parse(localStorage.getItem('streetfood_cart_toko_' + storeId) || '{}');
                 if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
                     Object.values(parsed).forEach(item => {
                         const qty = parseInt(item && item.qty, 10) || 0;
-                        if (qty > 0) totalQty += Math.min(99, qty);
+                        const harga = parseInt(item && item.harga, 10) || 0;
+                        if (qty > 0) {
+                            const capped = Math.min(99, qty);
+                            totalQty += capped;
+                            if (harga > 0) totalAmount += harga * capped;
+                        }
                     });
                 }
             } catch (_) {}
             el.hidden = totalQty === 0;
-            el.textContent = totalQty > 0 ? totalQty + ' item di keranjang' : '';
+            el.textContent = totalQty > 0
+                ? totalQty + ' item di keranjang' + (totalAmount > 0 ? ' · Rp ' + totalAmount.toLocaleString('id-ID') : '')
+                : '';
         });
     }
 
