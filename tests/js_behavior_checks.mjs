@@ -100,6 +100,7 @@ for (const rel of [
     'public/index.php',
     'public/order_success.php',
     'public/cek_pesanan.php',
+    'public/kurir.php',
     'admin/menu/menu.php',
     'admin/pesanan/pesanan.php',
     'admin/auth/users.php',
@@ -1322,6 +1323,61 @@ for (const rel of [
 
     const styleCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
     assert.match(styleCss, /body:not\(\.modal-open\) \.hero-wa-link/);
+    assert.match(styleCss, /\.courier-map-link,\s*\.courier-actions,\s*\.btn-copy-code/);
+}
+
+// 10. Generic [data-copy-text] copy buttons and kurir.php double-submit guard
+{
+    const receiptRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    const copyStoreBtn = makeElement({ id: 'copyStoreAddressBtn', textContent: 'Salin', dataset: { copyText: 'Jl. Gegerkalong Girang 5' } });
+    const copyDeliveryBtn = makeElement({ id: 'copyDeliveryAddressBtn', textContent: 'Salin', dataset: { copyText: 'Jl. Setiabudi 88' } });
+    const copiedList = [];
+    const timers = [];
+    const copyCtx = vm.createContext({
+        setTimeout: fn => { timers.push(fn); return timers.length; },
+        clearTimeout() {},
+        navigator: {
+            clipboard: {
+                async writeText(val) { copiedList.push(val); },
+            },
+        },
+        window: { location: { href: '' }, print() {} },
+        document: {
+            getElementById: id => (id === 'copyStoreAddressBtn' ? copyStoreBtn : (id === 'copyDeliveryAddressBtn' ? copyDeliveryBtn : null)),
+            querySelectorAll: sel => (sel === '[data-copy-text]' ? [copyStoreBtn, copyDeliveryBtn] : []),
+        },
+    });
+    vm.runInContext(receiptRaw, copyCtx);
+    await copyStoreBtn.dispatchEvent('click');
+    await copyDeliveryBtn.dispatchEvent('click');
+    await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(copiedList, ['Jl. Gegerkalong Girang 5', 'Jl. Setiabudi 88']);
+    assert.equal(copyStoreBtn.textContent, 'Tersalin!');
+    assert.equal(copyDeliveryBtn.textContent, 'Tersalin!');
+    timers.forEach(fn => fn());
+    assert.equal(copyStoreBtn.textContent, 'Salin');
+    assert.equal(copyDeliveryBtn.textContent, 'Salin');
+
+    const kurirScript = extractScripts('public/kurir.php')[0];
+    const kurirBtn = makeElement({ innerHTML: '<i></i> Mulai Antar', textContent: 'Mulai Antar' });
+    const kurirForm = makeElement({ classes: ['courier-form'] });
+    kurirForm.querySelector = sel => (sel === 'button[type="submit"]' ? kurirBtn : null);
+    const kurirWinListeners = {};
+    const kurirCtx = vm.createContext({
+        window: { addEventListener: (t, fn) => (kurirWinListeners[t] ||= []).push(fn) },
+        document: { querySelectorAll: sel => (sel === '.courier-actions form' ? [kurirForm] : []) },
+    });
+    vm.runInContext(kurirScript, kurirCtx);
+    let prevented = false;
+    kurirForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, false);
+    assert.equal(kurirBtn.disabled, true);
+    assert.equal(kurirBtn.textContent, 'Memproses...');
+    kurirForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    (kurirWinListeners.pageshow || []).forEach(fn => fn());
+    assert.equal(kurirBtn.disabled, false);
+    assert.equal(kurirBtn.innerHTML, '<i></i> Mulai Antar');
 }
 
 console.log('All JS behavior checks passed.');

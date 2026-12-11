@@ -245,7 +245,9 @@ try {
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
-            && (!$mitraRow || (str_contains($receiptRes['body'], $deliveryAddress) && str_contains($receiptRes['body'], e((string) $expectedDeliveryMapsUrl)))),
+            && (!$mitraRow || (str_contains($receiptRes['body'], $deliveryAddress)
+                && str_contains($receiptRes['body'], 'copyDeliveryAddressBtn')
+                && str_contains($receiptRes['body'], e((string) $expectedDeliveryMapsUrl)))),
         'customer session views order_success receipt with copy/print controls, store phone & Maps links, and delivery address'
     );
 
@@ -267,8 +269,9 @@ try {
         $sameSessionTrack['status'] === 200
             && str_contains($sameSessionTrack['body'], 'Menunggu Konfirmasi')
             && str_contains($sameSessionTrack['body'], 'Pelanggan E2E')
-            && str_contains($sameSessionTrack['body'], 'id="trackAutoRefreshBar"'),
-        'cek_pesanan auto-loads order tracking with auto-refresh bar for same customer session'
+            && str_contains($sameSessionTrack['body'], 'id="trackAutoRefreshBar"')
+            && (!$mitraRow || str_contains($sameSessionTrack['body'], 'copyDeliveryAddressBtn')),
+        'cek_pesanan auto-loads order tracking with auto-refresh bar and delivery address copy for same customer session'
     );
 
     $anonPrefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -1521,8 +1524,9 @@ try {
             && str_contains($storeReviewsPage['body'], 'reviewSortSelect')
             && str_contains($storeReviewsPage['body'], 'review-dist-bar')
             && str_contains($storeReviewsPage['body'], 'filterReviewsByStar(5)')
-            && str_contains($storeReviewsPage['body'], 'resetReviewFilters()'),
-        'public/page_menu.php renders customer review filter, sort controls, interactive star distribution, and review reset'
+            && str_contains($storeReviewsPage['body'], 'resetReviewFilters()')
+            && (empty($menuRow['lokasi']) || str_contains($storeReviewsPage['body'], 'copyStoreAddressBtn')),
+        'public/page_menu.php renders customer review filter, sort controls, interactive star distribution, review reset, and store address copy'
     );
 
     $signedInCatalog = http_request($baseUrl . '/public/index.php', null, $adminJar);
@@ -1597,6 +1601,11 @@ try {
             e2e_true(
                 $soldOutCatalog['status'] === 200 && str_contains($soldOutCatalog['body'], 'Semua menu sedang habis'),
                 'public/index.php shows sold-out store indicator when all store menus are unavailable'
+            );
+            $tokoHabisList = http_request($baseUrl . '/admin/toko/toko.php?q=' . rawurlencode((string) $storeName), null, $adminJar);
+            e2e_true(
+                $tokoHabisList['status'] === 200 && str_contains($tokoHabisList['body'], 'habis'),
+                'admin/toko/toko.php renders sold-out menu warning pill when store has unavailable menus'
             );
         } finally {
             $idCsv = implode(',', $availIds);
@@ -1710,15 +1719,53 @@ try {
         'admin/auth/proses_user.php preserves filters on create redirect'
     );
 
-    // Deleting a store with an assigned owner account is blocked cleanly
-    $deleteUsedStore = http_request(
-        $baseUrl . '/admin/toko/hapus_toko.php',
-        ['csrf_token' => $usersCsrf, 'id' => (string) $storeId],
+    // Deleting a store with an assigned owner account is blocked cleanly while preserving filters
+    $editTokoFiltered = http_request(
+        $baseUrl . '/admin/toko/edit_toko.php?id=' . $storeId . '&halal=tersertifikasi&q=' . rawurlencode((string) $storeName),
+        null,
         $adminJar
     );
     e2e_true(
-        $deleteUsedStore['status'] === 302 && str_contains($deleteUsedStore['location'], 'error=used'),
-        'admin/toko/hapus_toko.php refuses deleting store with linked accounts or records'
+        $editTokoFiltered['status'] === 200
+            && str_contains($editTokoFiltered['body'], 'Lihat Etalase')
+            && str_contains($editTokoFiltered['body'], 'name="return_q"')
+            && str_contains($editTokoFiltered['body'], 'toko.php?halal=tersertifikasi'),
+        'admin/toko/edit_toko.php preserves toko list return filters and renders Lihat Etalase link'
+    );
+
+    $deleteUsedStore = http_request(
+        $baseUrl . '/admin/toko/hapus_toko.php',
+        [
+            'csrf_token' => $usersCsrf,
+            'id' => (string) $storeId,
+            'return_halal' => 'tersertifikasi',
+            'return_q' => (string) $storeName,
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $deleteUsedStore['status'] === 302
+            && str_contains($deleteUsedStore['location'], 'error=used')
+            && str_contains($deleteUsedStore['location'], 'halal=tersertifikasi'),
+        'admin/toko/hapus_toko.php refuses deleting store with linked accounts or records and preserves filters'
+    );
+
+    $terminalOrdersPage = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=selesai', null, $adminJar);
+    e2e_true(
+        $terminalOrdersPage['status'] === 200 && !str_contains($terminalOrdersPage['body'], 'id="bulkOrderForm"'),
+        'admin/pesanan/pesanan.php hides bulk status form on terminal selesai tab'
+    );
+
+    $ubahPwPage = http_request($baseUrl . '/admin/auth/ubah_password.php', null, $adminJar);
+    e2e_true(
+        $ubahPwPage['status'] === 200 && str_contains($ubahPwPage['body'], 'name="current_password"'),
+        'admin/auth/ubah_password.php renders password update form cleanly'
+    );
+
+    $menuCategoryLinksPage = http_request($baseUrl . '/admin/menu/menu.php?toko=' . $storeId, null, $adminJar);
+    e2e_true(
+        $menuCategoryLinksPage['status'] === 200 && str_contains($menuCategoryLinksPage['body'], 'kategori='),
+        'admin/menu/menu.php renders clickable category filter links'
     );
 
     if ($metodeRow) {
