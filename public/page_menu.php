@@ -630,7 +630,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
 
     <!-- FLOATING CART -->
     <div class="cart-float" id="cartFloat" role="button" tabindex="0" aria-label="Buka keranjang"
-        onclick="openCart()" onkeydown="if(event.key==='Enter'||event.key===' ')openCart()">
+        onclick="openCart()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCart();}">
         <div class="cart-float-left">
             <div class="cart-count-badge" id="cartCount">0</div>
             <div class="cart-float-label">
@@ -743,27 +743,29 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         }
     }
 
-    let cart = {};
     const CART_KEY = 'streetfood_cart_toko_' + STORE_ID;
-    try {
-        const parsed = JSON.parse(localStorage.getItem(CART_KEY) || '{}');
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            Object.entries(parsed).forEach(([id, item]) => {
-                const qty = parseInt(item?.qty, 10);
-                const harga = parseInt(item?.harga, 10);
-                if (/^\d+$/.test(id) && item && qty > 0 && Number.isFinite(harga) && harga >= 0) {
-                    cart[id] = {
-                        nama: String(item.nama || ''),
-                        harga,
-                        foto: String(item.foto || ''),
-                        qty: Math.min(qty, 99)
-                    };
-                }
-            });
-        }
-    } catch (_) {
-        cart = {};
+    function loadCartFromStorage() {
+        const next = {};
+        try {
+            const parsed = JSON.parse(localStorage.getItem(CART_KEY) || '{}');
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                Object.entries(parsed).forEach(([id, item]) => {
+                    const qty = parseInt(item?.qty, 10);
+                    const harga = parseInt(item?.harga, 10);
+                    if (/^\d+$/.test(id) && item && qty > 0 && Number.isFinite(harga) && harga >= 0) {
+                        next[id] = {
+                            nama: String(item.nama || ''),
+                            harga,
+                            foto: String(item.foto || ''),
+                            qty: Math.min(qty, 99)
+                        };
+                    }
+                });
+            }
+        } catch (_) {}
+        return next;
     }
+    let cart = loadCartFromStorage();
 
     function fmt(n) {
         return 'Rp ' + n.toLocaleString('id-ID');
@@ -1314,6 +1316,22 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             }
         }
     } catch (_) {}
+
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('storage', (e) => {
+            if (e && e.key && e.key !== CART_KEY) return;
+            const prevIds = Object.keys(cart);
+            cart = loadCartFromStorage();
+            const hadSync = reconcileCartWithLiveMenu();
+            if (!hadSync && !Object.keys(cart).length) {
+                const notice = document.getElementById('cartSyncNotice');
+                if (notice) notice.hidden = true;
+            }
+            new Set([...prevIds, ...Object.keys(cart)]).forEach(id => renderQtyControl(id));
+            updateCartFloat();
+            renderCartDrawer();
+        });
+    }
 
     syncStoreFavoriteBtn();
     const cartHadSyncNotice = reconcileCartWithLiveMenu();
