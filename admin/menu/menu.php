@@ -151,7 +151,7 @@ if ($page > $totalPages) {
     exit;
 }
 
-$listSql = "SELECT m.id_menu, m.id_toko, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
+$listSql = "SELECT m.id_menu, m.id_toko, m.id_kategori, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
                    k.kategori_makanan, t.nama_toko
             FROM menu m
             LEFT JOIN kategori k ON k.id_kategori = m.id_kategori
@@ -386,7 +386,15 @@ include '../../app/views/layout/sidebar.php';
                                 <?php endif; ?>
                             </td>
                             <td>
+                                <?php if (!empty($row['id_kategori']) && !empty($row['kategori_makanan'])):
+                                    $katFilterArgs = $activeMenuFilters;
+                                    unset($katFilterArgs['page']);
+                                    $katFilterArgs['kategori'] = (int) $row['id_kategori'];
+                                ?>
+                                <a href="<?= e('menu.php?' . http_build_query($katFilterArgs)) ?>" class="custom-badge text-decoration-none" title="Filter kategori <?= e($row['kategori_makanan']) ?>"><?= e($row['kategori_makanan']) ?></a>
+                                <?php else: ?>
                                 <span class="custom-badge"><?= e($row['kategori_makanan'] ?: '-') ?></span>
+                                <?php endif; ?>
                             </td>
                             <td>Rp <?= number_format((int) $row['harga'], 0, ',', '.') ?></td>
                             <td>

@@ -83,7 +83,9 @@ $pausedAllToko = (int) ($storeStatusStats['paused_cnt'] ?? 0);
 $activeAllToko = max(0, $totalAllToko - $pausedAllToko);
 
 $menuCounts = [];
+$menuHabisCounts = [];
 $orderCounts = [];
+$orderBaruCounts = [];
 $reviewCounts = [];
 $mitraByToko = [];
 $metodeByToko = [];
@@ -93,18 +95,26 @@ if ($toko) {
     $placeholders = implode(',', array_fill(0, count($tokoIds), '?'));
     $idTypes = str_repeat('i', count($tokoIds));
 
-    $menuCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM menu WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+    $menuCountStmt = $koneksi->prepare(
+        "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
+         FROM menu WHERE id_toko IN ($placeholders) GROUP BY id_toko"
+    );
     $menuCountStmt->bind_param($idTypes, ...$tokoIds);
     $menuCountStmt->execute();
     foreach ($menuCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $menuCounts[(int) $row['id_toko']] = (int) $row['cnt'];
+        $menuHabisCounts[(int) $row['id_toko']] = (int) $row['habis_cnt'];
     }
 
-    $orderCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM pesanan WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+    $orderCountStmt = $koneksi->prepare(
+        "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS baru_cnt
+         FROM pesanan WHERE id_toko IN ($placeholders) GROUP BY id_toko"
+    );
     $orderCountStmt->bind_param($idTypes, ...$tokoIds);
     $orderCountStmt->execute();
     foreach ($orderCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $orderCounts[(int) $row['id_toko']] = (int) $row['cnt'];
+        $orderBaruCounts[(int) $row['id_toko']] = (int) $row['baru_cnt'];
     }
 
     $reviewCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM review WHERE id_toko IN ($placeholders) GROUP BY id_toko");
@@ -241,7 +251,9 @@ include '../../app/views/layout/sidebar.php';
                             $hoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null) ?: '-';
                             $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
                             $menuCount = $menuCounts[$tid] ?? 0;
+                            $menuHabisCount = $menuHabisCounts[$tid] ?? 0;
                             $orderCount = $orderCounts[$tid] ?? 0;
+                            $orderBaruCount = $orderBaruCounts[$tid] ?? 0;
                             $reviewCount = $reviewCounts[$tid] ?? 0;
                         ?>
                         <tr>
@@ -295,9 +307,19 @@ include '../../app/views/layout/sidebar.php';
                                     <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat menu toko ini">
                                         <?= number_format($menuCount) ?> menu
                                     </a>
+                                    <?php if ($menuHabisCount > 0): ?>
+                                    <a href="<?= e(app_url('admin/menu/menu.php?' . http_build_query(['toko' => $tid, 'status' => 'habis']))) ?>" class="usage-pill usage-pill-warn" title="Lihat menu habis toko ini">
+                                        <?= number_format($menuHabisCount) ?> habis
+                                    </a>
+                                    <?php endif; ?>
                                     <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat pesanan toko ini">
                                         <?= number_format($orderCount) ?> pesanan
                                     </a>
+                                    <?php if ($orderBaruCount > 0): ?>
+                                    <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['toko' => $tid, 'status' => 'baru']))) ?>" class="usage-pill usage-pill-warn" title="Lihat pesanan baru toko ini">
+                                        <?= number_format($orderBaruCount) ?> baru
+                                    </a>
+                                    <?php endif; ?>
                                     <a href="<?= e(app_url('admin/ulasan/ulasan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat ulasan toko ini">
                                         <?= number_format($reviewCount) ?> ulasan
                                     </a>
