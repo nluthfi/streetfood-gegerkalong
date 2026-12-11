@@ -83,6 +83,7 @@ $activeAllToko = max(0, $totalAllToko - $pausedAllToko);
 
 $menuCounts = [];
 $orderCounts = [];
+$reviewCounts = [];
 $mitraByToko = [];
 $metodeByToko = [];
 $ownerByToko = [];
@@ -103,6 +104,13 @@ if ($toko) {
     $orderCountStmt->execute();
     foreach ($orderCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
         $orderCounts[(int) $row['id_toko']] = (int) $row['cnt'];
+    }
+
+    $reviewCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM review WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+    $reviewCountStmt->bind_param($idTypes, ...$tokoIds);
+    $reviewCountStmt->execute();
+    foreach ($reviewCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $reviewCounts[(int) $row['id_toko']] = (int) $row['cnt'];
     }
 
     $mitraStmt = $koneksi->prepare(
@@ -227,6 +235,7 @@ include '../../app/views/layout/sidebar.php';
                             $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
                             $menuCount = $menuCounts[$tid] ?? 0;
                             $orderCount = $orderCounts[$tid] ?? 0;
+                            $reviewCount = $reviewCounts[$tid] ?? 0;
                         ?>
                         <tr>
                             <td><?= $offset + $idx + 1 ?></td>
@@ -235,10 +244,10 @@ include '../../app/views/layout/sidebar.php';
                                     <?= e($row['nama_toko']) ?>
                                 </a>
                                 <?php if (!empty($row['rating'])): ?>
-                                <span class="rating-badge ms-1">
+                                <a href="<?= e(app_url('admin/ulasan/ulasan.php?toko=' . $tid)) ?>" class="rating-badge ms-1 text-decoration-none" title="Lihat ulasan toko ini">
                                     <i class="fa-solid fa-star" aria-hidden="true"></i>
                                     <span><?= e(number_format((float) $row['rating'], 1)) ?></span>
-                                </span>
+                                </a>
                                 <?php endif; ?>
                                 <?php $storeNoticePreview = trim((string) ($row['catatan_toko'] ?? '')); ?>
                                 <?php if ($storeNoticePreview !== ''):
@@ -284,6 +293,9 @@ include '../../app/views/layout/sidebar.php';
                                     </a>
                                     <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat pesanan toko ini">
                                         <?= number_format($orderCount) ?> pesanan
+                                    </a>
+                                    <a href="<?= e(app_url('admin/ulasan/ulasan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat ulasan toko ini">
+                                        <?= number_format($reviewCount) ?> ulasan
                                     </a>
                                     <?php
                                     $owners = $ownerByToko[$tid] ?? [];
