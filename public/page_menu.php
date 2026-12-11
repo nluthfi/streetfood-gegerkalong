@@ -871,6 +871,15 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         renderCartDrawer();
     }
 
+    function clearCartHash() {
+        if (typeof window === 'undefined' || !window.location || window.location.hash !== '#cart') return;
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', (window.location.pathname || '') + (window.location.search || ''));
+        } else {
+            window.location.hash = '';
+        }
+    }
+
     function clearCart() {
         const ids = Object.keys(cart);
         cart = {};
@@ -878,6 +887,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         ids.forEach(id => renderQtyControl(id));
         const notice = document.getElementById('cartSyncNotice');
         if (notice) notice.hidden = true;
+        clearCartHash();
         updateCartFloat();
         renderCartDrawer();
     }
@@ -933,8 +943,9 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     }
 
     function closeCart() {
-        document.getElementById('cartOverlay').classList.remove('show');
-        document.getElementById('cartDrawer').classList.remove('show');
+        document.getElementById('cartOverlay')?.classList.remove('show');
+        document.getElementById('cartDrawer')?.classList.remove('show');
+        clearCartHash();
     }
 
     // Instant menu search, rasa filter, category filter, and sort
@@ -950,7 +961,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (menuState.tersedia) params.set('tersedia', '1');
         if (menuState.sort) params.set('sort', menuState.sort);
         if (new URLSearchParams(window.location.search).get('reviews') === 'all') params.set('reviews', 'all');
-        const newUrl = window.location.pathname + '?' + params.toString() + window.location.hash;
+        const hash = window.location.hash && window.location.hash !== '#cart' ? window.location.hash : '';
+        const newUrl = window.location.pathname + '?' + params.toString() + hash;
         window.history.replaceState(null, '', newUrl);
     }
 
