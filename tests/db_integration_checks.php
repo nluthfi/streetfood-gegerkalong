@@ -358,6 +358,16 @@ try {
             && (int) $foundSummary[0]['total_revenue'] >= $expectedTotal,
         'fetch_store_performance_summary aggregates non-cancelled orders and revenue per store'
     );
+
+    // 8. Verify composite status/date indexes exist on pesanan
+    $indexRows = $db->query('SHOW INDEX FROM pesanan')->fetch_all(MYSQLI_ASSOC);
+    $indexNames = array_unique(array_column($indexRows, 'Key_name'));
+    db_check_true(
+        in_array('idx_pesanan_toko_status', $indexNames, true)
+            && in_array('idx_pesanan_status_tanggal', $indexNames, true)
+            && in_array('idx_pesanan_tanggal', $indexNames, true),
+        'pesanan table has composite status and date indexes'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

@@ -373,6 +373,12 @@ try {
 
     // 2. Admin login + menu availability toggle blocks checkout then restores
     $adminLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $adminJar);
+    e2e_true(
+        $adminLoginPage['status'] === 200
+            && str_contains($adminLoginPage['body'], '>Username</label>')
+            && !str_contains($adminLoginPage['body'], 'Username atau Email'),
+        'admin/auth/login.php displays clean Username label'
+    );
     $adminLoginCsrf = extract_csrf($adminLoginPage['body'], 'admin login');
     $adminLoginPost = http_request(
         $baseUrl . '/admin/auth/proses_login.php',
@@ -417,6 +423,23 @@ try {
             && str_contains($adminBayarPage['body'], 'Pesanan &amp; Omzet')
             && (!$metodeRow || str_contains($adminBayarPage['body'], 'admin/pesanan/pesanan.php?bayar=' . (int) $metodeRow['id_metode'])),
         'admin/bayar/bayar.php renders payment transaction & revenue summary links'
+    );
+
+    $adminMitraPage = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
+    e2e_true(
+        $adminMitraPage['status'] === 200 && str_contains($adminMitraPage['body'], 'Rekap Antar CSV'),
+        'admin/mitra/mitra.php renders courier performance table and CSV link'
+    );
+
+    $adminTrackerPage = http_request($baseUrl . '/public/cek_pesanan.php', null, $adminJar);
+    e2e_true(
+        $adminTrackerPage['status'] === 200 && str_contains($adminTrackerPage['body'], 'admin/dashboard.php'),
+        'public/cek_pesanan.php shows Dashboard shortcut when admin is signed in'
+    );
+    $anonTrackerPage = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
+    e2e_true(
+        $anonTrackerPage['status'] === 200 && !str_contains($anonTrackerPage['body'], 'admin/dashboard.php'),
+        'public/cek_pesanan.php hides Dashboard shortcut for anonymous visitors'
     );
 
     $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
@@ -1272,6 +1295,12 @@ try {
         e2e_true(
             $courierAfterDone['status'] === 200 && str_contains($courierAfterDone['body'], 'Selesai Terkirim'),
             'kurir.php shows terminal completion state'
+        );
+
+        $courierConflictView = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken . '&updated=conflict', null, $anonJar);
+        e2e_true(
+            $courierConflictView['status'] === 200 && str_contains($courierConflictView['body'], 'Status pesanan sudah berubah sebelum dikonfirmasi'),
+            'kurir.php renders conflict alert when status changes concurrently'
         );
 
         $courierRepeat = http_request(

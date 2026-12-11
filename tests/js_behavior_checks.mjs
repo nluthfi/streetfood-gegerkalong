@@ -288,6 +288,28 @@ for (const rel of [
     assert.equal(katNavAllBadge.hidden, true);
     assert.equal(katNav1Badge.hidden, true);
 
+    // Cross-tab storage sync on page_menu.php updates cart controls & drawer and ignores unrelated keys
+    assert.equal((winListeners.storage || []).length, 1);
+    storage.setItem('streetfood_cart_toko_2', JSON.stringify({
+        11: { nama: 'Baso', harga: 15000, qty: 2 },
+    }));
+    winListeners.storage[0]({ key: 'unrelated_key' });
+    assert.equal(ids.cartCount.textContent, 0);
+    winListeners.storage[0]({ key: 'streetfood_cart_toko_2' });
+    assert.equal(ids.cartCount.textContent, 2);
+    assert.equal(item2.classList.contains('in-cart'), true);
+    assert.match(ids.checkoutButton.innerHTML, /Checkout · Rp\s*36\.000/);
+    storage.removeItem('streetfood_cart_toko_2');
+    winListeners.storage[0]({ key: 'streetfood_cart_toko_2' });
+    assert.equal(ids.cartCount.textContent, 0);
+    assert.equal(item2.classList.contains('in-cart'), false);
+
+    const pageMenuHtml = fs.readFileSync(path.join(rootDir, 'public/page_menu.php'), 'utf8');
+    assert.match(pageMenuHtml, /id="cartFloat"[\s\S]*event\.preventDefault\(\);openCart\(\)/);
+    const formCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/form.css'), 'utf8');
+    assert.doesNotMatch(formCss, /(^|\n)\s*\.sidebar\b/);
+    assert.match(formCss, /\.admin-nav \.nav-link\s*\{[\s\S]*display:\s*inline-flex[\s\S]*border:\s*1px solid transparent/);
+
     assert.equal(ids.nama_pengulas.value, 'Siti Pelanggan');
     assert.equal(ids.btnMenuQuickReset.hidden, true);
 
