@@ -219,14 +219,22 @@ for (const rel of [
     const starDistBtn2 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '2' } });
     const docListeners = {};
     const winListeners = {};
+    const replacedUrls = [];
     const ctx = {
         localStorage: storage,
         URLSearchParams,
         setTimeout,
         clearTimeout,
         window: {
-            location: { pathname: '/public/page_menu.php', hash: '' },
-            history: { replaceState() {} },
+            location: { pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+            history: {
+                replaceState(_state, _title, url) {
+                    replacedUrls.push(url);
+                    if (typeof url === 'string' && !url.includes('#')) {
+                        ctx.window.location.hash = '';
+                    }
+                },
+            },
             addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
         },
         document: {
@@ -287,6 +295,17 @@ for (const rel of [
     assert.equal(item2.classList.contains('in-cart'), false);
     assert.equal(katNavAllBadge.hidden, true);
     assert.equal(katNav1Badge.hidden, true);
+
+    // Closing or clearing cart strips stale #cart hash and syncMenuUrl does not re-append it
+    ctx.window.location.hash = '#cart';
+    ctx.closeCart();
+    assert.equal(ctx.window.location.hash, '');
+    assert.equal(replacedUrls[replacedUrls.length - 1], '/public/page_menu.php?id_toko=2');
+    ctx.window.location.hash = '#cart';
+    ctx.applyMenuFilters(true);
+    assert.equal(replacedUrls[replacedUrls.length - 1].includes('#cart'), false);
+    ctx.clearCart();
+    assert.equal(ctx.window.location.hash, '');
 
     // Cross-tab storage sync on page_menu.php updates cart controls & drawer and ignores unrelated keys
     assert.equal((winListeners.storage || []).length, 1);
@@ -607,6 +626,9 @@ for (const rel of [
     (indexWinListeners.storage || []).forEach(fn => fn({ key: 'streetfood_cart_toko_1' }));
     assert.equal(cartPill1.hidden, false);
     assert.equal(cartPill1.textContent, '1 item di keranjang');
+    storage.setItem('streetfood_cart_toko_1', JSON.stringify({ '5': { qty: 2, harga: 15000 } }));
+    (indexWinListeners.storage || []).forEach(fn => fn({ key: 'streetfood_cart_toko_1' }));
+    assert.match(cartPill1.textContent, /^2 item di keranjang · Rp\s*30\.000$/);
     assert.equal(ctx.isTokoOpen('00:00:00', '00:00:00', false), true);
     assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
@@ -1297,6 +1319,9 @@ for (const rel of [
     adminScheduled.clear();
     assert.equal(inlineCopyBtn.innerHTML, 'Salin');
     assert.equal(adminAppended.length, 0);
+
+    const styleCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+    assert.match(styleCss, /body:not\(\.modal-open\) \.hero-wa-link/);
 }
 
 console.log('All JS behavior checks passed.');

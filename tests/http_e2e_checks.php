@@ -331,6 +331,7 @@ try {
         $trackPost['status'] === 200
             && str_contains($trackPost['body'], 'Menunggu Konfirmasi')
             && str_contains($trackPost['body'], 'toggleSelfCancelBtn')
+            && str_contains($trackPost['body'], 'selfCancelReasonPresets')
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
             && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
@@ -405,10 +406,11 @@ try {
     e2e_true(
         $adminStoresList['status'] === 200
             && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
+            && str_contains($adminStoresList['body'], 'admin/ulasan/ulasan.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'admin/auth/users.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'https://wa.me/')
             && ($expectedTokoModalMapsUrl === null || str_contains($adminStoresList['body'], e($expectedTokoModalMapsUrl))),
-        'admin/toko/toko.php renders quick link to store orders, owner account management, WhatsApp contact, and store Maps link'
+        'admin/toko/toko.php renders quick link to store orders, reviews, owner account management, WhatsApp contact, and store Maps link'
     );
 
     $adminKategoriPage = http_request($baseUrl . '/admin/kategori/kategori.php', null, $adminJar);
@@ -444,8 +446,10 @@ try {
 
     $adminOrdersFiltered = http_request($baseUrl . '/admin/pesanan/pesanan.php?toko=' . $storeId, null, $adminJar);
     e2e_true(
-        $adminOrdersFiltered['status'] === 200 && str_contains($adminOrdersFiltered['body'], '#' . $createdOrderId),
-        'super-admin orders page filters by toko and includes matching order'
+        $adminOrdersFiltered['status'] === 200
+            && str_contains($adminOrdersFiltered['body'], '#' . $createdOrderId)
+            && str_contains($adminOrdersFiltered['body'], 'Chat WhatsApp Pelanggan E2E'),
+        'super-admin orders page filters by toko, includes matching order, and renders inline customer WhatsApp link'
     );
     $adminCsvFiltered = http_request($baseUrl . '/admin/pesanan/export_csv.php?toko=' . $storeId, null, $adminJar);
     e2e_true(
@@ -508,12 +512,14 @@ try {
 
     // 3b. Store owner dashboard analytics, menu availability filter, and store pause enforcement
     $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    $hasStoreRating = $db->query('SELECT rating FROM toko WHERE id_toko = ' . $storeId)->fetch_assoc()['rating'] ?? null;
     e2e_true(
         $ownerDash['status'] === 200
             && str_contains($ownerDash['body'], 'Menu Terlaris')
             && str_contains($ownerDash['body'], 'Tutup Toko Sementara')
-            && str_contains($ownerDash['body'], 'quickJamBuka'),
-        'store owner dashboard shows top-selling menu analytics, pause button, and quick hours form'
+            && str_contains($ownerDash['body'], 'quickJamBuka')
+            && ($hasStoreRating === null || str_contains($ownerDash['body'], 'admin/ulasan/ulasan.php')),
+        'store owner dashboard shows top-selling menu analytics, pause button, quick hours form, and review link'
     );
     $dashCsrf = extract_csrf($ownerDash['body'], 'admin/dashboard.php');
 
