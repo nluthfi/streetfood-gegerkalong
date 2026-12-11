@@ -83,17 +83,19 @@ $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $itemsByOrder = [];
 if ($orders) {
     $orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
-    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
-    $itemStmt = $koneksi->prepare(
-        "SELECT id_pesanan, nama_menu, jumlah
-         FROM detail_pesanan
-         WHERE id_pesanan IN ($placeholders)
-         ORDER BY id_detail ASC"
-    );
-    $itemStmt->bind_param(str_repeat('i', count($orderIds)), ...$orderIds);
-    $itemStmt->execute();
-    foreach ($itemStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $item) {
-        $itemsByOrder[(int) $item['id_pesanan']][] = $item['nama_menu'] . ' x' . (int) $item['jumlah'];
+    foreach (array_chunk($orderIds, 500) as $chunkIds) {
+        $placeholders = implode(',', array_fill(0, count($chunkIds), '?'));
+        $itemStmt = $koneksi->prepare(
+            "SELECT id_pesanan, nama_menu, jumlah
+             FROM detail_pesanan
+             WHERE id_pesanan IN ($placeholders)
+             ORDER BY id_detail ASC"
+        );
+        $itemStmt->bind_param(str_repeat('i', count($chunkIds)), ...$chunkIds);
+        $itemStmt->execute();
+        foreach ($itemStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $item) {
+            $itemsByOrder[(int) $item['id_pesanan']][] = $item['nama_menu'] . ' x' . (int) $item['jumlah'];
+        }
     }
 }
 

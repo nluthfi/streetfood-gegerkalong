@@ -62,6 +62,18 @@ function table_exists(mysqli $db, string $table): bool
     return $stmt->get_result()->fetch_row() !== null;
 }
 
+function index_exists(mysqli $db, string $table, string $indexName): bool
+{
+    $stmt = $db->prepare(
+        'SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?
+         LIMIT 1'
+    );
+    $stmt->bind_param('ss', $table, $indexName);
+    $stmt->execute();
+    return $stmt->get_result()->fetch_row() !== null;
+}
+
 function run_sql_batch(mysqli $db, string $sql): void
 {
     if (trim($sql) === '') {
@@ -83,6 +95,14 @@ $legacyMarkers = [
     '2026_11_30_delivery_tracking.sql' => [['pesanan', 'delivery_token']],
     '2026_11_30_order_cancellation_reason.sql' => [['pesanan', 'alasan_batal'], ['pesanan', 'status_updated_at']],
     '2026_12_04_store_notice.sql' => [['toko', 'catatan_toko']],
+];
+
+$legacyIndexMarkers = [
+    '2026_12_11_pesanan_indexes.sql' => [
+        ['pesanan', 'idx_pesanan_toko_status'],
+        ['pesanan', 'idx_pesanan_status_tanggal'],
+        ['pesanan', 'idx_pesanan_tanggal'],
+    ],
 ];
 
 $hasTrackingTable = table_exists($koneksi, 'schema_migrations');
@@ -121,6 +141,14 @@ foreach ($files as $path) {
         $alreadyInSchema = true;
         foreach ($legacyMarkers[$name] as [$table, $column]) {
             if (!column_exists($koneksi, $table, $column)) {
+                $alreadyInSchema = false;
+                break;
+            }
+        }
+    } elseif (isset($legacyIndexMarkers[$name])) {
+        $alreadyInSchema = true;
+        foreach ($legacyIndexMarkers[$name] as [$table, $indexName]) {
+            if (!index_exists($koneksi, $table, $indexName)) {
                 $alreadyInSchema = false;
                 break;
             }
