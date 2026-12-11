@@ -419,6 +419,8 @@ include '../../app/views/layout/sidebar.php';
             <?php endforeach; ?>
         </div>
 
+        <?php $showBulkOrders = $orders !== [] && !in_array($statusFilter, ['selesai', 'dibatalkan'], true); ?>
+        <?php if ($showBulkOrders): ?>
         <form id="bulkOrderForm" action="bulk_status.php" method="POST" class="bulk-menu-bar mb-3">
             <?= csrf_field() ?>
             <?php $renderOrderReturnFields(); ?>
@@ -435,15 +437,18 @@ include '../../app/views/layout/sidebar.php';
                 </button>
             </div>
         </form>
+        <?php endif; ?>
 
         <div class="table-responsive">
             <div class="table-scroll">
                 <table class="custom-table">
                     <thead>
                         <tr>
+                            <?php if ($showBulkOrders): ?>
                             <th class="order-bulk-col" style="width: 38px;">
                                 <input type="checkbox" id="selectAllOrders" class="form-check-input" aria-label="Pilih semua pesanan di halaman ini">
                             </th>
+                            <?php endif; ?>
                             <th>ID</th>
                             <th>Toko</th>
                             <th>Pemesan</th>
@@ -467,11 +472,13 @@ include '../../app/views/layout/sidebar.php';
                         $customerWaByOrder[$oid] = $customerWaUrl;
                     ?>
                         <tr>
+                            <?php if ($showBulkOrders): ?>
                             <td class="order-bulk-col">
                                 <input type="checkbox" name="ids[]" value="<?= $oid ?>" form="bulkOrderForm"
                                     class="form-check-input order-bulk-checkbox"
                                     aria-label="Pilih pesanan #<?= $oid ?>">
                             </td>
+                            <?php endif; ?>
                             <td>#<?= $oid ?></td>
                             <td>
                                 <?php if ($storeScopeId === null):
@@ -609,7 +616,7 @@ include '../../app/views/layout/sidebar.php';
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$orders): ?>
-                        <tr><td colspan="9" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
+                        <tr><td colspan="<?= $showBulkOrders ? 9 : 8 ?>" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>

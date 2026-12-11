@@ -1,4 +1,7 @@
 <?php
+require_once '../../app/config/security.php';
+require_admin();
+require_once '../../app/config/database.php';
 require_once '../../app/views/layout/header.php';
 require_once '../../app/views/layout/sidebar.php';
 require_once '../../app/views/layout/alerts.php';
@@ -32,7 +35,7 @@ $errorMessages = [
                 <div class="mb-3">
                     <label for="current_password" class="form-label">Password Saat Ini</label>
                     <input type="password" id="current_password" name="current_password" class="form-control"
-                        autocomplete="current-password" required>
+                        autocomplete="current-password" autofocus required>
                 </div>
 
                 <div class="mb-3">
