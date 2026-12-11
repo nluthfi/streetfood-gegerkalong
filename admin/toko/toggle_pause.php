@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin();
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 try {
     $id = post_int('id');
@@ -30,26 +31,7 @@ try {
         exit;
     }
 
-    $query = ['success' => 'pause'];
-    $returnHalal = post_text('return_halal', 40, false);
-    $returnStatus = post_text('return_status', 20, false);
-    $returnQ = post_text('return_q', 100, false);
-    $returnPage = filter_input(INPUT_POST, 'return_page', FILTER_VALIDATE_INT);
-
-    if (in_array($returnHalal, ['tersertifikasi', 'belum tersertifikasi', 'non halal'], true)) {
-        $query['halal'] = $returnHalal;
-    }
-    if (in_array($returnStatus, ['aktif', 'tutup'], true)) {
-        $query['status'] = $returnStatus;
-    }
-    if ($returnQ !== '') {
-        $query['q'] = $returnQ;
-    }
-    if ($returnPage && $returnPage >= 2) {
-        $query['page'] = $returnPage;
-    }
-
-    header('Location: ' . app_url('admin/toko/toko.php?' . http_build_query($query)));
+    header('Location: ' . toko_return_target($_POST, ['success' => 'pause']));
     exit;
 } catch (Throwable $error) {
     admin_error($error, 'Status operasional toko gagal diperbarui.');

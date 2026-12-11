@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin(['admin']);
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 $inTransaction = false;
 try {
@@ -20,7 +21,7 @@ try {
         $stmt->bind_param('i', $id);
         $stmt->execute();
         if ($stmt->get_result()->num_rows > 0) {
-            header('Location: ' . app_url('admin/toko/toko.php?error=used'));
+            header('Location: ' . toko_return_target($_POST, ['error' => 'used']));
             exit;
         }
     }
@@ -40,7 +41,7 @@ try {
     $inTransaction = false;
 
     remove_local_upload('../../public/assets/images/pict', $toko['foto_outlet']);
-    header('Location: ' . app_url('admin/toko/toko.php?success=hapus'));
+    header('Location: ' . toko_return_target($_POST, ['success' => 'hapus']));
 } catch (Throwable $error) {
     if ($inTransaction) {
         mysqli_rollback($koneksi);

@@ -3,6 +3,7 @@ require_once '../../app/config/security.php';
 require_admin(['admin']);
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
+require_once __DIR__ . '/_filters.php';
 
 $allowedHalal = ['tersertifikasi', 'belum tersertifikasi', 'non halal'];
 $halalFilter = trim((string) ($_GET['halal'] ?? ''));
@@ -157,6 +158,12 @@ $halalMeta = [
     'belum tersertifikasi' => ['label' => 'Belum Tersertifikasi', 'badge' => 'bg-warning text-dark'],
     'non halal' => ['label' => 'Non Halal', 'badge' => 'bg-danger'],
 ];
+$activeTokoFilters = toko_return_params([
+    'halal' => $halalFilter,
+    'status' => $statusFilter,
+    'q' => $keyword,
+    'page' => $page,
+]);
 
 $successMessages = [
     'tambah' => 'Data toko berhasil ditambahkan.',
@@ -263,10 +270,7 @@ include '../../app/views/layout/sidebar.php';
                                 <form action="toggle_pause.php" method="POST" class="mt-1">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $tid ?>">
-                                    <input type="hidden" name="return_halal" value="<?= e($halalFilter) ?>">
-                                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
-                                    <input type="hidden" name="return_q" value="<?= e($keyword) ?>">
-                                    <input type="hidden" name="return_page" value="<?= $page ?>">
+                                    <?php render_toko_return_fields($activeTokoFilters); ?>
                                     <?php
                                     $isPaused = (int) ($row['is_paused'] ?? 0) === 1;
                                     $isScheduleOpen = is_store_open($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, null, $isPaused);
@@ -332,13 +336,14 @@ include '../../app/views/layout/sidebar.php';
                                 </button>
                             </td>
                             <td>
-                                <a href="edit_toko.php?id=<?= $tid ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_toko']) ?>">
+                                <a href="<?= e('edit_toko.php?' . http_build_query(array_merge(['id' => $tid], $activeTokoFilters))) ?>" class="btn-action edit" aria-label="Edit <?= e($row['nama_toko']) ?>">
                                     <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 </a>
                                 <form action="hapus_toko.php" method="POST" style="display:inline"
                                     onsubmit="return confirm('Yakin ingin menghapus data ini?')">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= $tid ?>">
+                                    <?php render_toko_return_fields($activeTokoFilters); ?>
                                     <button type="submit" class="btn-action delete" aria-label="Hapus <?= e($row['nama_toko']) ?>">
                                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
                                     </button>

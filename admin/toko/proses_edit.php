@@ -3,6 +3,7 @@ require '../../app/config/security.php';
 require_admin();
 verify_csrf();
 require '../../app/config/database.php';
+require_once __DIR__ . '/_filters.php';
 
 $uploaded = null;
 $inTransaction = false;
@@ -56,7 +57,7 @@ try {
     }
     $redirect = current_user_store_id() !== null
         ? app_url('admin/toko/edit_toko.php?id=' . $id . '&success=edit')
-        : app_url('admin/toko/toko.php?success=edit');
+        : toko_return_target($_POST, ['success' => 'edit']);
     header('Location: ' . $redirect);
 } catch (Throwable $error) {
     if ($inTransaction) {

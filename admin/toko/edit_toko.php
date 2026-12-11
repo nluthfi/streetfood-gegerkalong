@@ -4,8 +4,13 @@ require_admin();
 require_once '../../app/config/database.php';
 require_once '../../app/views/layout/media.php';
 require_once '../../app/views/layout/alerts.php';
+require_once __DIR__ . '/_filters.php';
 
 $storeScopeId = current_user_store_id();
+$returnFilters = $storeScopeId === null ? toko_return_params($_GET) : [];
+$backHref = $storeScopeId !== null
+    ? app_url('admin/dashboard.php')
+    : ('toko.php' . ($returnFilters ? '?' . http_build_query($returnFilters) : ''));
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
     $fallback = $storeScopeId !== null
@@ -70,6 +75,7 @@ include '../../app/views/layout/sidebar.php';
             <form method="POST" action="proses_edit.php" enctype="multipart/form-data">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id_toko" value="<?= (int) $toko['id_toko'] ?>">
+                <?php render_toko_return_fields($returnFilters); ?>
 
                 <div class="mb-3">
                     <label for="nama_toko" class="form-label">Nama Toko</label>
@@ -167,7 +173,12 @@ include '../../app/views/layout/sidebar.php';
                         Update
                     </button>
 
-                    <a href="<?= $storeScopeId !== null ? app_url('admin/dashboard.php') : 'toko.php' ?>" class="form-button secondary text-decoration-none">
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $toko['id_toko'])) ?>" target="_blank" rel="noopener" class="form-button secondary text-decoration-none">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        Lihat Etalase
+                    </a>
+
+                    <a href="<?= e($backHref) ?>" class="form-button secondary text-decoration-none">
                         Kembali
                     </a>
                 </div>
