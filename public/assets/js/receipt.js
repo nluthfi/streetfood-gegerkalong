@@ -28,16 +28,14 @@
         window.streetfoodCopyText = copyTextWithFallback;
     }
 
-    [
-        { id: 'copyOrderCodeBtn', attr: 'copyOrder' },
-        { id: 'copyCourierAddressBtn', attr: 'copyAddress' },
-    ].forEach(({ id, attr }) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
+    const seenCopyBtns = new Set();
+    const bindCopyBtn = (btn, attr) => {
+        if (!btn || seenCopyBtns.has(btn)) return;
+        seenCopyBtns.add(btn);
         let origLabel = '';
         let resetTimer = null;
         btn.addEventListener('click', async () => {
-            const val = (btn.dataset && btn.dataset[attr]) || '';
+            const val = (btn.dataset && (btn.dataset[attr] || btn.dataset.copyText)) || '';
             if (!(await copyTextWithFallback(val))) return;
             if (!resetTimer) origLabel = btn.textContent;
             else clearTimeout(resetTimer);
@@ -47,7 +45,17 @@
                 resetTimer = null;
             }, 1600);
         });
-    });
+    };
+
+    if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('[data-copy-text]').forEach((btn) => bindCopyBtn(btn, 'copyText'));
+    }
+    [
+        { id: 'copyOrderCodeBtn', attr: 'copyOrder' },
+        { id: 'copyCourierAddressBtn', attr: 'copyAddress' },
+        { id: 'copyDeliveryAddressBtn', attr: 'copyText' },
+        { id: 'copyStoreAddressBtn', attr: 'copyText' },
+    ].forEach(({ id, attr }) => bindCopyBtn(document.getElementById(id), attr));
 
     const printBtn = document.getElementById('printReceiptBtn');
     if (printBtn) {

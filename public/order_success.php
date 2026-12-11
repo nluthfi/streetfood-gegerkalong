@@ -142,6 +142,7 @@ $storeWaUrl = whatsapp_url(
                 <span>Alamat Pengantaran</span>
                 <span class="courier-contact-group">
                     <span><?= e($order['alamat_pengiriman']) ?></span>
+                    <button type="button" id="copyDeliveryAddressBtn" class="btn-copy-code" data-copy-text="<?= e($order['alamat_pengiriman']) ?>">Salin</button>
                     <?php if ($deliveryMapsUrl !== null): ?>
                     <a class="courier-map-link" href="<?= e($deliveryMapsUrl) ?>" target="_blank" rel="noopener">Buka Maps</a>
                     <?php endif; ?>

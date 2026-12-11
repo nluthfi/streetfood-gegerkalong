@@ -394,6 +394,7 @@ $statusMeta = [
                     <span>Alamat Pengantaran</span>
                     <span class="courier-contact-group">
                         <span><?= e($order['alamat_pengiriman']) ?></span>
+                        <button type="button" id="copyDeliveryAddressBtn" class="btn-copy-code" data-copy-text="<?= e($order['alamat_pengiriman']) ?>">Salin</button>
                         <?php if ($trackDeliveryMapsUrl !== null): ?>
                         <a class="courier-map-link" href="<?= e($trackDeliveryMapsUrl) ?>" target="_blank" rel="noopener">
                             <i class="fas fa-location-dot" aria-hidden="true"></i> Maps

@@ -328,5 +328,28 @@ $customerWaHref = whatsapp_url(
     </section>
 </main>
 <script src="assets/js/receipt.js?v=20261210b"></script>
+<script>
+(() => {
+    document.querySelectorAll('.courier-actions form').forEach((form) => {
+        const btn = form.querySelector('button[type="submit"]');
+        if (!btn) return;
+        const defaultHtml = btn.innerHTML;
+        form.addEventListener('submit', (e) => {
+            if (btn.disabled) {
+                e.preventDefault();
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+        });
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('pageshow', () => {
+                btn.disabled = false;
+                btn.innerHTML = defaultHtml;
+            });
+        }
+    });
+})();
+</script>
 </body>
 </html>
