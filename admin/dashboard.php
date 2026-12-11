@@ -266,15 +266,21 @@ include '../app/views/layout/sidebar.php';
                     </span>
                     <?php endif; ?>
                     <?php if ($storeRating !== null): ?>
-                    <span class="rating-badge" aria-label="Rating toko <?= e(number_format($storeRating, 1)) ?> dari 5">
+                    <a href="<?= app_url('admin/ulasan/ulasan.php') ?>" class="rating-badge text-decoration-none" title="Lihat ulasan toko" aria-label="Rating toko <?= e(number_format($storeRating, 1)) ?> dari 5">
                         <i class="fa-solid fa-star" aria-hidden="true"></i>
                         <span><?= e(number_format($storeRating, 1)) ?></span>
-                    </span>
+                    </a>
                     <?php endif; ?>
                     <?php if ($menuHabisCount > 0): ?>
                     <a href="<?= app_url('admin/menu/menu.php?status=habis') ?>" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                         <span><?= number_format($menuHabisCount) ?> menu habis</span>
+                    </a>
+                    <?php endif; ?>
+                    <?php if ($lowReviewsCount > 0): ?>
+                    <a href="<?= app_url('admin/ulasan/ulasan.php?rating=low') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i>
+                        <span><?= number_format($lowReviewsCount) ?> ulasan ≤ 3★</span>
                     </a>
                     <?php endif; ?>
                 </div>
@@ -863,10 +869,10 @@ include '../app/views/layout/sidebar.php';
                         <td>
                             <a href="<?= e($spHref) ?>" class="review-store-link"><?= e($sp['nama_toko']) ?></a>
                             <?php if (!empty($sp['rating'])): ?>
-                            <span class="rating-badge ms-1">
+                            <a href="<?= e(app_url('admin/ulasan/ulasan.php?' . http_build_query(['toko' => (int) $sp['id_toko']]))) ?>" class="rating-badge ms-1 text-decoration-none" title="Lihat ulasan toko ini">
                                 <i class="fa-solid fa-star" aria-hidden="true"></i>
                                 <span><?= e(number_format((float) $sp['rating'], 1)) ?></span>
-                            </span>
+                            </a>
                             <?php endif; ?>
                         </td>
                         <td>
