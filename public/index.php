@@ -298,7 +298,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <div class="card-notice"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><?= e($storeNotice) ?></span></div>
                     <?php endif; ?>
                     <?php $menuAvail = $menu_avail_map[$row['id_toko']] ?? ['avail' => 0, 'total' => 0]; ?>
-                    <?php if ($menuAvail['total'] > 0 && $menuAvail['avail'] === 0): ?>
+                    <?php if ($menuAvail['total'] === 0): ?>
+                    <div class="card-soldout-note"><i class="fas fa-utensils" aria-hidden="true"></i><span>Belum ada menu</span></div>
+                    <?php elseif ($menuAvail['avail'] === 0): ?>
                     <div class="card-soldout-note"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>Semua menu sedang habis</span></div>
                     <?php endif; ?>
                     <?php if ($mitras): ?>

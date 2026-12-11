@@ -273,6 +273,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                     <div class="meta-item">
                         <i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i>
                         <span><?= e($toko['lokasi']) ?></span>
+                        <button type="button" id="copyStoreAddressBtn" class="btn-copy-code" data-copy-text="<?= e($toko['lokasi']) ?>">Salin</button>
                         <?php if ($storeMapsUrl !== null): ?>
                         <a href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link">
                             <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
