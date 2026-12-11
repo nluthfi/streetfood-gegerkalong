@@ -1,11 +1,11 @@
 <?php
 require_once '../../app/config/app.php';
 require_admin(['admin']);
+include '../../app/config/database.php';
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/alerts.php';
 include '../../app/views/layout/media.php';
-include '../../app/config/database.php';
 require_once __DIR__ . '/../pesanan/_filters.php';
 
 $result = $koneksi->query(

@@ -49,7 +49,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                 <?= csrf_field() ?>
                 
                 <div class="mb-3 text-start">
-                    <label for="username" class="form-label text-light-gray small fw-medium mb-2">Username atau Email</label>
+                    <label for="username" class="form-label text-light-gray small fw-medium mb-2">Username</label>
                     <div class="input-group-kustom">
                         <i class="bi bi-person-fill input-icon"></i>
                         <input type="text" class="form-control-kustom" id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." required>

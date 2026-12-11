@@ -1,10 +1,10 @@
 <?php
 require_once '../../app/config/app.php';
 require_admin(['admin']);
+include '../../app/config/database.php';
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/alerts.php';
-include '../../app/config/database.php';
 
 $result = $koneksi->query(
     'SELECT k.id_kategori, k.kategori_makanan, COUNT(m.id_menu) AS jumlah_menu
