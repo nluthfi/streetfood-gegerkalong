@@ -1293,10 +1293,13 @@ try {
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
                 && str_contains($courierGet['body'], 'Muat Ulang')
+                && str_contains($courierGet['body'], 'courierAutoRefreshBar')
+                && str_contains($courierGet['body'], 'data-refresh-url="kurir.php?token=' . $courierToken . '"')
+                && (!empty($menuRow['lokasi']) ? str_contains($courierGet['body'], 'copyCourierStoreAddressBtn') : true)
                 && str_contains($courierGet['body'], 'https://wa.me/6281234567890')
                 && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
                 && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
-            'kurir.php renders order details, completion button, refresh link, WhatsApp link, Maps link, and copy address button'
+            'kurir.php renders order details, completion button, auto-refresh bar, store address copy, refresh link, WhatsApp link, Maps link, and copy address button'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -1312,8 +1315,10 @@ try {
 
         $courierAfterDone = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
         e2e_true(
-            $courierAfterDone['status'] === 200 && str_contains($courierAfterDone['body'], 'Selesai Terkirim'),
-            'kurir.php shows terminal completion state'
+            $courierAfterDone['status'] === 200
+                && str_contains($courierAfterDone['body'], 'Selesai Terkirim')
+                && !str_contains($courierAfterDone['body'], 'id="courierAutoRefreshBar"'),
+            'kurir.php shows terminal completion state and hides auto-refresh bar'
         );
 
         $courierConflictView = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken . '&updated=conflict', null, $anonJar);
@@ -1795,8 +1800,44 @@ try {
             && str_contains($ownerDashDetails['body'], 'Lihat Etalase')
             && str_contains($ownerDashDetails['body'], 'public/page_menu.php?id_toko=' . $storeId)
             && str_contains($ownerDashDetails['body'], 'hero-wa-link')
-            && str_contains($ownerDashDetails['body'], 'courier-map-link'),
-        'store owner dashboard renders sidebar storefront link and inline WA/Maps on recent orders'
+            && str_contains($ownerDashDetails['body'], 'courier-map-link')
+            && str_contains($ownerDashDetails['body'], 'mode=bayar')
+            && str_contains($ownerDashDetails['body'], 'Rekap Bayar CSV'),
+        'store owner dashboard renders sidebar storefront link, inline WA/Maps on recent orders, and Rekap Bayar CSV link'
+    );
+
+    $emptyMenuSearch = http_request($baseUrl . '/admin/menu/menu.php?q=__tidak_ada_menu_' . $suffix, null, $ownerJar);
+    e2e_true(
+        $emptyMenuSearch['status'] === 200
+            && !str_contains($emptyMenuSearch['body'], 'id="bulkMenuForm"')
+            && !str_contains($emptyMenuSearch['body'], '<th>Toko</th>'),
+        'admin/menu/menu.php hides bulk form when empty and hides Toko column for store owner'
+    );
+
+    $tersediaMenuTab = http_request($baseUrl . '/admin/menu/menu.php?status=tersedia', null, $ownerJar);
+    e2e_true(
+        $tersediaMenuTab['status'] === 200
+            && str_contains($tersediaMenuTab['body'], 'id="bulkMenuForm"')
+            && !str_contains($tersediaMenuTab['body'], 'name="availability" value="1"')
+            && str_contains($tersediaMenuTab['body'], 'name="availability" value="0"'),
+        'admin/menu/menu.php hides redundant Tandai Tersedia bulk button on tersedia tab'
+    );
+
+    $ownerOrdersScoped = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
+    e2e_true(
+        $ownerOrdersScoped['status'] === 200
+            && !str_contains($ownerOrdersScoped['body'], '<th>Toko</th>')
+            && str_contains($ownerOrdersScoped['body'], 'Update: '),
+        'admin/pesanan/pesanan.php hides Toko column for store owner and displays status update time'
+    );
+
+    $diprosesOrdersTab = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=diproses', null, $adminJar);
+    e2e_true(
+        $diprosesOrdersTab['status'] === 200
+            && str_contains($diprosesOrdersTab['body'], '<th>Toko</th>')
+            && (!str_contains($diprosesOrdersTab['body'], 'id="bulkOrderForm"')
+                || !str_contains($diprosesOrdersTab['body'], 'name="bulk_status" value="diproses"')),
+        'admin/pesanan/pesanan.php shows Toko column for super-admin and hides Tandai Diproses on diproses tab'
     );
 
     $pesananTogglePills = http_request($baseUrl . '/admin/pesanan/pesanan.php?mitra=direct', null, $adminJar);

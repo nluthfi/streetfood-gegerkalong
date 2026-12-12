@@ -1388,10 +1388,24 @@ for (const rel of [
     const kurirBtn = makeElement({ innerHTML: '<i></i> Mulai Antar', textContent: 'Mulai Antar' });
     const kurirForm = makeElement({ classes: ['courier-form'] });
     kurirForm.querySelector = sel => (sel === 'button[type="submit"]' ? kurirBtn : null);
+    const courierAutoBar = makeElement({ id: 'courierAutoRefreshBar', dataset: { refreshUrl: 'kurir.php?token=abc123' } });
+    const courierAutoText = makeElement({ id: 'courierAutoRefreshText' });
+    const courierAutoBtn = makeElement({ id: 'toggleCourierRefreshBtn', textContent: 'Jeda' });
+    const kurirElements = {
+        courierAutoRefreshBar: courierAutoBar,
+        courierAutoRefreshText: courierAutoText,
+        toggleCourierRefreshBtn: courierAutoBtn,
+    };
     const kurirWinListeners = {};
+    const kurirTimers = [];
     const kurirCtx = vm.createContext({
-        window: { addEventListener: (t, fn) => (kurirWinListeners[t] ||= []).push(fn) },
-        document: { querySelectorAll: sel => (sel === '.courier-actions form' ? [kurirForm] : []) },
+        setTimeout: (fn, ms) => { kurirTimers.push({ fn, ms }); return kurirTimers.length; },
+        clearTimeout() {},
+        window: { addEventListener: (t, fn) => (kurirWinListeners[t] ||= []).push(fn), location: { href: '' } },
+        document: {
+            getElementById: id => kurirElements[id] || null,
+            querySelectorAll: sel => (sel === '.courier-actions form' ? [kurirForm] : []),
+        },
     });
     vm.runInContext(kurirScript, kurirCtx);
     let prevented = false;
@@ -1404,6 +1418,18 @@ for (const rel of [
     (kurirWinListeners.pageshow || []).forEach(fn => fn());
     assert.equal(kurirBtn.disabled, false);
     assert.equal(kurirBtn.innerHTML, '<i></i> Mulai Antar');
+
+    assert.equal(courierAutoText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
+    assert.equal(courierAutoBtn.textContent, 'Jeda');
+    assert.equal(kurirTimers[0].ms, 30000);
+    await courierAutoBtn.dispatchEvent('click');
+    assert.equal(courierAutoText.textContent, 'Pembaruan otomatis dijeda');
+    assert.equal(courierAutoBtn.textContent, 'Lanjutkan');
+    await courierAutoBtn.dispatchEvent('click');
+    assert.equal(courierAutoText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
+    assert.equal(courierAutoBtn.textContent, 'Jeda');
+    kurirTimers[kurirTimers.length - 1].fn();
+    assert.equal(kurirCtx.window.location.href, 'kurir.php?token=abc123');
 }
 
 // 11. Clipboard rejection fallback to execCommand and cancel reason chip active state sync
