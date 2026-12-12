@@ -136,7 +136,8 @@ for ($i = 0; $i < 7; $i++) {
 }
 
 $recentStmt = $koneksi->prepare("
-    SELECT p.id_pesanan, p.id_toko, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
+    SELECT p.id_pesanan, p.id_toko, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon,
+           p.alamat_pengiriman, p.catatan, p.total, p.status, p.tanggal_pesanan,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -542,15 +543,24 @@ include '../app/views/layout/sidebar.php';
                 </thead>
                 <tbody>
                     <?php foreach ($recentOrders as $order):
+                        $oid = (int) $order['id_pesanan'];
                         $meta = $statusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru'];
-                        $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . (int) $order['id_pesanan']]));
+                        $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . $oid]));
                         $recentTelUrl = tel_url($order['no_telepon'] ?? null);
+                        $recentWaUrl = whatsapp_url(
+                            $order['no_telepon'] ?? null,
+                            "Halo *{$order['nama_pemesan']}*, informasi Pesanan *#{$oid}* ({$order['nama_toko']}): status saat ini *{$meta['label']}*."
+                        );
+                        $recentMapsUrl = !empty($order['alamat_pengiriman'])
+                            ? google_maps_search_url($order['alamat_pengiriman'])
+                            : null;
+                        $recentNote = trim((string) ($order['catatan'] ?? ''));
                         $recentPayText = trim((string) ($order['metode_pembayaran'] ?? ''));
                         $recentCourierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
                         $recentMetaLine = $recentPayText !== '' ? ($recentPayText . ' · ' . $recentCourierText) : $recentCourierText;
                     ?>
                     <tr>
-                        <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= (int) $order['id_pesanan'] ?></a></td>
+                        <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= $oid ?></a></td>
                         <?php if ($storeScopeId === null): ?>
                         <td><a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['toko' => (int) $order['id_toko']]))) ?>" class="review-store-link"><?= e($order['nama_toko']) ?></a></td>
                         <?php endif; ?>
@@ -560,6 +570,24 @@ include '../app/views/layout/sidebar.php';
                             <small><a href="<?= e($recentTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
                             <?php else: ?>
                             <small class="text-muted"><?= e($order['no_telepon']) ?></small>
+                            <?php endif; ?>
+                            <?php if ($recentWaUrl !== null): ?>
+                            <a href="<?= e($recentWaUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link" title="Kirim pembaruan ke WhatsApp pelanggan" aria-label="Chat WhatsApp <?= e($order['nama_pemesan']) ?>">
+                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA
+                            </a>
+                            <?php endif; ?>
+                            <?php if (!empty($order['alamat_pengiriman'])): ?>
+                            <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
+                            <?php if ($recentMapsUrl !== null): ?>
+                            <a href="<?= e($recentMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">Maps</a>
+                            <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if ($recentNote !== ''):
+                                $shortRecentNote = mb_strlen($recentNote, 'UTF-8') > 60
+                                    ? mb_substr($recentNote, 0, 57, 'UTF-8') . '…'
+                                    : $recentNote;
+                            ?>
+                            <br><small class="order-note-preview" title="<?= e($recentNote) ?>"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> <?= e($shortRecentNote) ?></small>
                             <?php endif; ?>
                         </td>
                         <td>
