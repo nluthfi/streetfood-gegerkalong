@@ -65,6 +65,13 @@ if ($isSuperAdmin) {
         </a>
         <?php endforeach; ?>
 
+        <a class="nav-link" href="<?= app_url($isSuperAdmin ? 'public/index.php' : ('public/page_menu.php?id_toko=' . (int) $userStoreId)) ?>" target="_blank" rel="noopener">
+            <span class="icon">
+                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </span>
+            <span class="description"><?= $isSuperAdmin ? 'Etalase Publik' : 'Lihat Etalase' ?></span>
+        </a>
+
         <form action="<?= app_url('admin/auth/logout.php') ?>" method="POST" class="admin-logout-form">
             <?= csrf_field() ?>
             <button type="submit" class="admin-logout">
