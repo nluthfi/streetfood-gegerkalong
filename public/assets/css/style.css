@@ -3282,6 +3282,7 @@ body {
     .modal:not(.show),
     .modal .btn-close,
     .order-modal-actions,
+    .order-modal-update-box,
     .courier-copy-box,
     .success-actions,
     .track-actions,
@@ -3920,5 +3921,36 @@ a.meta-item.rating-item:hover {
     margin-bottom: 4px;
     color: var(--text-muted);
     font-size: 12px;
+}
+
+.cancel-reason-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cancel-reason-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.12);
+    color: #fecaca;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s ease;
+}
+
+.cancel-reason-chip:hover {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: rgba(239, 68, 68, 0.6);
+}
+
+.order-modal-update-box {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
 }
 
