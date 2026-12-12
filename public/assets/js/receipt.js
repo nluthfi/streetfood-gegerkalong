@@ -3,12 +3,14 @@
 
     async function copyTextWithFallback(val) {
         if (!val) return false;
-        try {
-            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
                 await navigator.clipboard.writeText(val);
                 return true;
-            }
-            if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
+            } catch (_) {}
+        }
+        if (typeof document.createElement === 'function' && document.body && typeof document.execCommand === 'function') {
+            try {
                 const ta = document.createElement('textarea');
                 ta.value = val;
                 ta.setAttribute('readonly', '');
@@ -19,8 +21,8 @@
                 const ok = Boolean(document.execCommand('copy'));
                 document.body.removeChild(ta);
                 return ok;
-            }
-        } catch (_) {}
+            } catch (_) {}
+        }
         return false;
     }
 
