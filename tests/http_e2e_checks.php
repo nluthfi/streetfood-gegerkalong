@@ -348,6 +348,7 @@ try {
         $verifiedGetTrack['status'] === 200
             && str_contains($verifiedGetTrack['body'], 'Pesanan #' . $createdOrderId)
             && str_contains($verifiedGetTrack['body'], 'Menunggu Konfirmasi')
+            && str_contains($verifiedGetTrack['body'], 'cancel-reason-chip')
             && str_contains($verifiedGetTrack['body'], 'href="cek_pesanan.php?id=' . $createdOrderId . '" class="track-btn-secondary"'),
         'phone-verified POST lookup persists order in session and renders GET refresh button'
     );
@@ -451,8 +452,9 @@ try {
     e2e_true(
         $adminOrdersFiltered['status'] === 200
             && str_contains($adminOrdersFiltered['body'], '#' . $createdOrderId)
-            && str_contains($adminOrdersFiltered['body'], 'Chat WhatsApp Pelanggan E2E'),
-        'super-admin orders page filters by toko, includes matching order, and renders inline customer WhatsApp link'
+            && str_contains($adminOrdersFiltered['body'], 'Chat WhatsApp Pelanggan E2E')
+            && str_contains($adminOrdersFiltered['body'], 'order-modal-update-box'),
+        'super-admin orders page filters by toko, renders inline WA link, and includes modal status/courier form'
     );
     $adminCsvFiltered = http_request($baseUrl . '/admin/pesanan/export_csv.php?toko=' . $storeId, null, $adminJar);
     e2e_true(
@@ -493,12 +495,20 @@ try {
     );
     e2e_true($blockedCheckout['status'] === 400 && str_contains($blockedCheckout['body'], 'tidak tersedia'), 'checkout blocks sold-out menu');
 
+    $adminDashWithSoldOut = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $adminDashWithSoldOut['status'] === 200
+            && str_contains($adminDashWithSoldOut['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
+            && str_contains($adminDashWithSoldOut['body'], 'admin/menu/menu.php?toko=' . $storeId),
+        'super-admin dashboard links store names in recent orders and top menus'
+    );
+
     $toggleOn = http_request(
         $baseUrl . '/admin/menu/toggle_availability.php',
-        ['csrf_token' => $menuCsrf, 'id' => (string) $menuId],
+        ['csrf_token' => $menuCsrf, 'id' => (string) $menuId, 'return_to' => 'dashboard'],
         $adminJar
     );
-    e2e_true($toggleOn['status'] === 302 && str_contains($toggleOn['location'], 'success=availability'), 'admin restores menu availability');
+    e2e_true($toggleOn['status'] === 302 && str_contains($toggleOn['location'], 'dashboard.php?success=menu_availability'), 'admin restores menu availability from dashboard');
 
     // 3. Store owner login + RBAC guard + order status update to dikirim + CSV export
     $ownerLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $ownerJar);
@@ -1766,6 +1776,16 @@ try {
     e2e_true(
         $menuCategoryLinksPage['status'] === 200 && str_contains($menuCategoryLinksPage['body'], 'kategori='),
         'admin/menu/menu.php renders clickable category filter links'
+    );
+
+    $editTokoQuickLinksPage = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $storeId, null, $adminJar);
+    e2e_true(
+        $editTokoQuickLinksPage['status'] === 200
+            && str_contains($editTokoQuickLinksPage['body'], 'admin/menu/menu.php?toko=' . $storeId)
+            && str_contains($editTokoQuickLinksPage['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
+            && str_contains($editTokoQuickLinksPage['body'], 'admin/ulasan/ulasan.php?toko=' . $storeId)
+            && str_contains($editTokoQuickLinksPage['body'], 'admin/auth/users.php?toko=' . $storeId),
+        'admin/toko/edit_toko.php renders quick-navigation links for menu, orders, reviews, and store accounts'
     );
 
     if ($metodeRow) {

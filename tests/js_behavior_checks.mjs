@@ -878,6 +878,11 @@ for (const rel of [
     const toggleCancelBtn = makeElement({ id: 'toggleSelfCancelBtn', hidden: false });
     const closeCancelBtn = makeElement({ id: 'closeSelfCancelBtn' });
     const selfCancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
+    let reasonFocused = false;
+    const selfCancelReason = makeElement({ id: 'selfCancelReason', value: '' });
+    selfCancelReason.focus = () => { reasonFocused = true; };
+    const cancelChip1 = makeElement({ dataset: { reason: 'Salah pilih menu' } });
+    const selfCancelSubmitBtn = makeElement({ id: 'selfCancelSubmitBtn', textContent: 'Konfirmasi Batalkan' });
     const trackCopyBtn = makeElement({ id: 'copyOrderCodeBtn', textContent: 'Salin', dataset: { copyOrder: '#99' } });
     const trackPrintBtn = makeElement({ id: 'printReceiptBtn' });
     const trackReorderBtn = makeElement({
@@ -898,6 +903,7 @@ for (const rel of [
 
     let scheduledRefreshCount = 0;
     let clearedRefreshCount = 0;
+    const trackWinListeners = {};
     vm.runInNewContext(trackScript + '\n' + receiptJs, {
         localStorage: storage,
         setTimeout: (fn, ms) => {
@@ -914,6 +920,7 @@ for (const rel of [
         window: {
             print: () => { printCalls += 1; },
             location: { set href(v) { navigatedHref = v; } },
+            addEventListener: (t, fn) => (trackWinListeners[t] ||= []).push(fn),
         },
         navigator: { clipboard: { writeText: async t => { copiedText = t; } } },
         document: {
@@ -926,6 +933,8 @@ for (const rel of [
                 toggleSelfCancelBtn: toggleCancelBtn,
                 closeSelfCancelBtn: closeCancelBtn,
                 selfCancelForm,
+                selfCancelReason,
+                selfCancelSubmitBtn,
                 copyOrderCodeBtn: trackCopyBtn,
                 printReceiptBtn: trackPrintBtn,
                 reorderBtn: trackReorderBtn,
@@ -933,6 +942,7 @@ for (const rel of [
                 trackAutoRefreshText: autoRefreshText,
                 toggleAutoRefreshBtn: autoRefreshBtn,
             }[id] || null),
+            querySelectorAll: sel => (sel === '.cancel-reason-chip[data-reason]' ? [cancelChip1] : []),
             createElement: () => makeElement(),
         },
     });
@@ -970,6 +980,19 @@ for (const rel of [
     assert.equal(toggleCancelBtn.hidden, true);
     assert.equal(toggleCancelBtn.getAttribute('aria-expanded'), 'true');
     assert.equal(autoRefreshText.textContent, 'Pembaruan otomatis dijeda saat membatalkan pesanan');
+    cancelChip1.dispatchEvent('click');
+    assert.equal(selfCancelReason.value, 'Salah pilih menu');
+    assert.equal(reasonFocused, true);
+    let cancelPrevented = false;
+    selfCancelForm.dispatchEvent('submit', { preventDefault() { cancelPrevented = true; } });
+    assert.equal(cancelPrevented, false);
+    assert.equal(selfCancelSubmitBtn.disabled, true);
+    assert.equal(selfCancelSubmitBtn.textContent, 'Membatalkan...');
+    selfCancelForm.dispatchEvent('submit', { preventDefault() { cancelPrevented = true; } });
+    assert.equal(cancelPrevented, true);
+    (trackWinListeners.pageshow || []).forEach(fn => fn());
+    assert.equal(selfCancelSubmitBtn.disabled, false);
+    assert.equal(selfCancelSubmitBtn.textContent, 'Konfirmasi Batalkan');
     closeCancelBtn.dispatchEvent('click');
     assert.equal(selfCancelForm.hidden, true);
     assert.equal(toggleCancelBtn.hidden, false);
@@ -1324,6 +1347,8 @@ for (const rel of [
     const styleCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
     assert.match(styleCss, /body:not\(\.modal-open\) \.hero-wa-link/);
     assert.match(styleCss, /\.courier-map-link,\s*\.courier-actions,\s*\.btn-copy-code/);
+    assert.match(styleCss, /\.order-modal-update-box/);
+    assert.match(styleCss, /\.cancel-reason-chip/);
 }
 
 // 10. Generic [data-copy-text] copy buttons and kurir.php double-submit guard
