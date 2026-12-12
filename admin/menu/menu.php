@@ -335,33 +335,44 @@ include '../../app/views/layout/sidebar.php';
             <?php endif; ?>
         </form>
 
+        <?php $showBulkMenus = $menus !== []; ?>
+        <?php if ($showBulkMenus): ?>
         <form id="bulkMenuForm" action="bulk_availability.php" method="POST" class="bulk-menu-bar mb-3">
             <?= csrf_field() ?>
             <?php render_menu_return_fields($activeMenuFilters); ?>
             <span class="bulk-menu-count" id="bulkSelectedCount">0 menu dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
+                <?php if ($statusFilter !== 'tersedia'): ?>
                 <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn disabled>
                     <i class="fa-solid fa-check" aria-hidden="true"></i> Tandai Tersedia
                 </button>
+                <?php endif; ?>
+                <?php if ($statusFilter !== 'habis'): ?>
                 <button type="submit" name="availability" value="0" class="btn btn-sm btn-outline-warning" data-bulk-btn disabled>
                     <i class="fa-solid fa-ban" aria-hidden="true"></i> Tandai Habis
                 </button>
+                <?php endif; ?>
             </div>
         </form>
+        <?php endif; ?>
 
         <div class="table-responsive">
             <div class="table-scroll">
                 <table class="custom-table">
                     <thead>
                         <tr>
+                            <?php if ($showBulkMenus): ?>
                             <th style="width: 38px;">
                                 <input type="checkbox" id="selectAllMenus" class="form-check-input" aria-label="Pilih semua menu di halaman ini">
                             </th>
+                            <?php endif; ?>
                             <th>No</th>
                             <th>Nama Menu</th>
                             <th>Kategori</th>
                             <th>Harga</th>
+                            <?php if ($storeScopeId === null): ?>
                             <th>Toko</th>
+                            <?php endif; ?>
                             <th>Status</th>
                             <th>Detail</th>
                             <th>Aksi</th>
@@ -373,11 +384,13 @@ include '../../app/views/layout/sidebar.php';
                         $isAvailable = (int) ($row['is_available'] ?? 1) === 1;
                     ?>
                         <tr>
+                            <?php if ($showBulkMenus): ?>
                             <td>
                                 <input type="checkbox" name="ids[]" value="<?= $mid ?>" form="bulkMenuForm"
                                     class="form-check-input menu-bulk-checkbox"
                                     aria-label="Pilih <?= e($row['nama_menu']) ?>">
                             </td>
+                            <?php endif; ?>
                             <td><?= $offset + $i + 1 ?></td>
                             <td>
                                 <div><?= e($row['nama_menu']) ?></div>
@@ -397,6 +410,7 @@ include '../../app/views/layout/sidebar.php';
                                 <?php endif; ?>
                             </td>
                             <td>Rp <?= number_format((int) $row['harga'], 0, ',', '.') ?></td>
+                            <?php if ($storeScopeId === null): ?>
                             <td>
                                 <?php if (!empty($row['id_toko'])): ?>
                                 <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $row['id_toko'])) ?>" target="_blank" rel="noopener" class="review-store-link">
@@ -406,6 +420,7 @@ include '../../app/views/layout/sidebar.php';
                                 <span>-</span>
                                 <?php endif; ?>
                             </td>
+                            <?php endif; ?>
                             <td>
                                 <form action="toggle_availability.php" method="POST" style="display:inline">
                                     <?= csrf_field() ?>
@@ -445,7 +460,7 @@ include '../../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                     <?php if (!$menus): ?>
                         <tr>
-                            <td colspan="9" class="text-center">Tidak ada menu ditemukan.</td>
+                            <td colspan="<?= ($showBulkMenus ? 1 : 0) + ($storeScopeId === null ? 8 : 7) ?>" class="text-center">Tidak ada menu ditemukan.</td>
                         </tr>
                     <?php endif; ?>
                     </tbody>
