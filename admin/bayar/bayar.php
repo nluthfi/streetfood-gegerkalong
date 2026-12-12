@@ -49,10 +49,15 @@ $errorMessages = [
                 <p>Metode pembayaran yang tersedia (<?= number_format(count($methods)) ?> metode)</p>
             </div>
 
-            <a href="tambah_bayar.php" class="btn btn-primary">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                Tambah Data
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=bayar')) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Bayar CSV
+                </a>
+                <a href="tambah_bayar.php" class="btn btn-primary">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    Tambah Data
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">

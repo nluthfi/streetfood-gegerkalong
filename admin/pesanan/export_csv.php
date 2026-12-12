@@ -46,6 +46,20 @@ if ($mode === 'mitra') {
     );
 }
 
+if ($mode === 'bayar') {
+    $payments = fetch_order_payment_summary($koneksi, $filters);
+    $rows = array_map(static fn(array $pay): array => [
+        (string) $pay['label'],
+        (string) (int) $pay['order_count'],
+        (string) (int) $pay['revenue'],
+    ], $payments);
+    output_csv_download(
+        'rekap-pembayaran-pesanan-' . date('Ymd-His') . '.csv',
+        ['Metode Pembayaran', 'Total Pesanan', 'Total Penjualan (Rp)'],
+        $rows
+    );
+}
+
 if ($mode === 'items') {
     $items = fetch_order_item_summary($koneksi, $filters);
     $rows = array_map(static fn(array $item): array => [
