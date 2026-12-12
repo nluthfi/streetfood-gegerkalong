@@ -792,9 +792,14 @@ include '../app/views/layout/sidebar.php';
                 <h4>Pembayaran &amp; Saluran Pesanan (Bulan Ini)</h4>
                 <p>Distribusi metode pembayaran dan pengiriman bulan berjalan (non-dibatalkan)</p>
             </div>
-            <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd]))) ?>" class="btn btn-outline-secondary">
-                Lihat Detail Bulan Ini
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(app_url('admin/pesanan/export_csv.php?' . http_build_query(['mode' => 'bayar', 'dari' => $monthStartYmd, 'sampai' => $todayYmd]))) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Bayar CSV
+                </a>
+                <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['dari' => $monthStartYmd, 'sampai' => $todayYmd]))) ?>" class="btn btn-outline-secondary">
+                    Lihat Detail Bulan Ini
+                </a>
+            </div>
         </div>
 
         <div class="dashboard-breakdown-grid">
