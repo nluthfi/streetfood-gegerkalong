@@ -25,6 +25,11 @@ try {
     $upd->bind_param('ii', $nextAvailable, $id);
     $upd->execute();
 
+    if (trim((string) ($_POST['return_to'] ?? '')) === 'dashboard') {
+        header('Location: ../dashboard.php?success=menu_availability');
+        exit;
+    }
+
     header('Location: ' . menu_return_target($_POST, current_user_store_id(), ['success' => 'availability']));
     exit;
 } catch (Throwable $error) {

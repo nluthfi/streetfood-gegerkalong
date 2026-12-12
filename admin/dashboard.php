@@ -136,7 +136,7 @@ for ($i = 0; $i < 7; $i++) {
 }
 
 $recentStmt = $koneksi->prepare("
-    SELECT p.id_pesanan, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
+    SELECT p.id_pesanan, p.id_toko, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon, p.total, p.status, p.tanggal_pesanan,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -153,7 +153,7 @@ $recentStmt->execute();
 $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $topMenuStmt = $koneksi->prepare("
-    SELECT dp.id_menu, dp.nama_menu, t.nama_toko, m.is_available,
+    SELECT dp.id_menu, dp.nama_menu, t.id_toko, t.nama_toko, m.is_available,
            SUM(dp.jumlah) AS qty_sold,
            SUM(dp.subtotal) AS revenue
     FROM detail_pesanan dp
@@ -161,7 +161,7 @@ $topMenuStmt = $koneksi->prepare("
     JOIN toko t ON t.id_toko = p.id_toko
     LEFT JOIN menu m ON m.id_menu = dp.id_menu
     WHERE p.status <> 'dibatalkan'" . ($storeScopeId !== null ? ' AND p.id_toko = ?' : '') . "
-    GROUP BY dp.id_menu, dp.nama_menu, t.nama_toko, m.is_available
+    GROUP BY dp.id_menu, dp.nama_menu, t.id_toko, t.nama_toko, m.is_available
     ORDER BY qty_sold DESC, revenue DESC
     LIMIT 5
 ");
@@ -229,6 +229,7 @@ $successMessages = [
     'store_status' => 'Status operasional toko berhasil diperbarui.',
     'store_hours' => 'Jam operasional dan info toko berhasil diperbarui.',
     'order_status' => 'Status pesanan berhasil diperbarui.',
+    'menu_availability' => 'Status ketersediaan menu berhasil diperbarui.',
 ];
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
@@ -551,7 +552,7 @@ include '../app/views/layout/sidebar.php';
                     <tr>
                         <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= (int) $order['id_pesanan'] ?></a></td>
                         <?php if ($storeScopeId === null): ?>
-                        <td><?= e($order['nama_toko']) ?></td>
+                        <td><a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['toko' => (int) $order['id_toko']]))) ?>" class="review-store-link"><?= e($order['nama_toko']) ?></a></td>
                         <?php endif; ?>
                         <td>
                             <?= e($order['nama_pemesan']) ?><br>
@@ -671,10 +672,18 @@ include '../app/views/layout/sidebar.php';
                             <?php endif; ?>
                             <?php if ($topSoldOut): ?>
                             <span class="order-status-badge order-status-dibatalkan ms-1">Habis</span>
+                            <?php if ($topMenuId > 0): ?>
+                            <form action="<?= app_url('admin/menu/toggle_availability.php') ?>" method="POST" class="d-inline ms-1">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="id" value="<?= $topMenuId ?>">
+                                <input type="hidden" name="return_to" value="dashboard">
+                                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2" title="Aktifkan kembali menu ini">Restok</button>
+                            </form>
+                            <?php endif; ?>
                             <?php endif; ?>
                         </td>
                         <?php if ($storeScopeId === null): ?>
-                        <td><?= e($top['nama_toko']) ?></td>
+                        <td><a href="<?= e(app_url('admin/menu/menu.php?' . http_build_query(['toko' => (int) $top['id_toko']]))) ?>" class="review-store-link"><?= e($top['nama_toko']) ?></a></td>
                         <?php endif; ?>
                         <td><span class="usage-pill"><?= number_format((int) $top['qty_sold']) ?> porsi</span></td>
                         <td>Rp <?= number_format((int) $top['revenue'], 0, ',', '.') ?></td>
