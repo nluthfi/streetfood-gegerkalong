@@ -490,12 +490,16 @@ include '../../app/views/layout/sidebar.php';
             <?php $renderOrderReturnFields(); ?>
             <span class="bulk-menu-count" id="bulkSelectedOrderCount">0 pesanan dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
+                <?php if (!in_array($statusFilter, ['diproses', 'dikirim'], true)): ?>
                 <button type="submit" name="bulk_status" value="diproses" class="btn btn-sm btn-outline-warning" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Tandai Diproses
                 </button>
+                <?php endif; ?>
+                <?php if (!in_array($statusFilter, ['baru', 'dikirim'], true)): ?>
                 <button type="submit" name="bulk_status" value="dikirim" class="btn btn-sm btn-outline-info" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Tandai Dikirim
                 </button>
+                <?php endif; ?>
                 <button type="submit" name="bulk_status" value="selesai" class="btn btn-sm btn-outline-success" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai
                 </button>
@@ -514,7 +518,9 @@ include '../../app/views/layout/sidebar.php';
                             </th>
                             <?php endif; ?>
                             <th>ID</th>
+                            <?php if ($storeScopeId === null): ?>
                             <th>Toko</th>
+                            <?php endif; ?>
                             <th>Pemesan</th>
                             <th>Item</th>
                             <th>Total</th>
@@ -544,15 +550,11 @@ include '../../app/views/layout/sidebar.php';
                             </td>
                             <?php endif; ?>
                             <td>#<?= $oid ?></td>
+                            <?php if ($storeScopeId === null): ?>
                             <td>
-                                <?php if ($storeScopeId === null):
-                                    $storeFilterHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['toko' => (int) $order['id_toko']]));
-                                ?>
-                                <a href="<?= e($storeFilterHref) ?>" class="review-store-link" title="Filter pesanan toko ini"><?= e($order['nama_toko']) ?></a>
-                                <?php else: ?>
-                                <?= e($order['nama_toko']) ?>
-                                <?php endif; ?>
+                                <a href="<?= e('pesanan.php?' . http_build_query(array_merge($activeQuery, ['toko' => (int) $order['id_toko']]))) ?>" class="review-store-link" title="Filter pesanan toko ini"><?= e($order['nama_toko']) ?></a>
                             </td>
+                            <?php endif; ?>
                             <td>
                                 <?= e($order['nama_pemesan']) ?><br>
                                 <?php $rowTelUrl = tel_url($order['no_telepon'] ?? null); ?>
@@ -640,7 +642,12 @@ include '../../app/views/layout/sidebar.php';
                                     <?php $renderOrderUpdateForm($order, true); ?>
                                 </div>
                             </td>
-                            <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
+                            <td>
+                                <div><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></div>
+                                <?php if (!empty($order['status_updated_at'])): ?>
+                                <small class="text-muted">Update: <?= e(date('d/m H:i', strtotime((string) $order['status_updated_at']))) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <button type="button" class="btn btn-detail" data-bs-toggle="modal" data-bs-target="#order<?= $oid ?>">
                                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Detail
@@ -649,7 +656,7 @@ include '../../app/views/layout/sidebar.php';
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$orders): ?>
-                        <tr><td colspan="<?= $showBulkOrders ? 9 : 8 ?>" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
+                        <tr><td colspan="<?= 7 + ($showBulkOrders ? 1 : 0) + ($storeScopeId === null ? 1 : 0) ?>" class="text-center">Belum ada pesanan yang sesuai filter.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
