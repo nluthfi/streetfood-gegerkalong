@@ -1345,10 +1345,11 @@ for (const rel of [
     assert.equal(adminAppended.length, 0);
 
     const styleCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
-    assert.match(styleCss, /body:not\(\.modal-open\) \.hero-wa-link/);
-    assert.match(styleCss, /\.courier-map-link,\s*\.courier-actions,\s*\.btn-copy-code/);
+    assert.match(styleCss, /\.courier-map-link,\s*\.hero-wa-link,\s*\.courier-actions,\s*\.btn-copy-code/);
     assert.match(styleCss, /\.order-modal-update-box/);
     assert.match(styleCss, /\.cancel-reason-chip/);
+    assert.match(styleCss, /\.cancel-reason-chip\.is-selected/);
+    assert.match(styleCss, /\.order-items-summary \.usage-pill\.is-active-preset/);
 }
 
 // 10. Generic [data-copy-text] copy buttons and kurir.php double-submit guard
@@ -1403,6 +1404,83 @@ for (const rel of [
     (kurirWinListeners.pageshow || []).forEach(fn => fn());
     assert.equal(kurirBtn.disabled, false);
     assert.equal(kurirBtn.innerHTML, '<i></i> Mulai Antar');
+}
+
+// 11. Clipboard rejection fallback to execCommand and cancel reason chip active state sync
+{
+    const receiptRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    const fallbackAppended = [];
+    let fallbackCopied = '';
+    const fallbackCtx = vm.createContext({
+        setTimeout,
+        clearTimeout,
+        navigator: {
+            clipboard: {
+                async writeText() {
+                    throw new Error('NotAllowedError');
+                },
+            },
+        },
+        window: { location: { href: '' }, print() {} },
+        document: {
+            body: {
+                appendChild(node) { fallbackAppended.push(node); },
+                removeChild(node) {
+                    const i = fallbackAppended.indexOf(node);
+                    if (i !== -1) fallbackAppended.splice(i, 1);
+                },
+            },
+            createElement: tag => makeElement({ id: tag }),
+            execCommand(cmd) {
+                if (cmd === 'copy' && fallbackAppended[0]) fallbackCopied = fallbackAppended[0].value;
+                return true;
+            },
+            getElementById: () => null,
+            querySelectorAll: () => [],
+        },
+    });
+    vm.runInContext(receiptRaw, fallbackCtx);
+    const ok = await fallbackCtx.window.streetfoodCopyText('FALLBACK-TEXT-123');
+    assert.equal(ok, true);
+    assert.equal(fallbackCopied, 'FALLBACK-TEXT-123');
+    assert.equal(fallbackAppended.length, 0);
+
+    const cekScript = extractScripts('public/cek_pesanan.php')[0].replace(
+        /const verifiedOrder = [\s\S]*?;/,
+        'const verifiedOrder = null;'
+    );
+    const toggleBtn = makeElement({ id: 'toggleSelfCancelBtn' });
+    const closeBtn = makeElement({ id: 'closeSelfCancelBtn' });
+    const cancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
+    const reasonInput = makeElement({ id: 'selfCancelReason', value: '' });
+    const chipA = makeElement({ classes: ['cancel-reason-chip'], dataset: { reason: 'Salah pilih menu' } });
+    const chipB = makeElement({ classes: ['cancel-reason-chip'], dataset: { reason: 'Salah pilih toko' } });
+    const cekElements = {
+        toggleSelfCancelBtn: toggleBtn,
+        closeSelfCancelBtn: closeBtn,
+        selfCancelForm: cancelForm,
+        selfCancelReason: reasonInput,
+    };
+    const cekCtx = vm.createContext({
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        setTimeout,
+        clearTimeout,
+        window: { addEventListener() {}, location: { href: '' } },
+        document: {
+            getElementById: id => cekElements[id] || null,
+            querySelectorAll: sel => (sel === '.cancel-reason-chip[data-reason]' ? [chipA, chipB] : []),
+        },
+    });
+    vm.runInContext(cekScript, cekCtx);
+    await chipA.dispatchEvent('click');
+    assert.equal(reasonInput.value, 'Salah pilih menu');
+    assert.equal(chipA.classList.contains('is-selected'), true);
+    assert.equal(chipA.getAttribute('aria-pressed'), 'true');
+    assert.equal(chipB.classList.contains('is-selected'), false);
+    reasonInput.value = 'Custom alasan';
+    await reasonInput.dispatchEvent('input');
+    assert.equal(chipA.classList.contains('is-selected'), false);
+    assert.equal(chipA.getAttribute('aria-pressed'), 'false');
 }
 
 console.log('All JS behavior checks passed.');

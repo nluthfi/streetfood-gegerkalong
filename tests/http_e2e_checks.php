@@ -1784,8 +1784,46 @@ try {
             && str_contains($editTokoQuickLinksPage['body'], 'admin/menu/menu.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/ulasan/ulasan.php?toko=' . $storeId)
-            && str_contains($editTokoQuickLinksPage['body'], 'admin/auth/users.php?toko=' . $storeId),
-        'admin/toko/edit_toko.php renders quick-navigation links for menu, orders, reviews, and store accounts'
+            && str_contains($editTokoQuickLinksPage['body'], 'admin/auth/users.php?toko=' . $storeId)
+            && str_contains($editTokoQuickLinksPage['body'], 'Etalase Publik'),
+        'admin/toko/edit_toko.php renders quick-navigation links and super-admin sidebar storefront link'
+    );
+
+    $ownerDashDetails = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
+    e2e_true(
+        $ownerDashDetails['status'] === 200
+            && str_contains($ownerDashDetails['body'], 'Lihat Etalase')
+            && str_contains($ownerDashDetails['body'], 'public/page_menu.php?id_toko=' . $storeId)
+            && str_contains($ownerDashDetails['body'], 'hero-wa-link')
+            && str_contains($ownerDashDetails['body'], 'courier-map-link'),
+        'store owner dashboard renders sidebar storefront link and inline WA/Maps on recent orders'
+    );
+
+    $pesananTogglePills = http_request($baseUrl . '/admin/pesanan/pesanan.php?mitra=direct', null, $adminJar);
+    e2e_true(
+        $pesananTogglePills['status'] === 200
+            && str_contains($pesananTogglePills['body'], 'is-active-preset')
+            && str_contains($pesananTogglePills['body'], 'aria-current="true"')
+            && str_contains($pesananTogglePills['body'], 'Menu teratas:')
+            && str_contains($pesananTogglePills['body'], 'mitra=direct&amp;q='),
+        'admin/pesanan/pesanan.php renders active toggle summary pills and clickable top-menu filter links'
+    );
+
+    $bayarPage = http_request($baseUrl . '/admin/bayar/bayar.php', null, $adminJar);
+    e2e_true(
+        $bayarPage['status'] === 200
+            && str_contains($bayarPage['body'], 'mode=bayar')
+            && str_contains($bayarPage['body'], 'Rekap Bayar CSV'),
+        'admin/bayar/bayar.php renders Rekap Bayar CSV button'
+    );
+
+    $bayarCsv = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=bayar', null, $adminJar);
+    e2e_true(
+        $bayarCsv['status'] === 200
+            && str_contains(strtolower($bayarCsv['headers']), 'text/csv')
+            && str_contains($bayarCsv['body'], 'Metode Pembayaran')
+            && str_contains($bayarCsv['body'], 'Total Penjualan (Rp)'),
+        'admin/pesanan/export_csv.php?mode=bayar exports payment method revenue CSV'
     );
 
     if ($metodeRow) {
