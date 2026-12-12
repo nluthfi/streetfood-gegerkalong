@@ -513,8 +513,14 @@ $statusMeta = [
                         <option value="Ingin ganti metode pengiriman">
                         <option value="Salah pilih toko">
                     </datalist>
+                    <div class="cancel-reason-chips" aria-label="Pilih cepat alasan pembatalan">
+                        <button type="button" class="cancel-reason-chip" data-reason="Salah pilih menu">Salah pilih menu</button>
+                        <button type="button" class="cancel-reason-chip" data-reason="Ubah jumlah atau pesanan">Ubah jumlah</button>
+                        <button type="button" class="cancel-reason-chip" data-reason="Ingin ganti metode pengiriman">Ganti pengiriman</button>
+                        <button type="button" class="cancel-reason-chip" data-reason="Salah pilih toko">Salah toko</button>
+                    </div>
                     <div class="track-cancel-actions">
-                        <button type="submit" class="btn-cancel-confirm">Konfirmasi Batalkan</button>
+                        <button type="submit" id="selfCancelSubmitBtn" class="btn-cancel-confirm">Konfirmasi Batalkan</button>
                         <button type="button" id="closeSelfCancelBtn" class="btn-cancel-dismiss">Tidak Jadi</button>
                     </div>
                 </form>
@@ -658,6 +664,33 @@ $statusMeta = [
             toggleCancelBtn.addEventListener('click', () => setCancelOpen(true));
             if (closeCancelBtn) {
                 closeCancelBtn.addEventListener('click', () => setCancelOpen(false));
+            }
+            const reasonInput = document.getElementById('selfCancelReason');
+            if (reasonInput && typeof document.querySelectorAll === 'function') {
+                document.querySelectorAll('.cancel-reason-chip[data-reason]').forEach((chip) => {
+                    chip.addEventListener('click', () => {
+                        reasonInput.value = chip.dataset.reason || '';
+                        if (typeof reasonInput.focus === 'function') reasonInput.focus();
+                    });
+                });
+            }
+            const cancelSubmitBtn = document.getElementById('selfCancelSubmitBtn');
+            if (cancelSubmitBtn) {
+                const defaultCancelLabel = cancelSubmitBtn.textContent;
+                selfCancelForm.addEventListener('submit', (e) => {
+                    if (cancelSubmitBtn.disabled) {
+                        e.preventDefault();
+                        return;
+                    }
+                    cancelSubmitBtn.disabled = true;
+                    cancelSubmitBtn.textContent = 'Membatalkan...';
+                });
+                if (typeof window.addEventListener === 'function') {
+                    window.addEventListener('pageshow', () => {
+                        cancelSubmitBtn.disabled = false;
+                        cancelSubmitBtn.textContent = defaultCancelLabel;
+                    });
+                }
             }
         }
 
