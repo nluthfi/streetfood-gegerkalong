@@ -3292,6 +3292,7 @@ body {
     .session-orders-box,
     .track-card:not(.track-result),
     .courier-map-link,
+    .hero-wa-link,
     .courier-actions,
     .btn-copy-code,
     .btn-reorder {
@@ -3366,7 +3367,6 @@ body {
     body:not(.modal-open) .table-container form,
     body:not(.modal-open) .table-header .d-flex,
     body:not(.modal-open) .table-container > nav,
-    body:not(.modal-open) .hero-wa-link,
     body:not(.modal-open) .order-courier-quick,
     body:not(.modal-open) .order-bulk-col,
     body:not(.modal-open) .orders-print-header ~ .table-responsive .custom-table th:last-child,
@@ -3734,9 +3734,15 @@ body {
     flex-wrap: wrap;
 }
 
-.date-preset-links .usage-pill.is-active-preset {
+.date-preset-links .usage-pill.is-active-preset,
+.order-items-summary .usage-pill.is-active-preset {
     border-color: var(--accent);
     background: rgba(240, 165, 0, 0.18);
+    color: var(--accent);
+}
+
+.order-items-summary a.usage-pill:hover {
+    border-color: var(--accent);
     color: var(--accent);
 }
 
@@ -3942,9 +3948,11 @@ a.meta-item.rating-item:hover {
     transition: 0.15s ease;
 }
 
-.cancel-reason-chip:hover {
+.cancel-reason-chip:hover,
+.cancel-reason-chip.is-selected {
     background: rgba(239, 68, 68, 0.24);
-    border-color: rgba(239, 68, 68, 0.6);
+    border-color: rgba(239, 68, 68, 0.75);
+    color: #ffffff;
 }
 
 .order-modal-update-box {
