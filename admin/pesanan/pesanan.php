@@ -192,6 +192,48 @@ $renderQuickStatusBtn = static function (array $orderRow, bool $alignStart = tru
     }
 };
 
+$renderOrderUpdateForm = static function (array $orderRow, bool $includeQuickBtn = true) use ($allMitra, $renderOrderReturnFields, $renderQuickStatusBtn): void {
+    $oid = (int) $orderRow['id_pesanan'];
+    $currentStatus = (string) ($orderRow['status'] ?? 'baru');
+    $currentMitraId = (int) ($orderRow['id_mitra'] ?? 0);
+    ?>
+    <form action="update_status.php" method="POST" class="d-flex flex-column gap-1">
+        <?= csrf_field() ?>
+        <input type="hidden" name="id" value="<?= $oid ?>">
+        <?php $renderOrderReturnFields(); ?>
+        <?php if ($includeQuickBtn) {
+            $renderQuickStatusBtn($orderRow, true);
+        } ?>
+        <div class="d-flex gap-1">
+            <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
+                <option value="baru" <?= $currentStatus === 'baru' ? 'selected' : '' ?>>Baru</option>
+                <option value="diproses" <?= $currentStatus === 'diproses' ? 'selected' : '' ?>>Diproses</option>
+                <option value="dikirim" <?= $currentStatus === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
+                <option value="selesai" <?= $currentStatus === 'selesai' ? 'selected' : '' ?>>Selesai</option>
+                <option value="dibatalkan" <?= $currentStatus === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
+        </div>
+        <input type="text" name="alasan_batal" maxlength="255"
+            list="cancelReasonPresets"
+            value="<?= e($orderRow['alasan_batal'] ?? '') ?>"
+            placeholder="Alasan batal (opsional)"
+            aria-label="Alasan pembatalan pesanan #<?= $oid ?>"
+            class="form-control form-control-sm admin-cancel-reason-input"
+            data-cancel-reason
+            <?= $currentStatus === 'dibatalkan' ? '' : 'hidden disabled' ?>>
+        <select name="id_mitra" class="form-select form-select-sm" aria-label="Mitra pengiriman pesanan #<?= $oid ?>">
+            <option value="">Ambil Langsung</option>
+            <?php foreach ($allMitra as $m): ?>
+            <option value="<?= (int) $m['id_mitra'] ?>" <?= $currentMitraId === (int) $m['id_mitra'] ? 'selected' : '' ?>>
+                <?= e($m['nama_mitra']) ?>
+            </option>
+            <?php endforeach; ?>
+        </select>
+    </form>
+    <?php
+};
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -573,38 +615,7 @@ include '../../app/views/layout/sidebar.php';
                                     <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
                                     <small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small>
                                     <?php endif; ?>
-                                    <form action="update_status.php" method="POST" class="d-flex flex-column gap-1">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="id" value="<?= $oid ?>">
-                                        <?php $renderOrderReturnFields(); ?>
-                                        <?php $renderQuickStatusBtn($order, true); ?>
-                                        <div class="d-flex gap-1">
-                                            <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
-                                                <option value="baru" <?= $order['status'] === 'baru' ? 'selected' : '' ?>>Baru</option>
-                                                <option value="diproses" <?= $order['status'] === 'diproses' ? 'selected' : '' ?>>Diproses</option>
-                                                <option value="dikirim" <?= $order['status'] === 'dikirim' ? 'selected' : '' ?>>Dikirim</option>
-                                                <option value="selesai" <?= $order['status'] === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                                                <option value="dibatalkan" <?= $order['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
-                                            </select>
-                                            <button type="submit" class="btn btn-sm btn-primary">Simpan</button>
-                                        </div>
-                                        <input type="text" name="alasan_batal" maxlength="255"
-                                            list="cancelReasonPresets"
-                                            value="<?= e($order['alasan_batal'] ?? '') ?>"
-                                            placeholder="Alasan batal (opsional)"
-                                            aria-label="Alasan pembatalan pesanan #<?= $oid ?>"
-                                            class="form-control form-control-sm admin-cancel-reason-input"
-                                            data-cancel-reason
-                                            <?= $order['status'] === 'dibatalkan' ? '' : 'hidden disabled' ?>>
-                                        <select name="id_mitra" class="form-select form-select-sm" aria-label="Mitra pengiriman pesanan #<?= $oid ?>">
-                                            <option value="">Ambil Langsung</option>
-                                            <?php foreach ($allMitra as $m): ?>
-                                            <option value="<?= (int) $m['id_mitra'] ?>" <?= (int) ($order['id_mitra'] ?? 0) === (int) $m['id_mitra'] ? 'selected' : '' ?>>
-                                                <?= e($m['nama_mitra']) ?>
-                                            </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </form>
+                                    <?php $renderOrderUpdateForm($order, true); ?>
                                 </div>
                             </td>
                             <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
@@ -722,6 +733,10 @@ include '../../app/views/layout/sidebar.php';
                     <button type="button" class="btn btn-sm btn-outline-light btn-print-order">
                         <i class="fa-solid fa-print" aria-hidden="true"></i> Cetak Struk
                     </button>
+                </div>
+                <div class="order-modal-update-box mt-3">
+                    <div class="small fw-semibold mb-2">Perbarui Status &amp; Kurir</div>
+                    <?php $renderOrderUpdateForm($order, false); ?>
                 </div>
                 <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
                     $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
