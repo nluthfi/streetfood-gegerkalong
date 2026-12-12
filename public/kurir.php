@@ -200,6 +200,8 @@ $customerWaHref = whatsapp_url(
                 <span>Lokasi Toko</span>
                 <span class="courier-contact-group">
                     <span><?= e($order['lokasi_toko']) ?></span>
+                    <button type="button" id="copyCourierStoreAddressBtn" class="btn-copy-code"
+                        data-copy-text="<?= e($order['lokasi_toko']) ?>">Salin</button>
                     <?php if ($storeMapsUrl !== null): ?>
                     <a class="courier-map-link" href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener">
                         <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
@@ -325,6 +327,12 @@ $customerWaHref = whatsapp_url(
             </div>
             <?php endif; ?>
         </div>
+        <?php if (in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
+        <div class="track-auto-refresh" id="courierAutoRefreshBar" data-refresh-url="kurir.php?token=<?= urlencode($token) ?>" role="status">
+            <span><i class="fas fa-rotate" aria-hidden="true"></i> <span id="courierAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
+            <button type="button" id="toggleCourierRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+        </div>
+        <?php endif; ?>
     </section>
 </main>
 <script src="assets/js/receipt.js?v=20261212b"></script>
@@ -349,6 +357,36 @@ $customerWaHref = whatsapp_url(
             });
         }
     });
+
+    const autoBar = typeof document.getElementById === 'function' ? document.getElementById('courierAutoRefreshBar') : null;
+    const autoText = typeof document.getElementById === 'function' ? document.getElementById('courierAutoRefreshText') : null;
+    const autoBtn = typeof document.getElementById === 'function' ? document.getElementById('toggleCourierRefreshBtn') : null;
+    if (autoBar && autoText && autoBtn) {
+        let userPaused = false;
+        let refreshTimer = null;
+        const refreshUrl = (autoBar.dataset && autoBar.dataset.refreshUrl) || '';
+
+        const syncRefresh = () => {
+            clearTimeout(refreshTimer);
+            autoBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
+            if (userPaused) {
+                autoText.textContent = 'Pembaruan otomatis dijeda';
+                return;
+            }
+            autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
+            if (refreshUrl !== '') {
+                refreshTimer = setTimeout(() => {
+                    window.location.href = refreshUrl;
+                }, 30000);
+            }
+        };
+
+        autoBtn.addEventListener('click', () => {
+            userPaused = !userPaused;
+            syncRefresh();
+        });
+        syncRefresh();
+    }
 })();
 </script>
 </body>
