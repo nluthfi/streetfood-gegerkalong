@@ -68,6 +68,26 @@ include '../../app/views/layout/sidebar.php';
             <div class="form-title">
                 <h2><?= $storeScopeId !== null ? 'Profil Toko Saya' : 'Edit Toko' ?></h2>
                 <p>Ubah data street food beserta mitra dan metode pembayaran</p>
+                <?php
+                $storeTid = (int) $toko['id_toko'];
+                $storeScopeParam = $storeScopeId === null ? ('?toko=' . $storeTid) : '';
+                ?>
+                <div class="d-flex gap-2 flex-wrap mt-2">
+                    <a href="<?= e(app_url('admin/menu/menu.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Menu
+                    </a>
+                    <a href="<?= e(app_url('admin/pesanan/pesanan.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-receipt" aria-hidden="true"></i> Pesanan
+                    </a>
+                    <a href="<?= e(app_url('admin/ulasan/ulasan.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i> Ulasan
+                    </a>
+                    <?php if ($storeScopeId === null): ?>
+                    <a href="<?= e(app_url('admin/auth/users.php?toko=' . $storeTid)) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Akun Pemilik
+                    </a>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <?php render_admin_alerts(['edit' => 'Data toko berhasil diperbarui.']); ?>
