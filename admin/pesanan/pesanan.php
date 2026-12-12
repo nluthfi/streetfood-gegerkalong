@@ -329,11 +329,21 @@ include '../../app/views/layout/sidebar.php';
         <?php if ($topFilteredItems): ?>
         <div class="order-items-summary" aria-label="Menu terlaris pada filter aktif">
             <span class="order-items-summary-label">Menu teratas:</span>
-            <?php foreach ($topFilteredItems as $item): ?>
-            <span class="usage-pill">
+            <?php foreach ($topFilteredItems as $item):
+                $menuQueryVal = (string) $item['nama_menu'];
+                $isMenuActive = $keyword !== '' && mb_strtolower($keyword, 'UTF-8') === mb_strtolower($menuQueryVal, 'UTF-8');
+                $menuArgs = $activeQuery;
+                if ($isMenuActive) {
+                    unset($menuArgs['q']);
+                } else {
+                    $menuArgs['q'] = $menuQueryVal;
+                }
+                $menuHref = 'pesanan.php' . ($menuArgs ? '?' . http_build_query($menuArgs) : '');
+            ?>
+            <a href="<?= e($menuHref) ?>" class="usage-pill text-decoration-none<?= $isMenuActive ? ' is-active-preset' : '' ?>"<?= $isMenuActive ? ' aria-current="true"' : '' ?>>
                 <?= e($item['nama_menu']) ?> × <?= number_format((int) $item['qty_sold']) ?>
                 (Rp <?= number_format((int) $item['revenue'], 0, ',', '.') ?>)
-            </span>
+            </a>
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
@@ -344,9 +354,16 @@ include '../../app/views/layout/sidebar.php';
             <span class="order-items-summary-label">Pembayaran:</span>
             <?php foreach ($paymentSummary as $payRow):
                 $payVal = (int) $payRow['id_metode'] > 0 ? (string) (int) $payRow['id_metode'] : 'none';
-                $payHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['bayar' => $payVal]));
+                $isPayActive = $bayarFilter === $payVal;
+                $payArgs = $activeQuery;
+                if ($isPayActive) {
+                    unset($payArgs['bayar']);
+                } else {
+                    $payArgs['bayar'] = $payVal;
+                }
+                $payHref = 'pesanan.php' . ($payArgs ? '?' . http_build_query($payArgs) : '');
             ?>
-            <a href="<?= e($payHref) ?>" class="usage-pill text-decoration-none">
+            <a href="<?= e($payHref) ?>" class="usage-pill text-decoration-none<?= $isPayActive ? ' is-active-preset' : '' ?>"<?= $isPayActive ? ' aria-current="true"' : '' ?>>
                 <?= e($payRow['label']) ?> · <?= number_format((int) $payRow['order_count']) ?>
                 (Rp <?= number_format((int) $payRow['revenue'], 0, ',', '.') ?>)
             </a>
@@ -355,12 +372,17 @@ include '../../app/views/layout/sidebar.php';
             <?php if ($channelSummary): ?>
             <span class="order-items-summary-label ms-1">Pengiriman:</span>
             <?php foreach ($channelSummary as $chRow):
-                $chArgs = array_merge($activeQuery, [
-                    'mitra' => $chRow['channel_key'] === 'direct' ? 'direct' : 'courier',
-                ]);
-                $chHref = 'pesanan.php?' . http_build_query($chArgs);
+                $chVal = $chRow['channel_key'] === 'direct' ? 'direct' : 'courier';
+                $isChActive = $mitraFilter === $chVal;
+                $chArgs = $activeQuery;
+                if ($isChActive) {
+                    unset($chArgs['mitra']);
+                } else {
+                    $chArgs['mitra'] = $chVal;
+                }
+                $chHref = 'pesanan.php' . ($chArgs ? '?' . http_build_query($chArgs) : '');
             ?>
-            <a href="<?= e($chHref) ?>" class="usage-pill text-decoration-none">
+            <a href="<?= e($chHref) ?>" class="usage-pill text-decoration-none<?= $isChActive ? ' is-active-preset' : '' ?>"<?= $isChActive ? ' aria-current="true"' : '' ?>>
                 <?= e($chRow['label']) ?> · <?= number_format((int) $chRow['order_count']) ?>
                 (Rp <?= number_format((int) $chRow['revenue'], 0, ',', '.') ?>)
             </a>
