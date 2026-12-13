@@ -58,16 +58,6 @@ function post_int(string $key, int $min = 1, ?int $max = null): int
     return $value;
 }
 
-function query_int(string $key, int $min = 1): int
-{
-    $value = filter_input(INPUT_GET, $key, FILTER_VALIDATE_INT);
-    if ($value === false || $value === null || $value < $min) {
-        throw new InvalidArgumentException('Nilai ID tidak valid.');
-    }
-
-    return $value;
-}
-
 function upload_image(array $file, string $directory, int $maxBytes = 2097152): string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
