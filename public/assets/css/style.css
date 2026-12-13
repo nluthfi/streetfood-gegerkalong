@@ -2927,6 +2927,20 @@ body {
     vertical-align: middle;
 }
 
+.menu-sold-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    vertical-align: middle;
+}
+
 .rasa-chip-bestseller i {
     color: var(--accent);
 }
