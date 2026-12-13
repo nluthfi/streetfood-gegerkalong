@@ -248,7 +248,7 @@ $statusMeta = [
                     <input id="no_telepon" name="no_telepon" type="tel"
                         placeholder="Contoh: 081234567890" maxlength="30"
                         pattern="[0-9+() \-]{6,30}"
-                        value="<?= e($inputPhone) ?>"<?= ($prefillId !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') ? ' autofocus' : '' ?> required>
+                        value="<?= e($inputPhone) ?>"<?= (!$order && $prefillId !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') ? ' autofocus' : '' ?> required>
                 </div>
                 <button type="submit" class="btn-track-submit">
                     <i class="fas fa-search" aria-hidden="true"></i> Lacak Pesanan
