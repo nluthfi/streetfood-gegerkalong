@@ -69,7 +69,7 @@ if ($all_toko_ids) {
     // ambil rasa per toko
     $r_rasa = $koneksi->query("SELECT DISTINCT
         m.id_toko,
-        r.nama_rasa
+        LOWER(r.nama_rasa) AS nama_rasa
         FROM menu m
         JOIN menu_rasa mr ON m.id_menu = mr.id_menu
         JOIN rasa r ON mr.id_rasa = r.id_rasa
@@ -235,6 +235,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 $rating = $row['rating'] ? number_format($row['rating'], 1) : null;
                 $reviewCount = (int) ($review_count_map[(int) $row['id_toko']] ?? 0);
                 $min_harga = isset($harga_map[$row['id_toko']]) ? $harga_map[$row['id_toko']] : 0;
+                $menuAvail = $menu_avail_map[$row['id_toko']] ?? ['avail' => 0, 'total' => 0];
             ?>
 
             <article class="store-card" data-id="<?= (int) $row['id_toko'] ?>"
@@ -245,6 +246,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 data-jam-buka="<?= e($row['jam_buka']??'') ?>"
                 data-jam-tutup="<?= e($row['jam_tutup']??'') ?>"
                 data-paused="<?= (int) ($row['is_paused'] ?? 0) ?>"
+                data-has-avail="<?= $menuAvail['avail'] > 0 ? '1' : '0' ?>"
                 data-has-notice="<?= trim((string) ($row['catatan_toko'] ?? '')) !== '' ? '1' : '0' ?>"
                 data-rating="<?= (float)$row['rating'] ?>" data-review-count="<?= $reviewCount ?>" data-min-harga="<?= (int) $min_harga ?>"
                 data-kategori-ids="<?= e(implode(',', $kategori_map[$row['id_toko']] ?? [])) ?>"
@@ -297,7 +299,6 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php if ($storeNotice !== ''): ?>
                     <div class="card-notice"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><?= e($storeNotice) ?></span></div>
                     <?php endif; ?>
-                    <?php $menuAvail = $menu_avail_map[$row['id_toko']] ?? ['avail' => 0, 'total' => 0]; ?>
                     <?php if ($menuAvail['total'] === 0): ?>
                     <div class="card-soldout-note"><i class="fas fa-utensils" aria-hidden="true"></i><span>Belum ada menu</span></div>
                     <?php elseif ($menuAvail['avail'] === 0): ?>
@@ -876,6 +877,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 const oa = isTokoOpen(a.dataset.jamBuka || '', a.dataset.jamTutup || '', a.dataset.paused === '1') === true ? 1 : 0;
                 const ob = isTokoOpen(b.dataset.jamBuka || '', b.dataset.jamTutup || '', b.dataset.paused === '1') === true ? 1 : 0;
                 if (ob !== oa) return ob - oa;
+                const aa = a.dataset.hasAvail === '0' ? 0 : 1;
+                const ab = b.dataset.hasAvail === '0' ? 0 : 1;
+                if (ab !== aa) return ab - aa;
                 return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
             }
             if (state.sort === 'ulasan_desc') {
