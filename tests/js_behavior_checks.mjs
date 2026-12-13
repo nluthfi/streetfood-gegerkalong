@@ -739,7 +739,7 @@ for (const rel of [
                 if (sel === '.btn-copy-courier') return [];
                 if (sel === '.order-bulk-checkbox') return [bulkOrderBox1, bulkOrderBox2];
                 if (sel === '[data-bulk-order-btn]') return [bulkOrderBtn];
-                if (sel === '.custom-table form select, .custom-table form input') return [statusSelect, reasonInput];
+                if (sel === '.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input') return [statusSelect, reasonInput];
                 return [];
             },
         },

@@ -748,8 +748,6 @@ include '../../app/views/layout/sidebar.php';
                     <form action="update_status.php" method="POST" style="display:inline">
                         <?= csrf_field() ?>
                         <input type="hidden" name="id" value="<?= $oid ?>">
-                        <input type="hidden" name="status" value="<?= e($order['status']) ?>">
-                        <input type="hidden" name="id_mitra" value="<?= !empty($order['id_mitra']) ? (int) $order['id_mitra'] : '' ?>">
                         <?php $renderOrderReturnFields(); ?>
                         <?php $renderQuickStatusBtn($order, false); ?>
                     </form>
@@ -923,7 +921,7 @@ include '../../app/views/layout/sidebar.php';
             isDirty = true;
             renderRefreshState();
         };
-        document.querySelectorAll('.custom-table form select, .custom-table form input').forEach((field) => {
+        document.querySelectorAll('.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input').forEach((field) => {
             field.addEventListener('change', markDirty);
             field.addEventListener('input', markDirty);
         });
