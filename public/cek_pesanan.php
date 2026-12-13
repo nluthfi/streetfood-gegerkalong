@@ -576,7 +576,7 @@ $statusMeta = [
             if (!box || !list) return;
             const sessionIds = new Set(
                 typeof document.querySelectorAll === 'function'
-                    ? [...document.querySelectorAll('.session-orders-box .recent-order-chip[data-session-order-id]')]
+                    ? [...document.querySelectorAll('[data-session-order-id]')]
                         .map(el => String((el.dataset && el.dataset.sessionOrderId) || ''))
                     : []
             );
