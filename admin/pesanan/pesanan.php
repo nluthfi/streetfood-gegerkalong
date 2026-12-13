@@ -495,7 +495,7 @@ include '../../app/views/layout/sidebar.php';
                     <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Tandai Diproses
                 </button>
                 <?php endif; ?>
-                <?php if (!in_array($statusFilter, ['baru', 'dikirim'], true)): ?>
+                <?php if (!in_array($statusFilter, ['baru', 'dikirim'], true) && $mitraFilter !== 'direct'): ?>
                 <button type="submit" name="bulk_status" value="dikirim" class="btn btn-sm btn-outline-info" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Tandai Dikirim
                 </button>
