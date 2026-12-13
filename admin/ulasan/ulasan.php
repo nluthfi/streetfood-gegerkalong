@@ -328,15 +328,24 @@ include '../../app/views/layout/sidebar.php';
         <?php if ($totalAllReviews > 0): ?>
         <div class="review-dist-bar" aria-label="Distribusi persentase rating">
             <?php for ($star = 5; $star >= 1; $star--):
-                $pct = (int) round(($ratingCounts[$star] / $totalAllReviews) * 100);
+                $starCount = $ratingCounts[$star];
+                $pct = (int) round(($starCount / $totalAllReviews) * 100);
                 $isStarActive = $ratingFilter === (string) $star;
                 $starHref = $buildReviewHref(['rating' => $isStarActive ? '' : $star, 'page' => 1]);
             ?>
+            <?php if ($starCount === 0): ?>
+            <span class="review-dist-item is-empty" aria-disabled="true">
+                <span class="review-dist-label"><?= $star ?>★</span>
+                <span class="review-dist-track"><span class="review-dist-fill" style="width: 0%"></span></span>
+                <span class="review-dist-pct">0%</span>
+            </span>
+            <?php else: ?>
             <a href="<?= e($starHref) ?>" class="review-dist-item<?= $isStarActive ? ' active' : '' ?>"<?= $isStarActive ? ' aria-current="true"' : '' ?>>
                 <span class="review-dist-label"><?= $star ?>★</span>
                 <span class="review-dist-track"><span class="review-dist-fill" style="width: <?= $pct ?>%"></span></span>
                 <span class="review-dist-pct"><?= $pct ?>%</span>
             </a>
+            <?php endif; ?>
             <?php endfor; ?>
         </div>
         <?php endif; ?>
