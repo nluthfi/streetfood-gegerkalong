@@ -57,6 +57,8 @@ check_invalid(static fn(): string => validate_time('24:00'), 'validate_time reje
 
 check_true(validate_phone('+62 812-3456-7890') === '+62 812-3456-7890', 'validate_phone valid');
 check_invalid(static fn(): string => validate_phone('123'), 'validate_phone rejects short');
+check_invalid(static fn(): string => validate_phone('------'), 'validate_phone rejects punctuation-only');
+check_invalid(static fn(): string => validate_phone('08----'), 'validate_phone rejects < 6 digits');
 
 // POST list normalization
 $_POST['ids'] = ['3', '0', '-2', '3', '7', 'abc'];

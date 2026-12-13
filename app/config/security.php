@@ -166,7 +166,7 @@ function validate_time(string $time): string
 
 function validate_phone(string $phone): string
 {
-    if (!preg_match('/^[0-9+() -]{6,30}$/', $phone)) {
+    if (!preg_match('/^[0-9+() -]{6,30}$/', $phone) || strlen(normalize_phone_digits($phone)) < 6) {
         throw new InvalidArgumentException('Nomor telepon tidak valid.');
     }
     return $phone;
