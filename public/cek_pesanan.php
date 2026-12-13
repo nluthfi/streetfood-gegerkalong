@@ -276,6 +276,7 @@ $statusMeta = [
                         $soBadgeClass = $chipBadgeMap[$soStatus] ?? 'status-badge-baru';
                     ?>
                     <a href="cek_pesanan.php?id=<?= (int) $so['id_pesanan'] ?>"
+                       data-session-order-id="<?= (int) $so['id_pesanan'] ?>"
                        class="recent-order-chip<?= $isCurrentSessionOrder ? ' is-active' : '' ?>">
                         <strong>#<?= (int) $so['id_pesanan'] ?></strong>
                         <span><?= e($so['nama_toko']) ?> · Rp <?= number_format((int) $so['total'], 0, ',', '.') ?></span>
@@ -573,7 +574,13 @@ $statusMeta = [
 
         function renderRecentOrders() {
             if (!box || !list) return;
-            const items = readRecentOrders();
+            const sessionIds = new Set(
+                typeof document.querySelectorAll === 'function'
+                    ? [...document.querySelectorAll('.session-orders-box .recent-order-chip[data-session-order-id]')]
+                        .map(el => String((el.dataset && el.dataset.sessionOrderId) || ''))
+                    : []
+            );
+            const items = readRecentOrders().filter(o => !sessionIds.has(String(o.id)));
             list.innerHTML = '';
             if (!items.length) {
                 box.hidden = true;
