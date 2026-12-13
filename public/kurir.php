@@ -118,10 +118,18 @@ $storeWaHref = whatsapp_url(
     $order['telepon_toko'] ?? '',
     "Halo *{$order['nama_toko']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}*."
 );
-$customerWaHref = whatsapp_url(
-    $order['no_telepon'] ?? '',
-    "Halo *{$order['nama_pemesan']}*, saya kurir {$order['nama_mitra']} untuk pesanan *#{$orderId}* dari *{$order['nama_toko']}*."
-);
+$customerWaNotes = [
+    'baru' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* sedang menunggu konfirmasi.",
+    'diproses' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* akan segera saya ambil.",
+    'dikirim' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* sedang dalam perjalanan menuju lokasi Anda.",
+    'selesai' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* sudah tiba/selesai. Terima kasih!",
+];
+$customerWaText = "Halo *{$order['nama_pemesan']}*, saya kurir {$order['nama_mitra']}: "
+    . ($customerWaNotes[$statusKey] ?? "informasi pesanan *#{$orderId}* dari *{$order['nama_toko']}*.");
+if (!empty($order['alamat_pengiriman'])) {
+    $customerWaText .= "\nAlamat antar: {$order['alamat_pengiriman']}";
+}
+$customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
 ?>
 <!DOCTYPE html>
 <html lang="id">
