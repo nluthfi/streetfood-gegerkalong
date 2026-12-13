@@ -30,10 +30,11 @@ try {
         $query['page'] = $returnPage;
     }
 
-    $check = $koneksi->prepare('SELECT id_review FROM review WHERE id_review = ? LIMIT 1');
+    $check = $koneksi->prepare('SELECT id_review, id_toko FROM review WHERE id_review = ? LIMIT 1');
     $check->bind_param('i', $id);
     $check->execute();
-    if (!$check->get_result()->fetch_assoc()) {
+    $reviewRow = $check->get_result()->fetch_assoc();
+    if (!$reviewRow) {
         $query['error'] = 'notfound';
         header('Location: ' . app_url('admin/ulasan/ulasan.php?' . http_build_query($query)));
         exit;
@@ -42,6 +43,7 @@ try {
     $stmt = $koneksi->prepare('DELETE FROM review WHERE id_review = ?');
     $stmt->bind_param('i', $id);
     $stmt->execute();
+    sync_store_rating($koneksi, (int) $reviewRow['id_toko']);
 
     $query['success'] = 'hapus';
     header('Location: ' . app_url('admin/ulasan/ulasan.php?' . http_build_query($query)));

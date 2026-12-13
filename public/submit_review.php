@@ -28,6 +28,7 @@ try {
     $stmt = $koneksi->prepare('INSERT INTO review (id_toko, nama_pengulas, rating, komentar) VALUES (?, ?, ?, ?)');
     $stmt->bind_param('isis', $idToko, $nama, $rating, $komentar);
     $stmt->execute();
+    sync_store_rating($koneksi, $idToko);
     record_rate_attempt('review_submit', $reviewWindow);
 
     header('Location: page_menu.php?id_toko=' . $idToko . '&review=success#reviews');

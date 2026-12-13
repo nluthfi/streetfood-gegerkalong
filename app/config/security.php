@@ -695,3 +695,19 @@ function build_reorder_items_payload(array $details): array
 
     return $items;
 }
+
+/**
+ * Recalculates and persists a store's average review rating without relying on DB triggers.
+ */
+function sync_store_rating(mysqli $db, int $storeId): void
+{
+    if ($storeId < 1) {
+        return;
+    }
+
+    $stmt = $db->prepare(
+        'UPDATE toko SET rating = (SELECT ROUND(AVG(rating), 2) FROM review WHERE id_toko = ?) WHERE id_toko = ?'
+    );
+    $stmt->bind_param('ii', $storeId, $storeId);
+    $stmt->execute();
+}
