@@ -309,7 +309,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                             $mlogo = public_asset_url($m['logo'] ?? '', 'logo');
                         ?>
                         <span class="mitra-badge">
-                            <?php if ($mlogo): ?><img src="<?= htmlspecialchars($mlogo) ?>" alt=""><?php endif; ?>
+                            <?php if ($mlogo): ?><img src="<?= htmlspecialchars($mlogo) ?>" alt="" onerror="this.style.display='none'"><?php endif; ?>
                             <?= htmlspecialchars($m['nama_mitra']) ?>
                         </span>
                         <?php endforeach; ?>
@@ -515,8 +515,14 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
     }
 
     function nowMin() {
-        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
-        const h = Number(parts.find(p => p.type === 'hour').value);
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jakarta',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            hourCycle: 'h23'
+        }).formatToParts(new Date());
+        const h = Number(parts.find(p => p.type === 'hour').value) % 24;
         const m = Number(parts.find(p => p.type === 'minute').value);
         return h * 60 + m;
     }
