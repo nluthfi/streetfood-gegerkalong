@@ -327,6 +327,11 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             <i class="fas fa-clock" aria-hidden="true"></i>
             <span><?= e($closed_reason) ?> Anda masih dapat melihat daftar menu.</span>
         </div>
+        <?php elseif ($totalMenuCount > 0 && $availableMenuCount === 0): ?>
+        <div class="store-closed-banner" role="status">
+            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+            <span>Semua menu toko ini sedang habis saat ini.</span>
+        </div>
         <?php endif; ?>
 
         <?php $storeNotice = trim((string) ($toko['catatan_toko'] ?? '')); ?>
@@ -1334,8 +1339,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     } catch (_) {}
 
     if (typeof window.addEventListener === 'function') {
-        window.addEventListener('storage', (e) => {
-            if (e && e.key && e.key !== CART_KEY) return;
+        const syncCartFromExternalChange = () => {
             const prevIds = Object.keys(cart);
             cart = loadCartFromStorage();
             const hadSync = reconcileCartWithLiveMenu();
@@ -1346,6 +1350,11 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             new Set([...prevIds, ...Object.keys(cart)]).forEach(id => renderQtyControl(id));
             updateCartFloat();
             renderCartDrawer();
+        };
+        window.addEventListener('pageshow', syncCartFromExternalChange);
+        window.addEventListener('storage', (e) => {
+            if (e && e.key && e.key !== CART_KEY) return;
+            syncCartFromExternalChange();
         });
     }
 
