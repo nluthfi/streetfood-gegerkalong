@@ -572,6 +572,28 @@ $statusMeta = [
             } catch (_) {}
         }
 
+        const syncLookupPhoneValidity = () => {
+            if (!phoneInput || typeof phoneInput.setCustomValidity !== 'function') return true;
+            const raw = (phoneInput.value || '').trim();
+            const digits = raw.replace(/\D/g, '');
+            const invalid = raw !== '' && digits.length < 6;
+            phoneInput.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
+            return !invalid;
+        };
+        if (phoneInput) {
+            phoneInput.addEventListener('input', syncLookupPhoneValidity);
+            syncLookupPhoneValidity();
+            const trackForm = typeof phoneInput.closest === 'function' ? phoneInput.closest('form') : null;
+            if (trackForm && typeof trackForm.addEventListener === 'function') {
+                trackForm.addEventListener('submit', (e) => {
+                    if (!syncLookupPhoneValidity()) {
+                        e.preventDefault();
+                        if (typeof trackForm.reportValidity === 'function') trackForm.reportValidity();
+                    }
+                });
+            }
+        }
+
         function renderRecentOrders() {
             if (!box || !list) return;
             const sessionIds = new Set(

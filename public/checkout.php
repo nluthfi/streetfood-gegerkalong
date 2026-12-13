@@ -298,11 +298,29 @@ try {
         });
     }
 
+    const syncPhoneValidity = () => {
+        if (!telInput || typeof telInput.setCustomValidity !== 'function') return true;
+        const raw = (telInput.value || '').trim();
+        const digits = raw.replace(/\D/g, '');
+        const invalid = raw !== '' && digits.length < 6;
+        telInput.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
+        return !invalid;
+    };
+    if (telInput) {
+        telInput.addEventListener('input', syncPhoneValidity);
+        syncPhoneValidity();
+    }
+
     if (checkoutForm && submitBtn) {
         const defaultLabel = submitBtn.textContent;
         checkoutForm.addEventListener('submit', (e) => {
             if (submitBtn.disabled) {
                 e.preventDefault();
+                return;
+            }
+            if (!syncPhoneValidity()) {
+                e.preventDefault();
+                if (typeof checkoutForm.reportValidity === 'function') checkoutForm.reportValidity();
                 return;
             }
             if (rememberBox) {
