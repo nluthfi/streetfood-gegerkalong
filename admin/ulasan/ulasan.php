@@ -404,7 +404,9 @@ include '../../app/views/layout/sidebar.php';
                     <thead>
                         <tr>
                             <th>No</th>
+                            <?php if ($storeScopeId === null): ?>
                             <th>Toko</th>
+                            <?php endif; ?>
                             <th>Pengulas</th>
                             <th>Rating</th>
                             <th>Komentar</th>
@@ -419,11 +421,13 @@ include '../../app/views/layout/sidebar.php';
                     ?>
                         <tr>
                             <td><?= $offset + $idx + 1 ?></td>
+                            <?php if ($storeScopeId === null): ?>
                             <td>
                                 <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $rev['id_toko'])) ?>" target="_blank" rel="noopener" class="review-store-link">
                                     <?= e($rev['nama_toko']) ?>
                                 </a>
                             </td>
+                            <?php endif; ?>
                             <td><?= e($rev['nama_pengulas']) ?></td>
                             <td>
                                 <span class="rating-badge" aria-label="Rating <?= $stars ?> dari 5">
@@ -460,7 +464,7 @@ include '../../app/views/layout/sidebar.php';
                     <?php endforeach; ?>
                     <?php if (!$reviews): ?>
                         <tr>
-                            <td colspan="7" class="text-center">Belum ada ulasan yang sesuai filter.</td>
+                            <td colspan="<?= $storeScopeId === null ? 7 : 6 ?>" class="text-center">Belum ada ulasan yang sesuai filter.</td>
                         </tr>
                     <?php endif; ?>
                     </tbody>
