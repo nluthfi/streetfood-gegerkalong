@@ -98,23 +98,8 @@ $allToko = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
     : [];
 
-$detailsByOrder = [];
-if ($orders) {
-    $orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
-    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
-    $detailTypes = str_repeat('i', count($orderIds));
-    $detailStmt = $koneksi->prepare(
-        "SELECT id_pesanan, nama_menu, harga_satuan, jumlah, subtotal
-         FROM detail_pesanan
-         WHERE id_pesanan IN ($placeholders)
-         ORDER BY id_detail ASC"
-    );
-    $detailStmt->bind_param($detailTypes, ...$orderIds);
-    $detailStmt->execute();
-    foreach ($detailStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $detail) {
-        $detailsByOrder[(int) $detail['id_pesanan']][] = $detail;
-    }
-}
+$orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
+$detailsByOrder = fetch_order_details_map($koneksi, $orderIds);
 
 $statusLabels = [
     '' => 'Semua',
@@ -587,15 +572,8 @@ include '../../app/views/layout/sidebar.php';
                             </td>
                             <td>
                                 <div><?= number_format($itemCount) ?> item</div>
-                                <?php if ($details):
-                                    $itemPreview = implode(', ', array_map(
-                                        static fn(array $d): string => $d['nama_menu'] . ' ×' . (int) $d['jumlah'],
-                                        array_slice($details, 0, 2)
-                                    ));
-                                    if (count($details) > 2) {
-                                        $itemPreview .= ', +' . (count($details) - 2) . ' lagi';
-                                    }
-                                ?>
+                                <?php $itemPreview = format_order_items_preview($details); ?>
+                                <?php if ($itemPreview !== ''): ?>
                                 <small class="text-muted order-items-preview"><?= e($itemPreview) ?></small>
                                 <?php endif; ?>
                             </td>

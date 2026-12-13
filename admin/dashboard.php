@@ -152,6 +152,10 @@ if ($storeScopeId !== null) {
 }
 $recentStmt->execute();
 $recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$recentDetailsByOrder = fetch_order_details_map(
+    $koneksi,
+    array_map(static fn(array $o): int => (int) $o['id_pesanan'], $recentOrders)
+);
 
 $topMenuStmt = $koneksi->prepare("
     SELECT dp.id_menu, dp.nama_menu, t.id_toko, t.nama_toko, m.is_available,
@@ -558,6 +562,9 @@ include '../app/views/layout/sidebar.php';
                         $recentPayText = trim((string) ($order['metode_pembayaran'] ?? ''));
                         $recentCourierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
                         $recentMetaLine = $recentPayText !== '' ? ($recentPayText . ' · ' . $recentCourierText) : $recentCourierText;
+                        $recentDetails = $recentDetailsByOrder[$oid] ?? [];
+                        $recentItemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $recentDetails));
+                        $recentItemPreview = format_order_items_preview($recentDetails);
                     ?>
                     <tr>
                         <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= $oid ?></a></td>
@@ -593,6 +600,9 @@ include '../app/views/layout/sidebar.php';
                         <td>
                             <div>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></div>
                             <small class="text-muted"><?= e($recentMetaLine) ?></small>
+                            <?php if ($recentItemPreview !== ''): ?>
+                            <br><small class="order-items-preview"><?= number_format($recentItemCount) ?> item: <?= e($recentItemPreview) ?></small>
+                            <?php endif; ?>
                         </td>
                         <td>
                             <span class="order-status-badge <?= e($meta['class']) ?>">

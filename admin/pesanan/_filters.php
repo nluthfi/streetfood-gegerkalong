@@ -322,6 +322,52 @@ function fetch_mitra_delivery_summary(mysqli $db, array $filters): array
 }
 
 /**
+ * Fetches detail_pesanan rows keyed by id_pesanan for a list of order IDs.
+ */
+function fetch_order_details_map(mysqli $db, array $orderIds): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $orderIds), static fn(int $id): bool => $id > 0)));
+    if ($ids === []) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $db->prepare(
+        "SELECT id_pesanan, nama_menu, harga_satuan, jumlah, subtotal
+         FROM detail_pesanan
+         WHERE id_pesanan IN ($placeholders)
+         ORDER BY id_detail ASC"
+    );
+    $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+    $stmt->execute();
+
+    $byOrder = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $byOrder[(int) $row['id_pesanan']][] = $row;
+    }
+    return $byOrder;
+}
+
+/**
+ * Formats a concise single-line preview of ordered menu items for admin tables.
+ */
+function format_order_items_preview(array $details, int $maxItems = 2): string
+{
+    if ($details === []) {
+        return '';
+    }
+
+    $preview = implode(', ', array_map(
+        static fn(array $d): string => $d['nama_menu'] . ' ×' . (int) $d['jumlah'],
+        array_slice($details, 0, $maxItems)
+    ));
+    if (count($details) > $maxItems) {
+        $preview .= ', +' . (count($details) - $maxItems) . ' lagi';
+    }
+    return $preview;
+}
+
+/**
  * Aggregates non-cancelled order counts, completed counts, and revenue per store for admin reporting.
  */
 function fetch_store_performance_summary(mysqli $db, array $filters): array
