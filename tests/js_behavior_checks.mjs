@@ -343,6 +343,7 @@ for (const rel of [
 
     ctx.selectRasa('');
     ctx.selectSort('harga_asc');
+    assert.equal(ids.katNav.hidden, false);
     assert.equal(ids.menuGroupedList.hidden, true);
     assert.equal(ids.menuFlatList.hidden, false);
     assert.deepEqual(ids.menuFlatList.children.map(c => c.dataset.id), ['12', '11', '10']);
@@ -437,8 +438,12 @@ for (const rel of [
     const addressInput = makeElement({ id: 'alamat_pengiriman', value: '' });
     const namaInput = makeElement({ id: 'nama', value: '' });
     const telInput = makeElement({ id: 'telepon', value: '' });
+    let telValidity = '';
+    let reportValidityCalls = 0;
+    telInput.setCustomValidity = (msg) => { telValidity = String(msg || ''); };
     const rememberBox = makeElement({ id: 'rememberCustomerProfile', checked: false });
     const checkoutForm = makeElement({ id: 'checkoutForm' });
+    checkoutForm.reportValidity = () => { reportValidityCalls += 1; return telValidity === ''; };
     const checkoutSubmitBtn = makeElement({ id: 'checkoutSubmitBtn', textContent: 'Buat Pesanan', disabled: false });
     const storage = makeStorage({
         streetfood_customer_profile: JSON.stringify({
@@ -481,6 +486,19 @@ for (const rel of [
     assert.equal(addressInput.disabled, false);
 
     namaInput.value = 'Rani Baru';
+    telInput.value = '------';
+    telInput.dispatchEvent('input');
+    assert.notEqual(telValidity, '');
+    let invalidPhonePrevented = false;
+    checkoutForm.dispatchEvent('submit', { preventDefault() { invalidPhonePrevented = true; } });
+    assert.equal(invalidPhonePrevented, true);
+    assert.equal(reportValidityCalls, 1);
+    assert.equal(checkoutSubmitBtn.disabled, false);
+
+    telInput.value = '081299988877';
+    telInput.dispatchEvent('input');
+    assert.equal(telValidity, '');
+
     let prevented = false;
     checkoutForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
     assert.equal(prevented, false);
@@ -552,11 +570,15 @@ for (const rel of [
     const indexScript = extractScripts('public/index.php')[0];
     const card1 = makeElement({
         classes: ['store-card'],
-        dataset: { id: '1', order: '0', title: 'warung a', nama: 'warung a', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', hasNotice: '1', rating: '4.5', reviewCount: '12', minHarga: '10000' },
+        dataset: { id: '1', order: '0', title: 'warung a', nama: 'warung a', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', hasAvail: '1', hasNotice: '1', rating: '4.5', reviewCount: '12', minHarga: '10000' },
     });
     const card2 = makeElement({
         classes: ['store-card'],
-        dataset: { id: '2', order: '1', title: 'warung b', nama: 'warung b', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasNotice: '0', rating: '4.2', reviewCount: '3', minHarga: '15000' },
+        dataset: { id: '2', order: '1', title: 'warung b', nama: 'warung b', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.2', reviewCount: '3', minHarga: '15000' },
+    });
+    const card3 = makeElement({
+        classes: ['store-card'],
+        dataset: { id: '3', order: '2', title: 'warung c', nama: 'warung c', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasAvail: '0', hasNotice: '0', rating: '4.9', reviewCount: '1', minHarga: '20000' },
     });
     const favBtn1 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '1' } });
     const favBtn2 = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '2' } });
@@ -611,7 +633,7 @@ for (const rel of [
             getElementById: id => ids[id] || null,
             querySelector: () => null,
             querySelectorAll(sel) {
-                if (sel === '.store-card') return [card1, card2];
+                if (sel === '.store-card') return [card1, card2, card3];
                 if (sel === '.store-fav-btn[data-fav-id]') return [favBtn1, favBtn2];
                 if (sel === '.store-cart-pill[data-cart-store]') return [cartPill1, cartPill2];
                 if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit'], ids['chip-info']];
@@ -671,11 +693,11 @@ for (const rel of [
 
     sortEl.value = 'buka_dulu';
     ctx.applyFilters(false);
-    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '1']);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '3', '1']);
 
     sortEl.value = 'ulasan_desc';
     ctx.applyFilters(false);
-    assert.deepEqual(grid.children.map(c => c.dataset.id), ['1', '2']);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['1', '2', '3']);
 
     ctx.toggleFavoriteStore(2);
     assert.equal(ids.favCountBadge.textContent, '1');
@@ -694,14 +716,14 @@ for (const rel of [
 
     ctx.resetFilter();
     assert.equal(ids['chip-info'].classList.contains('active'), false);
-    assert.equal(ids.countVisible.textContent, 2);
+    assert.equal(ids.countVisible.textContent, 3);
 
     // rating_asc places unrated stores (0) after rated stores
     card1.dataset.rating = '0';
     sortEl.options.push({ value: 'rating_asc' });
     sortEl.value = 'rating_asc';
     ctx.applyFilters(false);
-    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '1']);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '3', '1']);
 }
 
 // 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite
@@ -916,8 +938,10 @@ for (const rel of [
     const clearBtn = makeElement({ id: 'clearRecentOrdersBtn' });
     const idInput = makeElement({ id: 'id_pesanan', value: '' });
     let phoneFocused = false;
+    let lookupPhoneValidity = '';
     const phoneInput = makeElement({ id: 'no_telepon', value: '' });
     phoneInput.focus = () => { phoneFocused = true; };
+    phoneInput.setCustomValidity = (msg) => { lookupPhoneValidity = String(msg || ''); };
     const toggleCancelBtn = makeElement({ id: 'toggleSelfCancelBtn', hidden: false });
     const closeCancelBtn = makeElement({ id: 'closeSelfCancelBtn' });
     const selfCancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
@@ -1001,6 +1025,13 @@ for (const rel of [
 
     assert.equal(box.hidden, false);
     assert.equal(phoneInput.value, '081277766655');
+    assert.equal(lookupPhoneValidity, '');
+    phoneInput.value = '---12';
+    phoneInput.dispatchEvent('input');
+    assert.notEqual(lookupPhoneValidity, '');
+    phoneInput.value = '081277766655';
+    phoneInput.dispatchEvent('input');
+    assert.equal(lookupPhoneValidity, '');
     assert.equal(list.children.length, 2);
     assert.equal(list.children[0].dataset.orderId, '99');
     assert.equal(list.children[1].dataset.orderId, '42');

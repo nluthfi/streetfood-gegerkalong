@@ -861,10 +861,12 @@ try {
             && str_contains($ownerDashRes['body'], 'Pembayaran &amp; Saluran Pesanan (Bulan Ini)')
             && str_contains($ownerDashRes['body'], 'admin/pesanan/pesanan.php?status=aktif')
             && str_contains($ownerDashRes['body'], 'Pesanan Aktif (')
+            && str_contains($ownerDashRes['body'], 'order-items-preview')
+            && str_contains($ownerDashRes['body'], e((string) $menuRow['nama_menu']))
             && str_contains($ownerDashRes['body'], 'export_csv.php?mode=mitra')
             && (!$mitraRow || str_contains($ownerDashRes['body'], 'public/kurir.php?token='))
             && str_contains($ownerDashRes['body'], 'name="return_to" value="dashboard"'),
-        'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, Rekap Mitra CSV, courier quick-link, and dashboard quick order actions'
+        'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, recent order item preview, Rekap Mitra CSV, courier quick-link, and dashboard quick order actions'
     );
 
     $ownerStorePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $ownerJar);
@@ -1309,9 +1311,11 @@ try {
                 && str_contains($courierGet['body'], 'data-refresh-url="kurir.php?token=' . $courierToken . '"')
                 && (!empty($menuRow['lokasi']) ? str_contains($courierGet['body'], 'copyCourierStoreAddressBtn') : true)
                 && str_contains($courierGet['body'], 'https://wa.me/6281234567890')
+                && str_contains($courierGet['body'], rawurlencode('sedang dalam perjalanan'))
+                && str_contains($courierGet['body'], rawurlencode('Alamat antar'))
                 && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
                 && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
-            'kurir.php renders order details, completion button, auto-refresh bar, store address copy, refresh link, WhatsApp link, Maps link, and copy address button'
+            'kurir.php renders order details, completion button, auto-refresh bar, store address copy, refresh link, status-aware WhatsApp link, Maps link, and copy address button'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -1607,8 +1611,10 @@ try {
     e2e_true(
         $ownerStar5Reviews['status'] === 200
             && str_contains($ownerStar5Reviews['body'], 'class="review-dist-item active" aria-current="true"')
-            && str_contains($ownerStar5Reviews['body'], 'href="ulasan.php" class="review-dist-item active"'),
-        'admin/ulasan/ulasan.php highlights active star bar and links it to reset filter'
+            && str_contains($ownerStar5Reviews['body'], 'href="ulasan.php" class="review-dist-item active"')
+            && (str_contains($ownerStar5Reviews['body'], 'review-dist-item is-empty" aria-disabled="true"')
+                || substr_count($ownerStar5Reviews['body'], 'class="review-dist-item') === 5),
+        'admin/ulasan/ulasan.php highlights active star bar, links it to reset filter, and mutes empty star bars'
     );
 
     $adminDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
