@@ -256,8 +256,18 @@ try {
 
     $sameSessionTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $customerJar);
     e2e_true(
-        $sameSessionTrack['status'] === 200 && str_contains($sameSessionTrack['body'], 'Pelanggan E2E'),
-        'customer session loads cek_pesanan?id= without re-entering phone'
+        $sameSessionTrack['status'] === 200
+            && str_contains($sameSessionTrack['body'], 'Pelanggan E2E')
+            && !preg_match('/id="no_telepon"[^>]*\bautofocus\b/', $sameSessionTrack['body']),
+        'customer session loads cek_pesanan?id= without re-entering phone or autofocus jump'
+    );
+
+    $storefrontMenuSold = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
+    e2e_true(
+        $storefrontMenuSold['status'] === 200
+            && str_contains($storefrontMenuSold['body'], 'menu-sold-badge')
+            && str_contains($storefrontMenuSold['body'], 'terjual'),
+        'public/page_menu.php displays sold portion counts on menu cards'
     );
 
     $catalogWithOrder = http_request($baseUrl . '/public/index.php', null, $customerJar);
@@ -276,8 +286,10 @@ try {
 
     $anonPrefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
     e2e_true(
-        $anonPrefillTrack['status'] === 200 && !str_contains($anonPrefillTrack['body'], 'Pelanggan E2E'),
-        'cek_pesanan does not expose order details without session ownership or phone match'
+        $anonPrefillTrack['status'] === 200
+            && !str_contains($anonPrefillTrack['body'], 'Pelanggan E2E')
+            && preg_match('/id="no_telepon"[^>]*\bautofocus\b/', $anonPrefillTrack['body']) === 1,
+        'cek_pesanan does not expose order details without session ownership or phone match and autofocuses phone input'
     );
 
     $sessionListTrack = http_request($baseUrl . '/public/cek_pesanan.php', null, $customerJar);
@@ -1557,10 +1569,11 @@ try {
             && str_contains($ownerReviewsPage['body'], $revHighMarker)
             && str_contains($ownerReviewsPage['body'], 'Pesanan Toko')
             && str_contains($ownerReviewsPage['body'], 'export=csv')
+            && !str_contains($ownerReviewsPage['body'], '<th>Toko</th>')
             && (!$otherStoreRow || !str_contains($ownerReviewsPage['body'], $otherRevMarker))
             && !str_contains($ownerReviewsPage['body'], 'hapus_ulasan.php')
             && strpos($ownerReviewsPage['body'], $revLowMarker) < strpos($ownerReviewsPage['body'], $revHighMarker),
-        'store owner views own sorted reviews with store orders link and without delete controls or other-store reviews'
+        'store owner views own sorted reviews without Toko column or delete controls or other-store reviews'
     );
 
     $ownerDashReviews = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
@@ -1667,8 +1680,10 @@ try {
         $adminJar
     );
     e2e_true(
-        $adminReviewsPage['status'] === 200 && str_contains($adminReviewsPage['body'], $revLowMarker),
-        'super-admin filters reviews by low rating, store, keyword, and sort'
+        $adminReviewsPage['status'] === 200
+            && str_contains($adminReviewsPage['body'], '<th>Toko</th>')
+            && str_contains($adminReviewsPage['body'], $revLowMarker),
+        'super-admin filters reviews by low rating, store, keyword, and sort with Toko column visible'
     );
     $adminReviewCsrf = extract_csrf($adminReviewsPage['body'], 'admin/ulasan/ulasan.php');
     $adminDelReview = http_request(
@@ -1846,8 +1861,9 @@ try {
             && str_contains($pesananTogglePills['body'], 'is-active-preset')
             && str_contains($pesananTogglePills['body'], 'aria-current="true"')
             && str_contains($pesananTogglePills['body'], 'Menu teratas:')
-            && str_contains($pesananTogglePills['body'], 'mitra=direct&amp;q='),
-        'admin/pesanan/pesanan.php renders active toggle summary pills and clickable top-menu filter links'
+            && str_contains($pesananTogglePills['body'], 'mitra=direct&amp;q=')
+            && !str_contains($pesananTogglePills['body'], 'name="bulk_status" value="dikirim"'),
+        'admin/pesanan/pesanan.php renders active toggle summary pills, clickable top-menu filter links, and hides Tandai Dikirim for mitra=direct'
     );
 
     $bayarPage = http_request($baseUrl . '/admin/bayar/bayar.php', null, $adminJar);
