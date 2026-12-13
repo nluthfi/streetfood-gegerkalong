@@ -368,6 +368,39 @@ try {
             && in_array('idx_pesanan_tanggal', $indexNames, true),
         'pesanan table has composite status and date indexes'
     );
+
+    // 9. Verify sync_store_rating() updates toko.rating accurately on insert and delete
+    $tmpStoreIns = $db->prepare(
+        "INSERT INTO toko (nama_toko, foto_outlet, lokasi, status_halal, no_telepon, rating)
+         VALUES ('Toko Rating Uji', '', 'Jl. Gegerkalong', 'tersertifikasi', '081234567890', NULL)"
+    );
+    $tmpStoreIns->execute();
+    $tmpStoreId = (int) $db->insert_id;
+
+    $revIns = $db->prepare('INSERT INTO review (id_toko, nama_pengulas, rating, komentar) VALUES (?, ?, ?, ?)');
+    $revAuthor = 'Penguji';
+    $revText = 'Enak';
+    $r5 = 5;
+    $r4 = 4;
+    $revIns->bind_param('isis', $tmpStoreId, $revAuthor, $r5, $revText);
+    $revIns->execute();
+    $revIns->bind_param('isis', $tmpStoreId, $revAuthor, $r4, $revText);
+    $revIns->execute();
+    sync_store_rating($db, $tmpStoreId);
+
+    $ratingRead = $db->prepare('SELECT rating FROM toko WHERE id_toko = ?');
+    $ratingRead->bind_param('i', $tmpStoreId);
+    $ratingRead->execute();
+    $ratingVal = $ratingRead->get_result()->fetch_assoc()['rating'] ?? null;
+    db_check_true((string) $ratingVal === '4.50', 'sync_store_rating computes rounded average rating');
+
+    $delTmpRevs = $db->prepare('DELETE FROM review WHERE id_toko = ?');
+    $delTmpRevs->bind_param('i', $tmpStoreId);
+    $delTmpRevs->execute();
+    sync_store_rating($db, $tmpStoreId);
+    $ratingRead->execute();
+    $clearedRating = $ratingRead->get_result()->fetch_assoc()['rating'] ?? null;
+    db_check_true($clearedRating === null, 'sync_store_rating resets rating to NULL when no reviews remain');
 } finally {
     if ($inTransaction) {
         $db->rollback();

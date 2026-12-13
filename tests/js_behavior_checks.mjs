@@ -308,8 +308,9 @@ for (const rel of [
     ctx.clearCart();
     assert.equal(ctx.window.location.hash, '');
 
-    // Cross-tab storage sync on page_menu.php updates cart controls & drawer and ignores unrelated keys
+    // Cross-tab storage sync & same-tab pageshow (bfcache) sync on page_menu.php
     assert.equal((winListeners.storage || []).length, 1);
+    assert.equal((winListeners.pageshow || []).length, 2);
     storage.setItem('streetfood_cart_toko_2', JSON.stringify({
         11: { nama: 'Baso', harga: 15000, qty: 2 },
     }));
@@ -320,7 +321,7 @@ for (const rel of [
     assert.equal(item2.classList.contains('in-cart'), true);
     assert.match(ids.checkoutButton.innerHTML, /Checkout · Rp\s*36\.000/);
     storage.removeItem('streetfood_cart_toko_2');
-    winListeners.storage[0]({ key: 'streetfood_cart_toko_2' });
+    winListeners.pageshow.forEach(fn => fn());
     assert.equal(ids.cartCount.textContent, 0);
     assert.equal(item2.classList.contains('in-cart'), false);
 
@@ -634,6 +635,40 @@ for (const rel of [
     assert.equal(ctx.isTokoOpen('08:00:00', '21:00:00', true), false);
     assert.equal(ctx.isTokoOpen(null, '21:00:00', false), null);
 
+    // Midnight hour '24' from Intl must normalize to 0 (00:xx) instead of 1440+
+    const midnightIds = {
+        searchInput: makeElement({ id: 'searchInput', value: '' }),
+        sortSelect: makeElement({ id: 'sortSelect', value: '' }),
+        storesGrid: makeElement({ id: 'storesGrid' }),
+        countVisible: makeElement({ id: 'countVisible' }),
+        emptyState: makeElement({ id: 'emptyState' }),
+        filterDot: makeElement({ id: 'filterDot' }),
+        btnFilter: makeElement({ id: 'btnFilter' }),
+        'chip-all': makeElement({ id: 'chip-all' }),
+    };
+    const midnightCtx = {
+        Intl: {
+            DateTimeFormat: class {
+                formatToParts() {
+                    return [{ type: 'hour', value: '24' }, { type: 'minute', value: '05' }];
+                }
+            },
+        },
+        Date,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        localStorage: makeStorage(),
+        window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+        document: { getElementById: id => midnightIds[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
+    };
+    vm.runInNewContext(indexScript, midnightCtx);
+    assert.equal(midnightCtx.nowMin(), 5);
+    assert.equal(midnightCtx.isTokoOpen('00:00:00', '02:00:00', false), true);
+    const indexPhpHtml = fs.readFileSync(path.join(rootDir, 'public/index.php'), 'utf8');
+    assert.match(indexPhpHtml, /mitra-badge[\s\S]*onerror="this\.style\.display='none'"/);
+
     sortEl.value = 'buka_dulu';
     ctx.applyFilters(false);
     assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '1']);
@@ -752,6 +787,14 @@ for (const rel of [
     assert.match(courierWaLink.href, /^https:\/\/wa\.me\/\?text=.*https%3A%2F%2Fstreetfood\.example%2Fpublic%2Fkurir\.php/);
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
     assert.equal(intervals.length, 1);
+
+    // Changing modal/table form field marks dirty and pauses auto-refresh even after modal closes
+    reasonInput.dispatchEvent('input');
+    assert.match(refreshText.textContent, /perubahan belum disimpan/);
+    refreshBtn.dispatchEvent('click');
+    assert.equal(refreshBtn.textContent, 'Lanjutkan');
+    refreshBtn.dispatchEvent('click');
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
 
     // Selecting bulk order checkboxes updates count/buttons and pauses auto-refresh
     bulkOrderBox1.checked = true;
@@ -1507,6 +1550,32 @@ for (const rel of [
     await reasonInput.dispatchEvent('input');
     assert.equal(chipA.classList.contains('is-selected'), false);
     assert.equal(chipA.getAttribute('aria-pressed'), 'false');
+
+    // Session-box order IDs are excluded from localStorage recentOrdersBox to avoid duplicate chips
+    const dedupBox = makeElement({ id: 'recentOrdersBox', hidden: true });
+    const dedupList = makeElement({ id: 'recentOrdersList' });
+    const dedupStorage = makeStorage({
+        streetfood_recent_orders: JSON.stringify([
+            { id: 99, toko: 'Toko Sesi', total: 20000 },
+            { id: 88, toko: 'Toko Lama', total: 15000 },
+        ]),
+    });
+    const sessionChip99 = makeElement({ dataset: { sessionOrderId: '99' } });
+    const dedupCtx = vm.createContext({
+        localStorage: dedupStorage,
+        setTimeout,
+        clearTimeout,
+        window: { addEventListener() {}, location: { href: '' } },
+        document: {
+            getElementById: id => ({ recentOrdersBox: dedupBox, recentOrdersList: dedupList }[id] || null),
+            querySelectorAll: sel => (sel === '[data-session-order-id]' ? [sessionChip99] : []),
+            createElement: () => makeElement(),
+        },
+    });
+    vm.runInNewContext(cekScript, dedupCtx);
+    assert.equal(dedupBox.hidden, false);
+    assert.equal(dedupList.children.length, 1);
+    assert.equal(dedupList.children[0].dataset.orderId, '88');
 }
 
 console.log('All JS behavior checks passed.');

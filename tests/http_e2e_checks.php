@@ -1674,6 +1674,25 @@ try {
     );
     e2e_true($ownerDelReview['status'] === 403, 'store owner is blocked from deleting customer reviews');
 
+    $checkoutTelCheck = http_request($baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode(json_encode([$menuId => ['qty' => 1]])), null, $customerJar);
+    e2e_true(
+        $checkoutTelCheck['status'] === 200 && str_contains($checkoutTelCheck['body'], 'id="telepon" name="telepon" type="tel"'),
+        'public/checkout.php renders type="tel" on customer phone input'
+    );
+
+    $ratingStoreRes = $db->prepare('SELECT ROUND(AVG(rating), 2) AS avg_r FROM review WHERE id_toko = ?');
+    $ratingStoreRes->bind_param('i', $storeId);
+    $ratingStoreRes->execute();
+    $expectedAvgAfterInsert = $ratingStoreRes->get_result()->fetch_assoc()['avg_r'] ?? null;
+    $tokoRatingRow = $db->prepare('SELECT rating FROM toko WHERE id_toko = ?');
+    $tokoRatingRow->bind_param('i', $storeId);
+    $tokoRatingRow->execute();
+    $actualStoreRating = $tokoRatingRow->get_result()->fetch_assoc()['rating'] ?? null;
+    e2e_true(
+        (string) $actualStoreRating === (string) $expectedAvgAfterInsert,
+        'submit_review.php keeps toko.rating synchronized with review average'
+    );
+
     $adminReviewsPage = http_request(
         $baseUrl . '/admin/ulasan/ulasan.php?rating=low&toko=' . $storeId . '&sort=rating_asc&q=' . rawurlencode('E2E'),
         null,
@@ -1704,6 +1723,14 @@ try {
             && str_contains($adminDelReview['location'], 'rating=low')
             && str_contains($adminDelReview['location'], 'sort=rating_asc'),
         'super-admin deletes review and preserves rating=low and active sort in redirect'
+    );
+    $ratingStoreRes->execute();
+    $expectedAvgAfterDelete = $ratingStoreRes->get_result()->fetch_assoc()['avg_r'] ?? null;
+    $tokoRatingRow->execute();
+    $actualRatingAfterDelete = $tokoRatingRow->get_result()->fetch_assoc()['rating'] ?? null;
+    e2e_true(
+        (string) $actualRatingAfterDelete === (string) $expectedAvgAfterDelete,
+        'hapus_ulasan.php recalculates toko.rating after deleting a review'
     );
 
     // 4. Admin password reset + live is_active = 0 eviction of active session + user filters
@@ -2019,6 +2046,9 @@ try {
             $delRev->bind_param('i', $rid);
             $delRev->execute();
         }
+    }
+    if ($createdReviewIds && $testedStoreId > 0) {
+        sync_store_rating($db, $testedStoreId);
     }
     foreach ([$ownerUserId, $adminUserId] as $uid) {
         if ($uid > 0) {
