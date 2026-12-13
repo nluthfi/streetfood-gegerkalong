@@ -626,7 +626,13 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             </button>
             <?php endif; ?>
             <?php if (!$showAllReviews && $totalReviews > count($reviews)):
-                $allReviewsArgs = array_merge($_GET, ['id_toko' => $id_toko, 'reviews' => 'all']);
+                $allReviewsArgs = ['id_toko' => $id_toko, 'reviews' => 'all'];
+                if ($search_menu !== '') $allReviewsArgs['search_menu'] = $search_menu;
+                if ($filter_rasa !== '') $allReviewsArgs['rasa'] = $filter_rasa;
+                if ($filter_kat > 0) $allReviewsArgs['kategori'] = $filter_kat;
+                if ($filter_terlaris) $allReviewsArgs['terlaris'] = '1';
+                if ($filter_tersedia) $allReviewsArgs['tersedia'] = '1';
+                if ($sort_menu !== '') $allReviewsArgs['sort'] = $sort_menu;
             ?>
             <div class="reviews-older-note">
                 Menampilkan <?= number_format(count($reviews)) ?> ulasan terbaru dari <?= number_format($totalReviews) ?> ulasan ·
@@ -1051,7 +1057,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         }
 
         if (katNav) {
-            katNav.hidden = menuState.sort !== '' || matching.length === 0;
+            katNav.hidden = matching.length === 0 && menuState.kat === 0;
             document.querySelectorAll('.kat-nav-item').forEach(btn => {
                 const kId = parseInt(btn.dataset.kat || '0', 10);
                 btn.classList.toggle('active', kId === menuState.kat);
@@ -1109,7 +1115,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     function selectKategori(katId) {
         menuState.kat = katId;
         applyMenuFilters();
-        if (katId > 0) {
+        if (katId > 0 && menuState.sort === '') {
             const el = document.getElementById('kat-' + katId);
             if (el && !el.hidden) {
                 el.scrollIntoView({ behavior: 'smooth', block: 'start' });
