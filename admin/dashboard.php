@@ -339,6 +339,14 @@ include '../app/views/layout/sidebar.php';
         </div>
     </section>
 
+    <div class="track-auto-refresh admin-auto-refresh mt-3 mb-3" id="dashboardAutoRefreshBar" role="status">
+        <span>
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            <span id="dashboardAutoRefreshText">Memperbarui ringkasan &amp; pesanan otomatis dalam 30 dtk</span>
+        </span>
+        <button type="button" id="toggleDashboardRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+    </div>
+
     <div class="dashboard-stats">
         <a href="<?= app_url('admin/pesanan/pesanan.php?status=baru') ?>" class="dashboard-card dashboard-card-link<?= (int) $orderStats['pesanan_baru'] > 0 ? ' dashboard-card-highlight' : '' ?>">
             <div>
@@ -1037,5 +1045,70 @@ include '../app/views/layout/sidebar.php';
         </div>
     </section>
 </main>
+
+<script>
+(() => {
+    const refreshBar = document.getElementById('dashboardAutoRefreshBar');
+    const refreshText = document.getElementById('dashboardAutoRefreshText');
+    const refreshBtn = document.getElementById('toggleDashboardRefreshBtn');
+    if (!refreshBar || !refreshText || !refreshBtn) return;
+
+    const PAUSE_KEY = 'streetfood_dashboard_autorefresh_paused';
+    let secondsLeft = 30;
+    let userPaused = false;
+    let isDirty = false;
+
+    try {
+        userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
+    } catch (_) {}
+
+    const renderRefreshState = () => {
+        if (userPaused) {
+            refreshText.textContent = 'Auto-refresh dijeda';
+            refreshBtn.textContent = 'Lanjutkan';
+        } else if (isDirty) {
+            refreshText.textContent = 'Auto-refresh dijeda karena perubahan jam/info toko belum disimpan';
+            refreshBtn.textContent = 'Jeda';
+        } else {
+            refreshText.textContent = `Memperbarui ringkasan & pesanan otomatis dalam ${secondsLeft} dtk`;
+            refreshBtn.textContent = 'Jeda';
+        }
+    };
+
+    document.querySelectorAll('.dashboard-hours-form input').forEach((field) => {
+        const markDirty = () => {
+            isDirty = true;
+            renderRefreshState();
+        };
+        field.addEventListener('change', markDirty);
+        field.addEventListener('input', markDirty);
+    });
+
+    refreshBtn.addEventListener('click', () => {
+        userPaused = !userPaused;
+        if (!userPaused) {
+            isDirty = false;
+            secondsLeft = 30;
+        }
+        try {
+            if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
+            else sessionStorage.removeItem(PAUSE_KEY);
+        } catch (_) {}
+        renderRefreshState();
+    });
+
+    setInterval(() => {
+        if (userPaused || isDirty) return;
+        secondsLeft = Math.max(0, secondsLeft - 1);
+        if (secondsLeft === 0) {
+            window.location.reload();
+            return;
+        }
+        renderRefreshState();
+    }, 1000);
+
+    renderRefreshState();
+})();
+</script>
 
 <?php include '../app/views/layout/footer.php'; ?>
