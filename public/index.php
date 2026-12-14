@@ -307,11 +307,9 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                     <?php endif; ?>
                     <?php if ($mitras): ?>
                     <div class="mitra-row">
-                        <?php foreach ($mitras as $m):
-                            $mlogo = public_asset_url($m['logo'] ?? '', 'logo');
-                        ?>
+                        <?php foreach ($mitras as $m): ?>
                         <span class="mitra-badge">
-                            <?php if ($mlogo): ?><img src="<?= htmlspecialchars($mlogo) ?>" alt="" onerror="this.style.display='none'"><?php endif; ?>
+                            <?= public_badge_icon_html($m['logo'] ?? null, 'fa-motorcycle') ?>
                             <?= htmlspecialchars($m['nama_mitra']) ?>
                         </span>
                         <?php endforeach; ?>

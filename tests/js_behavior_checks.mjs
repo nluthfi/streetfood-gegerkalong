@@ -691,7 +691,7 @@ for (const rel of [
     assert.equal(midnightCtx.nowMin(), 5);
     assert.equal(midnightCtx.isTokoOpen('00:00:00', '02:00:00', false), true);
     const indexPhpHtml = fs.readFileSync(path.join(rootDir, 'public/index.php'), 'utf8');
-    assert.match(indexPhpHtml, /mitra-badge[\s\S]*onerror="this\.style\.display='none'"/);
+    assert.match(indexPhpHtml, /mitra-badge[\s\S]*public_badge_icon_html\(/);
 
     sortEl.value = 'buka_dulu';
     ctx.applyFilters(false);

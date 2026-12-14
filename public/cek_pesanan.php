@@ -629,7 +629,8 @@ $statusMeta = [
                 btn.addEventListener('click', () => {
                     if (idInput) idInput.value = String(item.id);
                     const form = idInput && typeof idInput.closest === 'function' ? idInput.closest('form') : null;
-                    if (phoneInput && phoneInput.value.trim().length >= 6 && form) {
+                    const phoneDigits = phoneInput ? phoneInput.value.replace(/\D/g, '') : '';
+                    if (phoneDigits.length >= 6 && form) {
                         if (typeof form.requestSubmit === 'function') {
                             form.requestSubmit();
                         } else if (typeof form.submit === 'function') {
