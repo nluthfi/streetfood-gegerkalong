@@ -241,7 +241,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             <article class="store-card" data-id="<?= (int) $row['id_toko'] ?>"
                 data-order="<?= $idx ?>"
                 data-title="<?= e(mb_strtolower($row['nama_toko'], 'UTF-8')) ?>"
-                data-nama="<?= e(mb_strtolower($row['nama_toko'].' '.($row['lokasi']??'').' '.($row['menu_search_text']??''), 'UTF-8')) ?>"
+                data-nama="<?= e(mb_strtolower($row['nama_toko'].' '.($row['lokasi']??'').' '.($row['catatan_toko']??'').' '.($row['menu_search_text']??''), 'UTF-8')) ?>"
                 data-halal="<?= e($row['status_halal']??'') ?>"
                 data-jam-buka="<?= e($row['jam_buka']??'') ?>"
                 data-jam-tutup="<?= e($row['jam_tutup']??'') ?>"

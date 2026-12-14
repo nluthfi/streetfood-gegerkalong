@@ -99,10 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     if ($upd->affected_rows === 1) {
                         $successNotice = 'Pesanan #' . $orderId . ' berhasil dibatalkan.';
-                        $found = $loadOrderById($orderId) ?: $found;
                     } else {
                         $error = 'Pesanan tidak dapat dibatalkan karena statusnya sudah berubah.';
                     }
+                    $found = $loadOrderById($orderId) ?: $found;
                 }
 
                 $order = $found;

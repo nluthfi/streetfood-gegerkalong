@@ -78,7 +78,7 @@ $menu_sql = "SELECT m.*, k.kategori_makanan,
     LEFT JOIN rasa r ON r.id_rasa = mr.id_rasa
     WHERE m.id_toko = ?
     GROUP BY m.id_menu
-    ORDER BY m.id_kategori ASC, m.id_menu ASC";
+    ORDER BY m.id_kategori ASC, m.is_available DESC, m.id_menu ASC";
 
 $stmt_m = $koneksi->prepare($menu_sql);
 $stmt_m->bind_param('i', $id_toko);
