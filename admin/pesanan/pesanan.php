@@ -278,10 +278,40 @@ include '../../app/views/layout/sidebar.php';
                 }
             }
         }
+        $printMetaParts = [
+            'Periode: ' . $printPeriod,
+            'Status: ' . $printStatusText,
+        ];
+        if ($mitraFilter === 'direct') {
+            $printMetaParts[] = 'Pengiriman: Ambil Langsung';
+        } elseif ($mitraFilter === 'courier') {
+            $printMetaParts[] = 'Pengiriman: Mitra Kurir';
+        } elseif ($mitraFilter !== '') {
+            foreach ($allMitra as $mOpt) {
+                if ((int) $mOpt['id_mitra'] === (int) $mitraFilter) {
+                    $printMetaParts[] = 'Kurir: ' . (string) $mOpt['nama_mitra'];
+                    break;
+                }
+            }
+        }
+        if ($bayarFilter === 'none') {
+            $printMetaParts[] = 'Pembayaran: Tanpa Metode';
+        } elseif ($bayarFilter !== '') {
+            foreach ($allBayar as $bOpt) {
+                if ((int) $bOpt['id_metode'] === (int) $bayarFilter) {
+                    $printMetaParts[] = 'Pembayaran: ' . (string) $bOpt['metode_pembayaran'];
+                    break;
+                }
+            }
+        }
+        if ($keyword !== '') {
+            $printMetaParts[] = 'Kata kunci: ' . $keyword;
+        }
+        $printMetaParts[] = 'Dicetak: ' . date('d M Y, H:i') . ' WIB';
         ?>
         <div class="orders-print-header" aria-hidden="true">
             <strong>Rekap Kasir &amp; Pesanan – <?= e($printScopeTitle) ?></strong>
-            <span>Periode: <?= e($printPeriod) ?> · Status: <?= e($printStatusText) ?> · Dicetak: <?= e(date('d M Y, H:i')) ?> WIB</span>
+            <span><?= e(implode(' · ', $printMetaParts)) ?></span>
         </div>
 
         <div class="track-auto-refresh admin-auto-refresh mb-3" id="ordersAutoRefreshBar" role="status">
@@ -540,36 +570,7 @@ include '../../app/views/layout/sidebar.php';
                                 <a href="<?= e('pesanan.php?' . http_build_query(array_merge($activeQuery, ['toko' => (int) $order['id_toko']]))) ?>" class="review-store-link" title="Filter pesanan toko ini"><?= e($order['nama_toko']) ?></a>
                             </td>
                             <?php endif; ?>
-                            <td>
-                                <?= e($order['nama_pemesan']) ?><br>
-                                <?php $rowTelUrl = tel_url($order['no_telepon'] ?? null); ?>
-                                <?php if ($rowTelUrl !== null): ?>
-                                <small><a href="<?= e($rowTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
-                                <?php else: ?>
-                                <small class="text-muted"><?= e($order['no_telepon']) ?></small>
-                                <?php endif; ?>
-                                <?php if ($customerWaUrl !== null): ?>
-                                <a href="<?= e($customerWaUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link" title="Kirim pembaruan status ke WhatsApp pelanggan" aria-label="Chat WhatsApp <?= e($order['nama_pemesan']) ?>">
-                                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA
-                                </a>
-                                <?php endif; ?>
-                                <?php if (!empty($order['alamat_pengiriman'])):
-                                    $rowMapsUrl = google_maps_search_url($order['alamat_pengiriman']);
-                                ?>
-                                <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
-                                <?php if ($rowMapsUrl !== null): ?>
-                                <a href="<?= e($rowMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">Maps</a>
-                                <?php endif; ?>
-                                <?php endif; ?>
-                                <?php $orderNote = trim((string) ($order['catatan'] ?? '')); ?>
-                                <?php if ($orderNote !== ''):
-                                    $shortNote = mb_strlen($orderNote, 'UTF-8') > 60
-                                        ? mb_substr($orderNote, 0, 57, 'UTF-8') . '…'
-                                        : $orderNote;
-                                ?>
-                                <br><small class="order-note-preview" title="<?= e($orderNote) ?>"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> <?= e($shortNote) ?></small>
-                                <?php endif; ?>
-                            </td>
+                            <td><?php render_order_customer_summary($order, $customerWaUrl); ?></td>
                             <td>
                                 <div><?= number_format($itemCount) ?> item</div>
                                 <?php $itemPreview = format_order_items_preview($details); ?>
@@ -604,15 +605,7 @@ include '../../app/views/layout/sidebar.php';
                                         <span class="order-status-badge order-status-<?= e($order['status']) ?>">
                                             <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
                                         </span>
-                                        <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)):
-                                            $orderTs = strtotime((string) $order['tanggal_pesanan']);
-                                            if ($orderTs !== false && $orderTs <= time()):
-                                                $elapsedMin = (int) floor((time() - $orderTs) / 60);
-                                        ?>
-                                        <small class="order-wait-badge<?= ($order['status'] === 'baru' && $elapsedMin >= 15) ? ' is-overdue' : '' ?>" title="Durasi sejak pesanan masuk">
-                                            <?= e(format_duration_minutes($elapsedMin)) ?> lalu
-                                        </small>
-                                        <?php endif; endif; ?>
+                                        <?= order_wait_badge_html($order) ?>
                                     </div>
                                     <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
                                     <small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small>

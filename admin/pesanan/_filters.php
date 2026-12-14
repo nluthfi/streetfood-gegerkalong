@@ -384,3 +384,59 @@ function fetch_store_performance_summary(mysqli $db, array $filters): array
             ORDER BY total_revenue DESC, total_orders DESC, t.nama_toko ASC";
     return run_order_summary_query($db, $sql, $filters);
 }
+
+/**
+ * Returns HTML for the wait-time badge on active orders, or empty string for terminal statuses.
+ */
+function order_wait_badge_html(array $order): string
+{
+    $status = (string) ($order['status'] ?? '');
+    if (!in_array($status, ['baru', 'diproses', 'dikirim'], true)) {
+        return '';
+    }
+    $orderTs = strtotime((string) ($order['tanggal_pesanan'] ?? ''));
+    if ($orderTs === false || $orderTs > time()) {
+        return '';
+    }
+    $elapsedMin = (int) floor((time() - $orderTs) / 60);
+    $overdueClass = ($status === 'baru' && $elapsedMin >= 15) ? ' is-overdue' : '';
+    return '<small class="order-wait-badge' . $overdueClass . '" title="Durasi sejak pesanan masuk">'
+        . e(format_duration_minutes($elapsedMin)) . ' lalu</small>';
+}
+
+/**
+ * Renders customer name, phone/WA links, delivery address/Maps, and truncated note preview for admin order tables.
+ */
+function render_order_customer_summary(array $order, ?string $waUrl): void
+{
+    $customerName = (string) ($order['nama_pemesan'] ?? '');
+    $phone = (string) ($order['no_telepon'] ?? '');
+    $telHref = tel_url($phone !== '' ? $phone : null);
+    echo e($customerName) . '<br>';
+    if ($telHref !== null) {
+        echo '<small><a href="' . e($telHref) . '" class="review-store-link">' . e($phone) . '</a></small>';
+    } else {
+        echo '<small class="text-muted">' . e($phone) . '</small>';
+    }
+    if ($waUrl !== null) {
+        echo "\n" . '<a href="' . e($waUrl) . '" target="_blank" rel="noopener" class="hero-wa-link"'
+            . ' title="Kirim pembaruan status ke WhatsApp pelanggan" aria-label="Chat WhatsApp ' . e($customerName) . '">'
+            . '<i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA</a>';
+    }
+    $address = (string) ($order['alamat_pengiriman'] ?? '');
+    if ($address !== '') {
+        $mapsUrl = google_maps_search_url($address);
+        echo '<br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ' . e($address) . '</small>';
+        if ($mapsUrl !== null) {
+            echo "\n" . '<a href="' . e($mapsUrl) . '" target="_blank" rel="noopener" class="courier-map-link ms-1">Maps</a>';
+        }
+    }
+    $note = trim((string) ($order['catatan'] ?? ''));
+    if ($note !== '') {
+        $shortNote = mb_strlen($note, 'UTF-8') > 60
+            ? mb_substr($note, 0, 57, 'UTF-8') . '…'
+            : $note;
+        echo '<br><small class="order-note-preview" title="' . e($note) . '">'
+            . '<i class="fa-regular fa-note-sticky" aria-hidden="true"></i> ' . e($shortNote) . '</small>';
+    }
+}

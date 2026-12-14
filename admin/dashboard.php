@@ -550,7 +550,6 @@ include '../app/views/layout/sidebar.php';
                         $oid = (int) $order['id_pesanan'];
                         $meta = $statusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru'];
                         $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . $oid]));
-                        $recentTelUrl = tel_url($order['no_telepon'] ?? null);
                         $recentDetails = $recentDetailsByOrder[$oid] ?? [];
                         $recentItemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $recentDetails));
                         $recentItemPreview = format_order_items_preview($recentDetails);
@@ -558,45 +557,17 @@ include '../app/views/layout/sidebar.php';
                             $order['no_telepon'] ?? null,
                             format_order_whatsapp_message($order, $recentDetails, false)
                         );
-                        $recentMapsUrl = !empty($order['alamat_pengiriman'])
-                            ? google_maps_search_url($order['alamat_pengiriman'])
-                            : null;
-                        $recentNote = trim((string) ($order['catatan'] ?? ''));
                         $recentPayText = trim((string) ($order['metode_pembayaran'] ?? ''));
                         $recentCourierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
                         $recentMetaLine = $recentPayText !== '' ? ($recentPayText . ' · ' . $recentCourierText) : $recentCourierText;
+                        $recentWaitBadge = order_wait_badge_html($order);
                     ?>
                     <tr>
                         <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= $oid ?></a></td>
                         <?php if ($storeScopeId === null): ?>
                         <td><a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['toko' => (int) $order['id_toko']]))) ?>" class="review-store-link"><?= e($order['nama_toko']) ?></a></td>
                         <?php endif; ?>
-                        <td>
-                            <?= e($order['nama_pemesan']) ?><br>
-                            <?php if ($recentTelUrl !== null): ?>
-                            <small><a href="<?= e($recentTelUrl) ?>" class="review-store-link"><?= e($order['no_telepon']) ?></a></small>
-                            <?php else: ?>
-                            <small class="text-muted"><?= e($order['no_telepon']) ?></small>
-                            <?php endif; ?>
-                            <?php if ($recentWaUrl !== null): ?>
-                            <a href="<?= e($recentWaUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link" title="Kirim pembaruan ke WhatsApp pelanggan" aria-label="Chat WhatsApp <?= e($order['nama_pemesan']) ?>">
-                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA
-                            </a>
-                            <?php endif; ?>
-                            <?php if (!empty($order['alamat_pengiriman'])): ?>
-                            <br><small class="text-muted"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= e($order['alamat_pengiriman']) ?></small>
-                            <?php if ($recentMapsUrl !== null): ?>
-                            <a href="<?= e($recentMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">Maps</a>
-                            <?php endif; ?>
-                            <?php endif; ?>
-                            <?php if ($recentNote !== ''):
-                                $shortRecentNote = mb_strlen($recentNote, 'UTF-8') > 60
-                                    ? mb_substr($recentNote, 0, 57, 'UTF-8') . '…'
-                                    : $recentNote;
-                            ?>
-                            <br><small class="order-note-preview" title="<?= e($recentNote) ?>"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> <?= e($shortRecentNote) ?></small>
-                            <?php endif; ?>
-                        </td>
+                        <td><?php render_order_customer_summary($order, $recentWaUrl); ?></td>
                         <td>
                             <div>Rp <?= number_format((int) $order['total'], 0, ',', '.') ?></div>
                             <small class="text-muted"><?= e($recentMetaLine) ?></small>
@@ -611,17 +582,9 @@ include '../app/views/layout/sidebar.php';
                             <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
                             <div class="mt-1"><small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small></div>
                             <?php endif; ?>
-                            <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)):
-                                $recentTs = strtotime((string) $order['tanggal_pesanan']);
-                                if ($recentTs !== false && $recentTs <= time()):
-                                    $recentElapsedMin = (int) floor((time() - $recentTs) / 60);
-                            ?>
-                            <div class="mt-1">
-                                <small class="order-wait-badge<?= ($order['status'] === 'baru' && $recentElapsedMin >= 15) ? ' is-overdue' : '' ?>" title="Durasi sejak pesanan masuk">
-                                    <?= e(format_duration_minutes($recentElapsedMin)) ?> lalu
-                                </small>
-                            </div>
-                            <?php endif; endif; ?>
+                            <?php if ($recentWaitBadge !== ''): ?>
+                            <div class="mt-1"><?= $recentWaitBadge ?></div>
+                            <?php endif; ?>
                         </td>
                         <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
                         <td>
