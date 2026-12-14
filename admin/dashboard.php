@@ -137,7 +137,7 @@ for ($i = 0; $i < 7; $i++) {
 
 $recentStmt = $koneksi->prepare("
     SELECT p.id_pesanan, p.id_toko, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon,
-           p.alamat_pengiriman, p.catatan, p.total, p.status, p.tanggal_pesanan,
+           p.alamat_pengiriman, p.catatan, p.alasan_batal, p.total, p.status, p.tanggal_pesanan,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -551,9 +551,12 @@ include '../app/views/layout/sidebar.php';
                         $meta = $statusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru'];
                         $orderHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => '#' . $oid]));
                         $recentTelUrl = tel_url($order['no_telepon'] ?? null);
+                        $recentDetails = $recentDetailsByOrder[$oid] ?? [];
+                        $recentItemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $recentDetails));
+                        $recentItemPreview = format_order_items_preview($recentDetails);
                         $recentWaUrl = whatsapp_url(
                             $order['no_telepon'] ?? null,
-                            "Halo *{$order['nama_pemesan']}*, informasi Pesanan *#{$oid}* ({$order['nama_toko']}): status saat ini *{$meta['label']}*."
+                            format_order_whatsapp_message($order, $recentDetails, false)
                         );
                         $recentMapsUrl = !empty($order['alamat_pengiriman'])
                             ? google_maps_search_url($order['alamat_pengiriman'])
@@ -562,9 +565,6 @@ include '../app/views/layout/sidebar.php';
                         $recentPayText = trim((string) ($order['metode_pembayaran'] ?? ''));
                         $recentCourierText = !empty($order['nama_mitra']) ? (string) $order['nama_mitra'] : 'Ambil Langsung';
                         $recentMetaLine = $recentPayText !== '' ? ($recentPayText . ' · ' . $recentCourierText) : $recentCourierText;
-                        $recentDetails = $recentDetailsByOrder[$oid] ?? [];
-                        $recentItemCount = array_sum(array_map(static fn(array $d): int => (int) $d['jumlah'], $recentDetails));
-                        $recentItemPreview = format_order_items_preview($recentDetails);
                     ?>
                     <tr>
                         <td><a href="<?= e($orderHref) ?>" class="review-store-link">#<?= $oid ?></a></td>
@@ -608,6 +608,9 @@ include '../app/views/layout/sidebar.php';
                             <span class="order-status-badge <?= e($meta['class']) ?>">
                                 <?= e($meta['label']) ?>
                             </span>
+                            <?php if ($order['status'] === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
+                            <div class="mt-1"><small class="order-cancel-note"><?= e($order['alasan_batal']) ?></small></div>
+                            <?php endif; ?>
                             <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)):
                                 $recentTs = strtotime((string) $order['tanggal_pesanan']);
                                 if ($recentTs !== false && $recentTs <= time()):
