@@ -1831,7 +1831,7 @@ body {
         margin: 0;
     }
 
-    .btn-nav-link span,
+    .btn-nav-link > span:not(.nav-order-badge),
     .btn-login span {
         display: none;
     }

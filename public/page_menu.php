@@ -621,7 +621,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                 </button>
             </div>
             <?php if (count($reviews) > 5): ?>
-            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1"' : '' ?>>
+            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1" data-default-expanded="1"' : '' ?>>
                 <?= $showAllReviews ? 'Sembunyikan ulasan' : 'Lihat ' . (count($reviews) - 5) . ' ulasan lainnya' ?>
             </button>
             <?php endif; ?>
@@ -1262,8 +1262,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     function resetReviewFilters() {
         const ratingEl = document.getElementById('reviewRatingFilter');
         const sortEl = document.getElementById('reviewSortSelect');
+        const btn = document.getElementById('toggleReviewsBtn');
         if (ratingEl) ratingEl.value = '0';
         if (sortEl) sortEl.value = 'newest';
+        if (btn) btn.dataset.expanded = btn.dataset.defaultExpanded === '1' ? '1' : '0';
         applyReviewFilterAndSort();
     }
 
