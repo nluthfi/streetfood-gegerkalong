@@ -347,4 +347,34 @@ check_true(
     'order_items_where_sql keeps status=aktif clause intact'
 );
 
+$badgeImgHtml = public_badge_icon_html('1778730036-gofood_logo.png', 'fa-motorcycle');
+check_true(
+    str_contains($badgeImgHtml, 'assets/images/logo/1778730036-gofood_logo.png')
+        && str_contains($badgeImgHtml, 'fa-motorcycle')
+        && str_contains($badgeImgHtml, 'hidden'),
+    'public_badge_icon_html renders logo img with hidden icon fallback'
+);
+$badgeFallbackHtml = public_badge_icon_html('', 'fa-wallet');
+check_true(
+    !str_contains($badgeFallbackHtml, '<img') && str_contains($badgeFallbackHtml, 'fa-wallet'),
+    'public_badge_icon_html renders plain icon when logo is empty'
+);
+
+require_once __DIR__ . '/../admin/toko/_filters.php';
+$tokoRet = toko_return_params([
+    'halal' => 'tersertifikasi',
+    'status' => 'aktif',
+    'sort' => 'baru_desc',
+    'q' => 'Mie',
+    'page' => '3',
+]);
+check_true(
+    $tokoRet === ['halal' => 'tersertifikasi', 'status' => 'aktif', 'sort' => 'baru_desc', 'q' => 'Mie', 'page' => 3],
+    'toko_return_params preserves halal, status, sort, q, and page'
+);
+check_true(
+    toko_return_params(['sort' => 'DROP TABLE']) === [],
+    'toko_return_params rejects unknown sort values'
+);
+
 echo "All security and validation checks passed.\n";

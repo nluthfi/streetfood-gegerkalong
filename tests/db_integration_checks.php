@@ -401,6 +401,20 @@ try {
     $ratingRead->execute();
     $clearedRating = $ratingRead->get_result()->fetch_assoc()['rating'] ?? null;
     db_check_true($clearedRating === null, 'sync_store_rating resets rating to NULL when no reviews remain');
+
+    // 10. Verify all non-empty mitra & bayar logos exist in public/assets/images/logo/
+    foreach (['mitra', 'bayar'] as $logoTable) {
+        $logoRows = $db->query("SELECT logo FROM {$logoTable}")->fetch_all(MYSQLI_ASSOC);
+        foreach ($logoRows as $lr) {
+            $logoFile = (string) ($lr['logo'] ?? '');
+            if ($logoFile !== '' && !preg_match('/^https?:\/\//i', $logoFile)) {
+                db_check_true(
+                    is_file(__DIR__ . '/../public/assets/images/logo/' . $logoFile),
+                    "{$logoTable} logo file exists on disk: {$logoFile}"
+                );
+            }
+        }
+    }
 } finally {
     if ($inTransaction) {
         $db->rollback();

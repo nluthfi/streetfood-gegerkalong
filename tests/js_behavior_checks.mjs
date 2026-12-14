@@ -408,6 +408,8 @@ for (const rel of [
     ctx.resetReviewFilters();
     assert.equal(ids.reviewRatingFilter.value, '0');
     assert.equal(ids.reviewSortSelect.value, 'newest');
+    assert.equal(ids.toggleReviewsBtn.dataset.expanded, '0');
+    assert.equal(reviewCards[5].classList.contains('is-hidden-review'), true);
     assert.equal(starDistBtn2.classList.contains('active'), false);
     assert.equal(reviewCards[0].hidden, false);
     assert.equal(reviewCards[1].hidden, false);

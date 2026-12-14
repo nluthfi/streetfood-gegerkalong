@@ -203,8 +203,9 @@ try {
             && str_contains($checkoutRes['body'], 'Ubah Keranjang')
             && str_contains($checkoutRes['body'], 'page_menu.php?id_toko=' . $storeId . '#cart')
             && str_contains($checkoutRes['body'], 'Buat Pesanan · Rp ' . $expectedCheckoutTotal)
+            && (!$metodeRow || str_contains($checkoutRes['body'], 'bayar-badge'))
             && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
-        'customer checkout GET returns 200 with edit-cart link, formatted submit total, and store Maps link'
+        'customer checkout GET returns 200 with edit-cart link, formatted submit total, payment badges, and store Maps link'
     );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
@@ -308,8 +309,10 @@ try {
 
     $catalogRes = http_request($baseUrl . '/public/index.php', null, $anonJar);
     e2e_true(
-        $catalogRes['status'] === 200 && str_contains($catalogRes['body'], 'Mulai Rp '),
-        'public/index.php renders starting menu price on store cards'
+        $catalogRes['status'] === 200
+            && str_contains($catalogRes['body'], 'Mulai Rp ')
+            && str_contains($catalogRes['body'], 'card-img-fallback'),
+        'public/index.php renders starting menu price and store card image fallback'
     );
 
     $storePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
@@ -317,8 +320,9 @@ try {
         $storePageRes['status'] === 200
             && str_contains($storePageRes['body'], 'hero-wa-link')
             && str_contains($storePageRes['body'], 'Tersedia Saja (')
+            && (!$mitraRow || str_contains($storePageRes['body'], 'assets/images/logo/'))
             && !str_contains($storePageRes['body'], 'admin/dashboard.php'),
-        'public/page_menu.php renders WhatsApp contact link, available menu count chip, and hides Dashboard link when anonymous'
+        'public/page_menu.php renders WhatsApp contact link, logo badges, available menu count chip, and hides Dashboard link when anonymous'
     );
 
     $storePageAllRevRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId . '&reviews=all', null, $anonJar);
@@ -411,22 +415,25 @@ try {
             && str_contains($adminDash['body'], 'Omzet 7 Hari')
             && str_contains($adminDash['body'], 'Omzet Bulan Ini')
             && str_contains($adminDash['body'], 'Ringkasan Omzet 7 Hari Terakhir')
+            && str_contains($adminDash['body'], 'Pengiriman%3A')
             && str_contains($adminDash['body'], 'admin/pesanan/pesanan.php?status=baru')
             && str_contains($adminDash['body'], 'admin/toko/toko.php')
             && str_contains($adminDash['body'], 'admin/menu/menu.php'),
-        'admin dashboard displays daily, 7-day, and monthly revenue summary with actionable metric links'
+        'admin dashboard displays daily, 7-day, and monthly revenue summary, full WA links, and actionable metric links'
     );
 
-    $adminStoresList = http_request($baseUrl . '/admin/toko/toko.php', null, $adminJar);
+    $adminStoresList = http_request($baseUrl . '/admin/toko/toko.php?status=aktif&sort=baru_desc', null, $adminJar);
     $expectedTokoModalMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     e2e_true(
         $adminStoresList['status'] === 200
+            && str_contains($adminStoresList['body'], 'status-filter-tabs')
+            && str_contains($adminStoresList['body'], 'name="return_sort" value="baru_desc"')
             && str_contains($adminStoresList['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'admin/ulasan/ulasan.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'admin/auth/users.php?toko=' . $storeId)
             && str_contains($adminStoresList['body'], 'https://wa.me/')
             && ($expectedTokoModalMapsUrl === null || str_contains($adminStoresList['body'], e($expectedTokoModalMapsUrl))),
-        'admin/toko/toko.php renders quick link to store orders, reviews, owner account management, WhatsApp contact, and store Maps link'
+        'admin/toko/toko.php renders status tabs, sort retention, quick links, WhatsApp contact, and store Maps link'
     );
 
     $adminKategoriPage = http_request($baseUrl . '/admin/kategori/kategori.php', null, $adminJar);
