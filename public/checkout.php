@@ -79,7 +79,7 @@ try {
     $paymentMethods = $payStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
     $mitraStmt = $koneksi->prepare(
-        'SELECT m.id_mitra, m.nama_mitra
+        'SELECT m.id_mitra, m.nama_mitra, m.logo
          FROM toko_mitra tm
          JOIN mitra m ON m.id_mitra = tm.id_mitra
          WHERE tm.id_toko = ?
@@ -167,6 +167,17 @@ try {
             <span class="bayar-badge">
                 <?= public_badge_icon_html($pm['logo'] ?? null, 'fa-wallet') ?>
                 <?= e($pm['metode_pembayaran']) ?>
+            </span>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+        <?php if ($deliveryPartners): ?>
+        <div class="checkout-payment-list">
+            <span class="checkout-payment-label">Pengiriman tersedia:</span>
+            <?php foreach ($deliveryPartners as $dp): ?>
+            <span class="mitra-badge">
+                <?= public_badge_icon_html($dp['logo'] ?? null, 'fa-motorcycle') ?>
+                <?= e($dp['nama_mitra']) ?>
             </span>
             <?php endforeach; ?>
         </div>
