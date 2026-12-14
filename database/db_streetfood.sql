@@ -43,12 +43,12 @@ CREATE TABLE `bayar` (
 --
 
 INSERT INTO `bayar` (`id_metode`, `metode_pembayaran`, `logo`) VALUES
-(1, 'GoPay', '1778989744-c74065540ccade0683a869b622cdc4a6.jpg'),
-(2, 'OVO', '1778989778-61c98a1dffc2e04424d592564cef941f.jpg'),
-(3, 'DANA', '1778989819-cbaa0388892e0a154353c2a1cb8b3fee.jpg'),
-(4, 'ShopeePay', '1778989866-a6cbe6a3c5e9b03ef09ebfc0969323d2.jpg'),
-(5, 'Uang Tunai', '1778990035-8f34360bb7a1a91b4b0ba9452f11ae08.jpg'),
-(6, 'Qris', '1779272475-988827ba70ba45ec5fb9c36423d8d09e.jpg');
+(1, 'GoPay', '1778732195-download (20).jpg'),
+(2, 'OVO', '1778732149-download (19).jpg'),
+(3, 'DANA', '1778732131-Dana Indonesia Digital Wallet Logo Vector - iconLogoVector.jpg'),
+(4, 'ShopeePay', '1778732161-sad.jpg'),
+(5, 'Uang Tunai', '1778732115-Cash free icons designed by Flat Icons.jpg'),
+(6, 'Qris', '');
 
 -- --------------------------------------------------------
 
@@ -1213,9 +1213,9 @@ CREATE TABLE `mitra` (
 --
 
 INSERT INTO `mitra` (`id_mitra`, `nama_mitra`, `logo`) VALUES
-(1, 'GoFood', '1778989503-02e93f409c073b09f20262ed135fccca.png'),
-(2, 'GrabFood', '1778989583-bfde3f38cf9202d49795528ad2045211.jpg'),
-(3, 'ShopeeFood', '1778989601-6148d61d91688acaa7208499af9a378c.jpg');
+(1, 'GoFood', '1778730036-gofood_logo.png'),
+(2, 'GrabFood', '1778731353-grabfood_logo.jpg'),
+(3, 'ShopeeFood', '1778731362-shopeefood_logo.jpg');
 
 -- --------------------------------------------------------
 

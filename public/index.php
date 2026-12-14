@@ -264,9 +264,10 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
                 <div class="card-img">
                     <?php if ($foto): ?>
                     <img src="<?= htmlspecialchars($foto) ?>" alt="<?= htmlspecialchars($row['nama_toko']) ?>"
-                        loading="lazy" onerror="this.style.display='none'">
+                        loading="lazy" onerror="this.hidden=true;const fb=this.parentElement.querySelector('.card-img-fallback');if(fb)fb.hidden=false">
+                    <i class="fas fa-store card-img-fallback" hidden aria-hidden="true"></i>
                     <?php else: ?>
-                    <i class="fas fa-store"></i>
+                    <i class="fas fa-store" aria-hidden="true"></i>
                     <?php endif; ?>
                     <!-- Status jam diisi JS secara realtime -->
                     <span class="card-status" data-jam-buka="<?= htmlspecialchars($row['jam_buka']??'') ?>"
