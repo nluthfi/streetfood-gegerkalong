@@ -27,6 +27,7 @@ if ($user && password_verify($password, $user['password'])) {
     $role = ($user['role'] ?? 'admin') === 'toko' ? 'toko' : 'admin';
     $idToko = !empty($user['id_toko']) ? (int) $user['id_toko'] : null;
     if ((int) ($user['is_active'] ?? 1) !== 1 || ($role === 'toko' && $idToko === null)) {
+        record_rate_attempt('login_attempts', $window);
         header('Location: login.php?error=inactive');
         exit;
     }
