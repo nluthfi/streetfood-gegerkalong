@@ -19,12 +19,21 @@ try {
         exit;
     }
 
-    $jamBuka = validate_time(post_text('jam_buka', 8));
-    $jamTutup = validate_time(post_text('jam_tutup', 8));
+    try {
+        $jamBuka = validate_time(post_text('jam_buka', 8));
+        $jamTutup = validate_time(post_text('jam_tutup', 8));
+        $hasNotice = array_key_exists('catatan_toko', $_POST);
+        $catatanToko = null;
+        if ($hasNotice) {
+            $rawNotice = post_text('catatan_toko', 255, false);
+            $catatanToko = $rawNotice !== '' ? $rawNotice : null;
+        }
+    } catch (InvalidArgumentException) {
+        header('Location: ' . app_url('admin/dashboard.php?error=store_hours'));
+        exit;
+    }
 
-    if (array_key_exists('catatan_toko', $_POST)) {
-        $rawNotice = post_text('catatan_toko', 255, false);
-        $catatanToko = $rawNotice !== '' ? $rawNotice : null;
+    if ($hasNotice) {
         $upd = $koneksi->prepare('UPDATE toko SET jam_buka = ?, jam_tutup = ?, catatan_toko = ? WHERE id_toko = ?');
         $upd->bind_param('sssi', $jamBuka, $jamTutup, $catatanToko, $id);
     } else {

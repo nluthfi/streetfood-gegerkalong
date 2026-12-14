@@ -487,12 +487,16 @@ include '../../app/views/layout/sidebar.php';
             <span class="order-items-summary-label">Rentang cepat:</span>
             <?php foreach ($datePresets as $preset):
                 $isActivePreset = $dateFrom === $preset['dari'] && $dateTo === $preset['sampai'];
-                $presetHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, [
-                    'dari' => $preset['dari'],
-                    'sampai' => $preset['sampai'],
-                ]));
+                $presetArgs = $activeQuery;
+                if ($isActivePreset) {
+                    unset($presetArgs['dari'], $presetArgs['sampai']);
+                } else {
+                    $presetArgs['dari'] = $preset['dari'];
+                    $presetArgs['sampai'] = $preset['sampai'];
+                }
+                $presetHref = 'pesanan.php' . ($presetArgs ? '?' . http_build_query($presetArgs) : '');
             ?>
-            <a href="<?= e($presetHref) ?>" class="usage-pill text-decoration-none<?= $isActivePreset ? ' is-active-preset' : '' ?>">
+            <a href="<?= e($presetHref) ?>" class="usage-pill text-decoration-none<?= $isActivePreset ? ' is-active-preset' : '' ?>"<?= $isActivePreset ? ' aria-current="true"' : '' ?>>
                 <?= e($preset['label']) ?>
             </a>
             <?php endforeach; ?>
@@ -586,7 +590,7 @@ include '../../app/views/layout/sidebar.php';
                                 $metaLine = $payText !== '' ? ($payText . ' · ' . $courierText) : $courierText;
                                 ?>
                                 <small class="text-muted"><?= e($metaLine) ?></small>
-                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
+                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'):
                                     $rowCourierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
                                 ?>
                                 <div class="order-courier-quick d-flex align-items-center gap-1 flex-wrap mt-1">
@@ -736,7 +740,7 @@ include '../../app/views/layout/sidebar.php';
                     <div class="small fw-semibold mb-2">Perbarui Status &amp; Kurir</div>
                     <?php $renderOrderUpdateForm($order, false); ?>
                 </div>
-                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])):
+                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'):
                     $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
                     $courierWaText = "Pengantaran Pesanan #{$oid} ({$order['nama_toko']}) untuk {$order['nama_pemesan']}: {$courierPath}";
                 ?>
@@ -923,6 +927,15 @@ include '../../app/views/layout/sidebar.php';
             if (userPaused || isDirty || hasBulkSelection || openModals > 0) return;
             secondsLeft = Math.max(0, secondsLeft - 1);
             if (secondsLeft === 0) {
+                if (typeof URL === 'function' && window.location && window.location.href) {
+                    try {
+                        const nextUrl = new URL(window.location.href);
+                        nextUrl.searchParams.delete('success');
+                        nextUrl.searchParams.delete('error');
+                        window.location.href = nextUrl.toString();
+                        return;
+                    } catch (_) {}
+                }
                 window.location.reload();
                 return;
             }

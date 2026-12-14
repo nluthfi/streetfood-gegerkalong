@@ -239,6 +239,7 @@ $successMessages = [
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
     'courier_required' => 'Pilih mitra pengiriman di halaman Pesanan sebelum mengubah status menjadi Dikirim.',
+    'store_hours' => 'Format jam operasional atau info toko tidak valid.',
 ];
 $pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);
 $pageTitle = ($pendingOrdersCount > 0 ? "({$pendingOrdersCount} Baru) " : '') . 'Dashboard – Street Food';
@@ -617,7 +618,7 @@ include '../app/views/layout/sidebar.php';
                                     <?php endif; ?>
                                 </form>
                                 <?php endif; ?>
-                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token'])): ?>
+                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'): ?>
                                 <a href="<?= e(app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']))) ?>" target="_blank" rel="noopener" class="courier-map-link" title="Buka halaman konfirmasi kurir">
                                     <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kurir
                                 </a>
@@ -1101,6 +1102,15 @@ include '../app/views/layout/sidebar.php';
         if (userPaused || isDirty) return;
         secondsLeft = Math.max(0, secondsLeft - 1);
         if (secondsLeft === 0) {
+            if (typeof URL === 'function' && window.location && window.location.href) {
+                try {
+                    const nextUrl = new URL(window.location.href);
+                    nextUrl.searchParams.delete('success');
+                    nextUrl.searchParams.delete('error');
+                    window.location.href = nextUrl.toString();
+                    return;
+                } catch (_) {}
+            }
             window.location.reload();
             return;
         }
