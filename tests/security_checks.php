@@ -377,4 +377,34 @@ check_true(
     'toko_return_params rejects unknown sort values'
 );
 
+$overdueBadge = order_wait_badge_html([
+    'status' => 'baru',
+    'tanggal_pesanan' => date('Y-m-d H:i:s', time() - 1200),
+]);
+check_true(
+    str_contains($overdueBadge, 'order-wait-badge is-overdue') && str_contains($overdueBadge, 'lalu'),
+    'order_wait_badge_html marks baru orders >= 15m as overdue'
+);
+check_true(
+    order_wait_badge_html(['status' => 'selesai', 'tanggal_pesanan' => date('Y-m-d H:i:s', time() - 1200)]) === '',
+    'order_wait_badge_html returns empty string for terminal statuses'
+);
+
+ob_start();
+render_order_customer_summary([
+    'nama_pemesan' => 'Budi <Test>',
+    'no_telepon' => '08123456789',
+    'alamat_pengiriman' => 'Jl. Gegerkalong 10',
+    'catatan' => str_repeat('a', 70),
+], 'https://wa.me/628123456789?text=hi');
+$custSummaryHtml = ob_get_clean();
+check_true(
+    str_contains($custSummaryHtml, 'Budi &lt;Test&gt;')
+        && str_contains($custSummaryHtml, 'tel:08123456789')
+        && str_contains($custSummaryHtml, 'https://wa.me/628123456789')
+        && str_contains($custSummaryHtml, 'google.com/maps/search')
+        && str_contains($custSummaryHtml, '…'),
+    'render_order_customer_summary escapes name, renders tel/WA/Maps links, and truncates long notes'
+);
+
 echo "All security and validation checks passed.\n";

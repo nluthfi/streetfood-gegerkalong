@@ -204,8 +204,9 @@ try {
             && str_contains($checkoutRes['body'], 'page_menu.php?id_toko=' . $storeId . '#cart')
             && str_contains($checkoutRes['body'], 'Buat Pesanan · Rp ' . $expectedCheckoutTotal)
             && (!$metodeRow || str_contains($checkoutRes['body'], 'bayar-badge'))
+            && (!$mitraRow || (str_contains($checkoutRes['body'], 'Pengiriman tersedia:') && str_contains($checkoutRes['body'], 'mitra-badge')))
             && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
-        'customer checkout GET returns 200 with edit-cart link, formatted submit total, payment badges, and store Maps link'
+        'customer checkout GET returns 200 with edit-cart link, formatted submit total, payment & delivery badges, and store Maps link'
     );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
@@ -2010,6 +2011,48 @@ try {
     $evictedRes = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar2);
     e2e_true($evictedRes['status'] === 302 && str_contains($evictedRes['location'], 'error=inactive'), 'deactivated store owner active session is immediately evicted');
 
+    $indexBadgeRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
+    e2e_true(
+        $indexBadgeRes['status'] === 200
+            && (!$mitraRow || str_contains($indexBadgeRes['body'], 'mitra-badge')),
+        'public/index.php renders mitra badges via shared helper'
+    );
+
+    $adminDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $adminDashRes['status'] === 200 && str_contains($adminDashRes['body'], 'dashboardAutoRefreshBar'),
+        'admin/dashboard.php renders live auto-refresh bar'
+    );
+
+    $tokoCsvRes = http_request($baseUrl . '/admin/toko/toko.php?export=csv&q=' . rawurlencode((string) $storeName), null, $adminJar);
+    e2e_true(
+        $tokoCsvRes['status'] === 200
+            && str_contains($tokoCsvRes['headers'], 'text/csv')
+            && str_contains($tokoCsvRes['body'], 'ID Toko')
+            && str_contains($tokoCsvRes['body'], (string) $storeName),
+        'super-admin can export filtered toko list as CSV'
+    );
+
+    $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+    for ($rl = 0; $rl < 10; $rl++) {
+        record_rate_attempt('order_submit', 600);
+    }
+    $rateLimitedOrder = http_request(
+        $baseUrl . '/public/process_order.php',
+        [
+            'csrf_token' => $checkoutCsrf,
+            'id_toko' => (string) $storeId,
+            'cart' => $cartPayload,
+            'nama' => 'Pelanggan Limit',
+            'telepon' => '081234567890',
+        ],
+        $customerJar
+    );
+    e2e_true(
+        $rateLimitedOrder['status'] === 429 && str_contains($rateLimitedOrder['body'], 'Terlalu Banyak Pesanan'),
+        'process_order.php enforces 429 rate limit after threshold'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
@@ -2071,6 +2114,8 @@ try {
         }
     }
     $db->close();
+    $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+    clear_rate_limit('order_submit');
 
     foreach (glob($tmpDir . '/*') ?: [] as $file) {
         @unlink($file);

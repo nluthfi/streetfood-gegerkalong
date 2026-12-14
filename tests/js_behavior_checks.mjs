@@ -1611,4 +1611,85 @@ for (const rel of [
     assert.equal(dedupList.children[0].dataset.orderId, '88');
 }
 
+// 12. cek_pesanan recent-order chip digit validation & dashboard auto-refresh with unsaved edit guard
+{
+    const cekScript = extractScripts('public/cek_pesanan.php')[0].replace(
+        /const verifiedOrder = [\s\S]*?;/,
+        'const verifiedOrder = null;'
+    );
+    const chipBox = makeElement({ id: 'recentOrdersBox', hidden: true });
+    const chipList = makeElement({ id: 'recentOrdersList' });
+    const chipIdInput = makeElement({ id: 'id_pesanan', value: '' });
+    const chipPhoneInput = makeElement({ id: 'no_telepon', value: '------' });
+    let submittedCount = 0;
+    let phoneFocused = false;
+    const mockTrackForm = {
+        addEventListener() {},
+        reportValidity: () => true,
+        requestSubmit() { submittedCount++; },
+    };
+    chipIdInput.closest = () => mockTrackForm;
+    chipPhoneInput.closest = () => mockTrackForm;
+    chipPhoneInput.focus = () => { phoneFocused = true; };
+    const chipStorage = makeStorage({
+        streetfood_recent_orders: JSON.stringify([{ id: 77, toko: 'Toko Chip', total: 12000 }]),
+    });
+    const chipCtx = vm.createContext({
+        localStorage: chipStorage,
+        setTimeout,
+        clearTimeout,
+        window: { addEventListener() {}, location: { href: '' } },
+        document: {
+            getElementById: id => ({ recentOrdersBox: chipBox, recentOrdersList: chipList, id_pesanan: chipIdInput, no_telepon: chipPhoneInput }[id] || null),
+            querySelectorAll: () => [],
+            createElement: () => makeElement(),
+        },
+    });
+    vm.runInContext(cekScript, chipCtx);
+    assert.equal(chipList.children.length, 1);
+    await chipList.children[0].dispatchEvent('click');
+    assert.equal(submittedCount, 0);
+    assert.equal(phoneFocused, true);
+    chipPhoneInput.value = '081-234';
+    await chipList.children[0].dispatchEvent('click');
+    assert.equal(submittedCount, 1);
+
+    const dashScripts = extractScripts('admin/dashboard.php');
+    assert.equal(dashScripts.length, 1);
+    const dashBar = makeElement({ id: 'dashboardAutoRefreshBar' });
+    const dashText = makeElement({ id: 'dashboardAutoRefreshText' });
+    const dashBtn = makeElement({ id: 'toggleDashboardRefreshBtn', textContent: 'Jeda' });
+    const dashHoursInput = makeElement({ id: 'quickJamBuka', value: '08:00' });
+    const dashSession = makeStorage();
+    let dashReloadCount = 0;
+    let dashIntervalFn = null;
+    const dashCtx = vm.createContext({
+        sessionStorage: dashSession,
+        setInterval: (fn) => { dashIntervalFn = fn; return 1; },
+        window: { location: { reload() { dashReloadCount++; } } },
+        document: {
+            getElementById: id => ({
+                dashboardAutoRefreshBar: dashBar,
+                dashboardAutoRefreshText: dashText,
+                toggleDashboardRefreshBtn: dashBtn,
+            }[id] || null),
+            querySelectorAll: sel => (sel === '.dashboard-hours-form input' ? [dashHoursInput] : []),
+        },
+    });
+    vm.runInContext(dashScripts[0], dashCtx);
+    assert.equal(dashText.textContent, 'Memperbarui ringkasan & pesanan otomatis dalam 30 dtk');
+    await dashHoursInput.dispatchEvent('input');
+    assert.equal(dashText.textContent, 'Auto-refresh dijeda karena perubahan jam/info toko belum disimpan');
+    dashIntervalFn();
+    assert.equal(dashReloadCount, 0);
+    await dashBtn.dispatchEvent('click');
+    assert.equal(dashBtn.textContent, 'Lanjutkan');
+    assert.equal(dashSession.getItem('streetfood_dashboard_autorefresh_paused'), '1');
+    await dashBtn.dispatchEvent('click');
+    assert.equal(dashBtn.textContent, 'Jeda');
+    assert.equal(dashSession.getItem('streetfood_dashboard_autorefresh_paused'), null);
+    for (let i = 0; i < 30; i++) dashIntervalFn();
+    assert.equal(dashReloadCount, 1);
+}
+
 console.log('All JS behavior checks passed.');
