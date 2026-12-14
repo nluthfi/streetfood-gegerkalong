@@ -393,6 +393,28 @@ try {
     $restoreBaru->bind_param('i', $createdOrderId);
     $restoreBaru->execute();
 
+    // Concurrent status change before customer self-cancel reloads fresh order status instead of stale baru
+    $db->query("UPDATE pesanan SET status = 'diproses' WHERE id_pesanan = " . (int) $createdOrderId);
+    $selfCancelConflict = http_request(
+        $baseUrl . '/public/cek_pesanan.php',
+        [
+            'csrf_token' => $trackCsrf,
+            'action' => 'cancel_order',
+            'id_pesanan' => '#' . $createdOrderId,
+            'no_telepon' => '081234567890',
+            'alasan_batal' => 'Terlambat',
+        ],
+        $anonJar
+    );
+    e2e_true(
+        $selfCancelConflict['status'] === 200
+            && str_contains($selfCancelConflict['body'], 'statusnya sudah berubah')
+            && str_contains($selfCancelConflict['body'], 'Sedang Diproses')
+            && !str_contains($selfCancelConflict['body'], 'id="toggleSelfCancelBtn"'),
+        'cek_pesanan reloads fresh status when self-cancel conflicts with seller update'
+    );
+    $restoreBaru->execute();
+
     // 2. Admin login + menu availability toggle blocks checkout then restores
     $adminLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $adminJar);
     e2e_true(
@@ -1408,6 +1430,31 @@ try {
             'admin/pesanan/update_status.php preserves return_mitra=courier'
         );
 
+        $todayPresetYmd = date('Y-m-d');
+        $datePresetActiveRes = http_request(
+            $baseUrl . '/admin/pesanan/pesanan.php?' . http_build_query(['dari' => $todayPresetYmd, 'sampai' => $todayPresetYmd]),
+            null,
+            $ownerJar
+        );
+        e2e_true(
+            $datePresetActiveRes['status'] === 200
+                && str_contains($datePresetActiveRes['body'], 'href="pesanan.php" class="usage-pill text-decoration-none is-active-preset" aria-current="true"'),
+            'admin/pesanan/pesanan.php renders toggleable active date preset pill'
+        );
+
+        if ($mitraRow) {
+            $db->query("UPDATE pesanan SET status = 'dibatalkan', alasan_batal = 'Uji Batal E2E' WHERE id_pesanan = " . (int) $createdOrderId);
+            $cancelledOrderView = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('#' . $createdOrderId), null, $ownerJar);
+            e2e_true(
+                $cancelledOrderView['status'] === 200
+                    && str_contains($cancelledOrderView['body'], 'Uji Batal E2E')
+                    && !str_contains($cancelledOrderView['body'], 'order-courier-quick')
+                    && !str_contains($cancelledOrderView['body'], 'courier-copy-box'),
+                'admin/pesanan/pesanan.php hides courier dispatch links on cancelled orders'
+            );
+            $db->query("UPDATE pesanan SET status = 'selesai', alasan_batal = NULL WHERE id_pesanan = " . (int) $createdOrderId);
+        }
+
         $ownerDash = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
         e2e_true(
             $ownerDash['status'] === 200
@@ -1435,6 +1482,25 @@ try {
             $saveNoticeRes['status'] === 302 && str_contains($saveNoticeRes['location'], 'success=store_hours'),
             'store owner updates hours and operational notice via dashboard form'
         );
+        $invalidHoursRes = http_request(
+            $baseUrl . '/admin/toko/update_hours.php',
+            [
+                'csrf_token' => $dashCsrf,
+                'id' => (string) $storeId,
+                'jam_buka' => '99:99',
+                'jam_tutup' => '23:59',
+            ],
+            $ownerJar
+        );
+        e2e_true(
+            $invalidHoursRes['status'] === 302 && str_contains($invalidHoursRes['location'], 'error=store_hours'),
+            'update_hours.php redirects validation errors cleanly back to dashboard'
+        );
+        $invalidHoursDash = http_request($baseUrl . '/admin/dashboard.php?error=store_hours', null, $ownerJar);
+        e2e_true(
+            $invalidHoursDash['status'] === 200 && str_contains($invalidHoursDash['body'], 'Format jam operasional atau info toko tidak valid'),
+            'admin/dashboard.php renders store_hours validation alert'
+        );
         $publicNoticeIndex = http_request($baseUrl . '/public/index.php', null, $anonJar);
         $publicNoticeMenu = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
         $publicNoticeCheckout = http_request(
@@ -1448,6 +1514,7 @@ try {
                 && str_contains($publicNoticeIndex['body'], 'id="chip-info"')
                 && str_contains($publicNoticeIndex['body'], 'data-has-notice="1"')
                 && str_contains($publicNoticeIndex['body'], $noticeMarker)
+                && str_contains($publicNoticeIndex['body'], strtolower($noticeMarker))
                 && $publicNoticeMenu['status'] === 200
                 && str_contains($publicNoticeMenu['body'], 'class="store-notice-banner"')
                 && str_contains($publicNoticeMenu['body'], $noticeMarker)
@@ -2010,6 +2077,28 @@ try {
 
     $evictedRes = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar2);
     e2e_true($evictedRes['status'] === 302 && str_contains($evictedRes['location'], 'error=inactive'), 'deactivated store owner active session is immediately evicted');
+
+    // Repeated login attempts on inactive account count toward login rate limit
+    $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+    clear_rate_limit('login_attempts');
+    $inactiveJar = $tmpDir . '/inactive_login.cookies';
+    $inactiveLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $inactiveJar);
+    $inactiveCsrf = extract_csrf($inactiveLoginPage['body'], 'inactive login');
+    for ($ia = 0; $ia < 5; $ia++) {
+        $iaRes = http_request(
+            $baseUrl . '/admin/auth/proses_login.php',
+            ['csrf_token' => $inactiveCsrf, 'username' => $ownerUsername, 'password' => 'resetPass999'],
+            $inactiveJar
+        );
+        e2e_true($iaRes['status'] === 302 && str_contains($iaRes['location'], 'error=inactive'), 'inactive login attempt returns error=inactive before rate limit');
+    }
+    $iaBlockedRes = http_request(
+        $baseUrl . '/admin/auth/proses_login.php',
+        ['csrf_token' => $inactiveCsrf, 'username' => $ownerUsername, 'password' => 'resetPass999'],
+        $inactiveJar
+    );
+    e2e_true($iaBlockedRes['status'] === 302 && str_contains($iaBlockedRes['location'], 'error=rate'), 'inactive account logins are rate-limited after 5 attempts');
+    clear_rate_limit('login_attempts');
 
     $indexBadgeRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
     e2e_true(

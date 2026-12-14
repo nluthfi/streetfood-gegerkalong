@@ -407,4 +407,14 @@ check_true(
     'render_order_customer_summary escapes name, renders tel/WA/Maps links, and truncates long notes'
 );
 
+$menuSortOpts = menu_sort_options();
+check_true(
+    isset($menuSortOpts[''], $menuSortOpts['terlaris'], $menuSortOpts['harga_asc'], $menuSortOpts['harga_desc'], $menuSortOpts['nama_az']),
+    'menu_sort_options defines all expected admin menu sort keys'
+);
+check_true(
+    menu_return_params(['sort' => 'DROP TABLE', 'status' => 'tersedia'], null) === ['status' => 'tersedia'],
+    'menu_return_params rejects unknown sort values via menu_sort_options'
+);
+
 echo "All security and validation checks passed.\n";

@@ -726,6 +726,15 @@ for (const rel of [
     sortEl.value = 'rating_asc';
     ctx.applyFilters(false);
     assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '3', '1']);
+
+    // Search matches store notice text included in data-nama
+    card1.dataset.nama = 'warung yamin jaya promo jumat';
+    ids.searchInput.value = 'promo jumat';
+    ctx.applyFilters(false);
+    assert.equal(ids.countVisible.textContent, 1);
+    assert.equal(card1.classList.contains('hidden'), false);
+    assert.equal(card2.classList.contains('hidden'), true);
+    ctx.resetFilter();
 }
 
 // 6. admin/pesanan/pesanan.php: cancel reason toggle & courier WhatsApp link URL rewrite
@@ -871,6 +880,29 @@ for (const rel of [
     statusSelect.dispatchEvent('change');
     assert.equal(reasonInput.hidden, true);
     assert.equal(reasonInput.disabled, true);
+
+    // Orders auto-refresh strips stale success/error query params while keeping filters
+    const cleanOrdersCtx = {
+        URL,
+        encodeURIComponent,
+        setTimeout,
+        setInterval: fn => { cleanOrdersCtx._tick = fn; return 1; },
+        sessionStorage: makeStorage(),
+        window: { location: { origin: 'https://streetfood.example', href: 'https://streetfood.example/admin/pesanan/pesanan.php?success=status&error=old&status=baru&toko=2', reload() {} } },
+        navigator: { clipboard: { writeText: async () => {} } },
+        document: {
+            getElementById: id => ({
+                ordersAutoRefreshBar: makeElement(),
+                ordersAutoRefreshText: makeElement(),
+                toggleOrdersRefreshBtn: makeElement(),
+            }[id] || null),
+            addEventListener() {},
+            querySelectorAll: () => [],
+        },
+    };
+    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], cleanOrdersCtx);
+    for (let i = 0; i < 30; i++) cleanOrdersCtx._tick();
+    assert.equal(cleanOrdersCtx.window.location.href, 'https://streetfood.example/admin/pesanan/pesanan.php?status=baru&toko=2');
 }
 
 // 7. order_success.php & cek_pesanan.php: localStorage recent orders, copy/print receipt, and self-cancel toggle
@@ -1690,6 +1722,25 @@ for (const rel of [
     assert.equal(dashSession.getItem('streetfood_dashboard_autorefresh_paused'), null);
     for (let i = 0; i < 30; i++) dashIntervalFn();
     assert.equal(dashReloadCount, 1);
+
+    // Dashboard auto-refresh strips stale success/error query params when URL is available
+    const cleanDashCtx = {
+        URL,
+        sessionStorage: makeStorage(),
+        setInterval: (fn) => { cleanDashCtx._tick = fn; return 1; },
+        window: { location: { href: 'https://streetfood.example/admin/dashboard.php?success=order_status&error=old', reload() {} } },
+        document: {
+            getElementById: id => ({
+                dashboardAutoRefreshBar: makeElement(),
+                dashboardAutoRefreshText: makeElement(),
+                toggleDashboardRefreshBtn: makeElement(),
+            }[id] || null),
+            querySelectorAll: () => [],
+        },
+    };
+    vm.runInNewContext(dashScripts[0], cleanDashCtx);
+    for (let i = 0; i < 30; i++) cleanDashCtx._tick();
+    assert.equal(cleanDashCtx.window.location.href, 'https://streetfood.example/admin/dashboard.php');
 }
 
 console.log('All JS behavior checks passed.');
