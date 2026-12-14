@@ -6,6 +6,18 @@ require_once '../app/config/database.php';
 require_once '../app/views/layout/public_error.php';
 
 $rawIdToko = filter_input(INPUT_POST, 'id_toko', FILTER_VALIDATE_INT);
+$orderBackUrl = ($rawIdToko && $rawIdToko > 0) ? 'page_menu.php?id_toko=' . (int) $rawIdToko . '#cart' : 'index.php';
+$orderBackLabel = ($rawIdToko && $rawIdToko > 0) ? 'Kembali ke Keranjang' : 'Daftar Toko';
+$orderWindow = 10 * 60;
+if (is_rate_limited('order_submit', 10, $orderWindow)) {
+    render_public_error(
+        'Terlalu Banyak Pesanan',
+        'Terlalu banyak pesanan dikirim dalam waktu singkat. Silakan tunggu beberapa menit.',
+        $orderBackUrl,
+        $orderBackLabel,
+        429
+    );
+}
 $inTransaction = false;
 
 try {
@@ -98,6 +110,7 @@ try {
     }
     $koneksi->commit();
     $inTransaction = false;
+    record_rate_attempt('order_submit', $orderWindow);
 
     // Authorize receipt view in current session without exposing other customers' orders
     remember_session_order((int) $idPesanan, (int) $idToko);
@@ -114,7 +127,5 @@ try {
     if (!($e instanceof InvalidArgumentException)) {
         error_log('Order processing failed: ' . $e->getMessage());
     }
-    $backUrl = ($rawIdToko && $rawIdToko > 0) ? 'page_menu.php?id_toko=' . (int) $rawIdToko . '#cart' : 'index.php';
-    $backLabel = ($rawIdToko && $rawIdToko > 0) ? 'Kembali ke Keranjang' : 'Daftar Toko';
-    render_public_error('Pesanan Gagal Diproses', $message, $backUrl, $backLabel);
+    render_public_error('Pesanan Gagal Diproses', $message, $orderBackUrl, $orderBackLabel);
 }
