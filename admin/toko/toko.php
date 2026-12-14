@@ -47,6 +47,146 @@ if ($keyword !== '') {
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 $orderSql = $tokoSortOptions[$sortFilter]['sql'];
+$halalMeta = [
+    'tersertifikasi' => ['label' => 'Tersertifikasi', 'badge' => 'bg-success'],
+    'belum tersertifikasi' => ['label' => 'Belum Tersertifikasi', 'badge' => 'bg-warning text-dark'],
+    'non halal' => ['label' => 'Non Halal', 'badge' => 'bg-danger'],
+];
+
+$loadStoreMeta = static function (array $storeRows) use ($koneksi): array {
+    $meta = [
+        'menuCounts' => [],
+        'menuHabisCounts' => [],
+        'orderCounts' => [],
+        'orderBaruCounts' => [],
+        'reviewCounts' => [],
+        'mitraByToko' => [],
+        'metodeByToko' => [],
+        'ownerByToko' => [],
+    ];
+    if ($storeRows === []) {
+        return $meta;
+    }
+
+    $allIds = array_map(static fn(array $t): int => (int) $t['id_toko'], $storeRows);
+    foreach (array_chunk($allIds, 500) as $tokoIds) {
+        $placeholders = implode(',', array_fill(0, count($tokoIds), '?'));
+        $idTypes = str_repeat('i', count($tokoIds));
+
+        $menuCountStmt = $koneksi->prepare(
+            "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
+             FROM menu WHERE id_toko IN ($placeholders) GROUP BY id_toko"
+        );
+        $menuCountStmt->bind_param($idTypes, ...$tokoIds);
+        $menuCountStmt->execute();
+        foreach ($menuCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['menuCounts'][(int) $row['id_toko']] = (int) $row['cnt'];
+            $meta['menuHabisCounts'][(int) $row['id_toko']] = (int) $row['habis_cnt'];
+        }
+
+        $orderCountStmt = $koneksi->prepare(
+            "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS baru_cnt
+             FROM pesanan WHERE id_toko IN ($placeholders) GROUP BY id_toko"
+        );
+        $orderCountStmt->bind_param($idTypes, ...$tokoIds);
+        $orderCountStmt->execute();
+        foreach ($orderCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['orderCounts'][(int) $row['id_toko']] = (int) $row['cnt'];
+            $meta['orderBaruCounts'][(int) $row['id_toko']] = (int) $row['baru_cnt'];
+        }
+
+        $reviewCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM review WHERE id_toko IN ($placeholders) GROUP BY id_toko");
+        $reviewCountStmt->bind_param($idTypes, ...$tokoIds);
+        $reviewCountStmt->execute();
+        foreach ($reviewCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['reviewCounts'][(int) $row['id_toko']] = (int) $row['cnt'];
+        }
+
+        $mitraStmt = $koneksi->prepare(
+            "SELECT tm.id_toko, m.nama_mitra
+             FROM toko_mitra tm
+             JOIN mitra m ON tm.id_mitra = m.id_mitra
+             WHERE tm.id_toko IN ($placeholders)
+             ORDER BY m.nama_mitra ASC"
+        );
+        $mitraStmt->bind_param($idTypes, ...$tokoIds);
+        $mitraStmt->execute();
+        foreach ($mitraStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['mitraByToko'][(int) $row['id_toko']][] = $row['nama_mitra'];
+        }
+
+        $metodeStmt = $koneksi->prepare(
+            "SELECT mt.id_toko, mp.metode_pembayaran
+             FROM metode_toko mt
+             JOIN bayar mp ON mt.id_metode = mp.id_metode
+             WHERE mt.id_toko IN ($placeholders)
+             ORDER BY mp.metode_pembayaran ASC"
+        );
+        $metodeStmt->bind_param($idTypes, ...$tokoIds);
+        $metodeStmt->execute();
+        foreach ($metodeStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['metodeByToko'][(int) $row['id_toko']][] = $row['metode_pembayaran'];
+        }
+
+        $ownerStmt = $koneksi->prepare(
+            "SELECT id_toko, username, is_active
+             FROM users
+             WHERE role = 'toko' AND id_toko IN ($placeholders)
+             ORDER BY is_active DESC, id_user ASC"
+        );
+        $ownerStmt->bind_param($idTypes, ...$tokoIds);
+        $ownerStmt->execute();
+        foreach ($ownerStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $meta['ownerByToko'][(int) $row['id_toko']][] = $row;
+        }
+    }
+
+    return $meta;
+};
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $exportStmt = $koneksi->prepare("SELECT t.* FROM toko t $whereSql ORDER BY $orderSql");
+    if ($params) {
+        $exportStmt->bind_param($types, ...$params);
+    }
+    $exportStmt->execute();
+    $exportToko = $exportStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $exportMeta = $loadStoreMeta($exportToko);
+
+    $rows = array_map(static function (array $tRow) use ($exportMeta, $halalMeta): array {
+        $tid = (int) $tRow['id_toko'];
+        $owners = $exportMeta['ownerByToko'][$tid] ?? [];
+        $ownerText = $owners === []
+            ? '-'
+            : implode(', ', array_map(
+                static fn(array $o): string => (string) $o['username'] . ((int) ($o['is_active'] ?? 0) === 1 ? '' : ' (nonaktif)'),
+                $owners
+            ));
+        return [
+            '#' . $tid,
+            (string) $tRow['nama_toko'],
+            ((int) ($tRow['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
+            format_operating_hours($tRow['jam_buka'] ?? null, $tRow['jam_tutup'] ?? null) ?: '-',
+            (string) ($halalMeta[$tRow['status_halal']]['label'] ?? $tRow['status_halal']),
+            !empty($tRow['rating']) ? number_format((float) $tRow['rating'], 1) : '-',
+            (string) ($exportMeta['menuCounts'][$tid] ?? 0),
+            (string) ($exportMeta['menuHabisCounts'][$tid] ?? 0),
+            (string) ($exportMeta['orderCounts'][$tid] ?? 0),
+            (string) ($exportMeta['orderBaruCounts'][$tid] ?? 0),
+            (string) ($exportMeta['reviewCounts'][$tid] ?? 0),
+            $ownerText,
+            (string) ($tRow['no_telepon'] ?? ''),
+            (string) ($tRow['lokasi'] ?? ''),
+            (string) ($tRow['catatan_toko'] ?? ''),
+        ];
+    }, $exportToko);
+    output_csv_download(
+        'daftar-toko-' . date('Ymd-His') . '.csv',
+        ['ID Toko', 'Nama Toko', 'Operasional', 'Jam Operasional', 'Status Halal', 'Rating', 'Menu', 'Menu Habis', 'Pesanan', 'Pesanan Baru', 'Ulasan', 'Akun Pemilik', 'Telepon', 'Lokasi', 'Info Toko'],
+        $rows
+    );
+}
+
 $countStmt = $koneksi->prepare("SELECT COUNT(*) AS total FROM toko t $whereSql");
 if ($params) {
     $countStmt->bind_param($types, ...$params);
@@ -91,92 +231,16 @@ $totalAllToko = (int) ($storeStatusStats['total_cnt'] ?? 0);
 $pausedAllToko = (int) ($storeStatusStats['paused_cnt'] ?? 0);
 $activeAllToko = max(0, $totalAllToko - $pausedAllToko);
 
-$menuCounts = [];
-$menuHabisCounts = [];
-$orderCounts = [];
-$orderBaruCounts = [];
-$reviewCounts = [];
-$mitraByToko = [];
-$metodeByToko = [];
-$ownerByToko = [];
-if ($toko) {
-    $tokoIds = array_map(static fn(array $t): int => (int) $t['id_toko'], $toko);
-    $placeholders = implode(',', array_fill(0, count($tokoIds), '?'));
-    $idTypes = str_repeat('i', count($tokoIds));
+$storeMeta = $loadStoreMeta($toko);
+$menuCounts = $storeMeta['menuCounts'];
+$menuHabisCounts = $storeMeta['menuHabisCounts'];
+$orderCounts = $storeMeta['orderCounts'];
+$orderBaruCounts = $storeMeta['orderBaruCounts'];
+$reviewCounts = $storeMeta['reviewCounts'];
+$mitraByToko = $storeMeta['mitraByToko'];
+$metodeByToko = $storeMeta['metodeByToko'];
+$ownerByToko = $storeMeta['ownerByToko'];
 
-    $menuCountStmt = $koneksi->prepare(
-        "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
-         FROM menu WHERE id_toko IN ($placeholders) GROUP BY id_toko"
-    );
-    $menuCountStmt->bind_param($idTypes, ...$tokoIds);
-    $menuCountStmt->execute();
-    foreach ($menuCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $menuCounts[(int) $row['id_toko']] = (int) $row['cnt'];
-        $menuHabisCounts[(int) $row['id_toko']] = (int) $row['habis_cnt'];
-    }
-
-    $orderCountStmt = $koneksi->prepare(
-        "SELECT id_toko, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS baru_cnt
-         FROM pesanan WHERE id_toko IN ($placeholders) GROUP BY id_toko"
-    );
-    $orderCountStmt->bind_param($idTypes, ...$tokoIds);
-    $orderCountStmt->execute();
-    foreach ($orderCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $orderCounts[(int) $row['id_toko']] = (int) $row['cnt'];
-        $orderBaruCounts[(int) $row['id_toko']] = (int) $row['baru_cnt'];
-    }
-
-    $reviewCountStmt = $koneksi->prepare("SELECT id_toko, COUNT(*) AS cnt FROM review WHERE id_toko IN ($placeholders) GROUP BY id_toko");
-    $reviewCountStmt->bind_param($idTypes, ...$tokoIds);
-    $reviewCountStmt->execute();
-    foreach ($reviewCountStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $reviewCounts[(int) $row['id_toko']] = (int) $row['cnt'];
-    }
-
-    $mitraStmt = $koneksi->prepare(
-        "SELECT tm.id_toko, m.nama_mitra
-         FROM toko_mitra tm
-         JOIN mitra m ON tm.id_mitra = m.id_mitra
-         WHERE tm.id_toko IN ($placeholders)
-         ORDER BY m.nama_mitra ASC"
-    );
-    $mitraStmt->bind_param($idTypes, ...$tokoIds);
-    $mitraStmt->execute();
-    foreach ($mitraStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $mitraByToko[(int) $row['id_toko']][] = $row['nama_mitra'];
-    }
-
-    $metodeStmt = $koneksi->prepare(
-        "SELECT mt.id_toko, mp.metode_pembayaran
-         FROM metode_toko mt
-         JOIN bayar mp ON mt.id_metode = mp.id_metode
-         WHERE mt.id_toko IN ($placeholders)
-         ORDER BY mp.metode_pembayaran ASC"
-    );
-    $metodeStmt->bind_param($idTypes, ...$tokoIds);
-    $metodeStmt->execute();
-    foreach ($metodeStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $metodeByToko[(int) $row['id_toko']][] = $row['metode_pembayaran'];
-    }
-
-    $ownerStmt = $koneksi->prepare(
-        "SELECT id_toko, username, is_active
-         FROM users
-         WHERE role = 'toko' AND id_toko IN ($placeholders)
-         ORDER BY is_active DESC, id_user ASC"
-    );
-    $ownerStmt->bind_param($idTypes, ...$tokoIds);
-    $ownerStmt->execute();
-    foreach ($ownerStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $ownerByToko[(int) $row['id_toko']][] = $row;
-    }
-}
-
-$halalMeta = [
-    'tersertifikasi' => ['label' => 'Tersertifikasi', 'badge' => 'bg-success'],
-    'belum tersertifikasi' => ['label' => 'Belum Tersertifikasi', 'badge' => 'bg-warning text-dark'],
-    'non halal' => ['label' => 'Non Halal', 'badge' => 'bg-danger'],
-];
 $activeTokoFilters = toko_return_params([
     'halal' => $halalFilter,
     'status' => $statusFilter,
@@ -184,6 +248,9 @@ $activeTokoFilters = toko_return_params([
     'q' => $keyword,
     'page' => $page,
 ]);
+$exportTokoArgs = $activeTokoFilters;
+unset($exportTokoArgs['page']);
+$exportTokoHref = 'toko.php?' . http_build_query(array_merge($exportTokoArgs, ['export' => 'csv']));
 $tokoStatusTabs = [
     '' => ['label' => 'Semua', 'count' => $totalAllToko],
     'aktif' => ['label' => 'Aktif', 'count' => $activeAllToko],
@@ -221,9 +288,14 @@ include '../../app/views/layout/sidebar.php';
                 <p>Menampilkan <?= number_format(count($toko)) ?> dari <?= number_format($totalRows) ?> toko<?= $totalAllToko !== $totalRows ? ' (' . number_format($totalAllToko) . ' total)' : '' ?> · <?= number_format($activeAllToko) ?> aktif, <?= number_format($pausedAllToko) ?> tutup sementara</p>
             </div>
 
-            <a href="tambah_toko.php" class="btn btn-primary">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e($exportTokoHref) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
+                </a>
+                <a href="tambah_toko.php" class="btn btn-primary">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data
+                </a>
+            </div>
         </div>
 
         <div class="status-filter-tabs" role="navigation" aria-label="Filter status operasional toko">
