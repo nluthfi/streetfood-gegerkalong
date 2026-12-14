@@ -5,42 +5,17 @@ require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
 require_once __DIR__ . '/_filters.php';
 
-$page = max(1, (int) ($_GET['page'] ?? 1));
+$storeScopeId = current_user_store_id();
+$activeMenuFilters = menu_return_params($_GET, $storeScopeId);
+$page = (int) ($activeMenuFilters['page'] ?? 1);
 $perPage = 50;
 $offset = ($page - 1) * $perPage;
-$keyword = trim((string) ($_GET['q'] ?? ''));
-
-$storeScopeId = current_user_store_id();
-$tokoFilter = filter_input(INPUT_GET, 'toko', FILTER_VALIDATE_INT);
-if ($tokoFilter === false || $tokoFilter === null || $tokoFilter < 1) {
-    $tokoFilter = 0;
-}
-if ($storeScopeId !== null) {
-    $tokoFilter = $storeScopeId;
-}
-
-$kategoriFilter = filter_input(INPUT_GET, 'kategori', FILTER_VALIDATE_INT);
-if ($kategoriFilter === false || $kategoriFilter === null || $kategoriFilter < 1) {
-    $kategoriFilter = 0;
-}
-$statusFilter = trim((string) ($_GET['status'] ?? ''));
-if (!in_array($statusFilter, ['tersedia', 'habis'], true)) {
-    $statusFilter = '';
-}
-$menuSortOptions = [
-    '' => ['label' => 'Terbaru', 'sql' => 'm.id_menu DESC'],
-    'terlaris' => [
-        'label' => 'Terlaris',
-        'sql' => "(SELECT COALESCE(SUM(dp.jumlah), 0) FROM detail_pesanan dp JOIN pesanan p ON p.id_pesanan = dp.id_pesanan WHERE dp.id_menu = m.id_menu AND p.status <> 'dibatalkan') DESC, m.id_menu DESC",
-    ],
-    'harga_asc' => ['label' => 'Harga Terendah', 'sql' => 'm.harga ASC, m.id_menu DESC'],
-    'harga_desc' => ['label' => 'Harga Tertinggi', 'sql' => 'm.harga DESC, m.id_menu DESC'],
-    'nama_az' => ['label' => 'Nama A–Z', 'sql' => 'm.nama_menu ASC, m.id_menu DESC'],
-];
-$sortFilter = trim((string) ($_GET['sort'] ?? ''));
-if (!isset($menuSortOptions[$sortFilter])) {
-    $sortFilter = '';
-}
+$keyword = (string) ($activeMenuFilters['q'] ?? '');
+$tokoFilter = $storeScopeId ?? (int) ($activeMenuFilters['toko'] ?? 0);
+$kategoriFilter = (int) ($activeMenuFilters['kategori'] ?? 0);
+$statusFilter = (string) ($activeMenuFilters['status'] ?? '');
+$menuSortOptions = menu_sort_options();
+$sortFilter = (string) ($activeMenuFilters['sort'] ?? '');
 
 $stores = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
@@ -126,24 +101,14 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($tokoFilter, $kategoriFilter, $statusFilter, $sortFilter, $keyword, $storeScopeId): string {
-    $args = ['page' => $targetPage];
-    if ($storeScopeId === null && $tokoFilter > 0) {
-        $args['toko'] = $tokoFilter;
+$buildPageHref = static function (int $targetPage) use ($activeMenuFilters): string {
+    $args = $activeMenuFilters;
+    if ($targetPage >= 2) {
+        $args['page'] = $targetPage;
+    } else {
+        unset($args['page']);
     }
-    if ($kategoriFilter > 0) {
-        $args['kategori'] = $kategoriFilter;
-    }
-    if ($statusFilter !== '') {
-        $args['status'] = $statusFilter;
-    }
-    if ($sortFilter !== '') {
-        $args['sort'] = $sortFilter;
-    }
-    if ($keyword !== '') {
-        $args['q'] = $keyword;
-    }
-    return 'menu.php?' . http_build_query($args);
+    return 'menu.php' . ($args ? '?' . http_build_query($args) : '');
 };
 
 if ($page > $totalPages) {
@@ -198,15 +163,6 @@ if ($menus) {
         $soldByMenu[(int) $sRow['id_menu']] = (int) $sRow['qty_sold'];
     }
 }
-
-$activeMenuFilters = menu_return_params([
-    'toko' => $tokoFilter,
-    'kategori' => $kategoriFilter,
-    'status' => $statusFilter,
-    'sort' => $sortFilter,
-    'q' => $keyword,
-    'page' => $page,
-], $storeScopeId);
 
 if ($tokoFilter > 0) {
     $availStmt = $koneksi->prepare(

@@ -1,6 +1,23 @@
 <?php
 
 /**
+ * Returns allowlisted admin menu sort definitions keyed by query value.
+ */
+function menu_sort_options(): array
+{
+    return [
+        '' => ['label' => 'Terbaru', 'sql' => 'm.id_menu DESC'],
+        'terlaris' => [
+            'label' => 'Terlaris',
+            'sql' => "(SELECT COALESCE(SUM(dp.jumlah), 0) FROM detail_pesanan dp JOIN pesanan p ON p.id_pesanan = dp.id_pesanan WHERE dp.id_menu = m.id_menu AND p.status <> 'dibatalkan') DESC, m.id_menu DESC",
+        ],
+        'harga_asc' => ['label' => 'Harga Terendah', 'sql' => 'm.harga ASC, m.id_menu DESC'],
+        'harga_desc' => ['label' => 'Harga Tertinggi', 'sql' => 'm.harga DESC, m.id_menu DESC'],
+        'nama_az' => ['label' => 'Nama A–Z', 'sql' => 'm.nama_menu ASC, m.id_menu DESC'],
+    ];
+}
+
+/**
  * Extracts validated admin menu filter & pagination state from GET or return_* POST keys.
  */
 function menu_return_params(array $source, ?int $storeScopeId, string $prefix = ''): array
@@ -22,7 +39,8 @@ function menu_return_params(array $source, ?int $storeScopeId, string $prefix = 
     if (in_array($status, ['tersedia', 'habis'], true)) {
         $query['status'] = $status;
     }
-    if (in_array($sort, ['terlaris', 'harga_asc', 'harga_desc', 'nama_az'], true)) {
+    $sortOptions = menu_sort_options();
+    if ($sort !== '' && isset($sortOptions[$sort])) {
         $query['sort'] = $sort;
     }
     if ($q !== '') {
