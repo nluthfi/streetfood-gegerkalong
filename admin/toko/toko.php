@@ -14,6 +14,11 @@ $statusFilter = trim((string) ($_GET['status'] ?? ''));
 if (!in_array($statusFilter, ['aktif', 'tutup'], true)) {
     $statusFilter = '';
 }
+$tokoSortOptions = toko_sort_options();
+$sortFilter = trim((string) ($_GET['sort'] ?? ''));
+if (!isset($tokoSortOptions[$sortFilter])) {
+    $sortFilter = '';
+}
 $keyword = trim((string) ($_GET['q'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 25;
@@ -23,25 +28,26 @@ $where = [];
 $params = [];
 $types = '';
 if ($halalFilter !== '') {
-    $where[] = 'status_halal = ?';
+    $where[] = 't.status_halal = ?';
     $params[] = $halalFilter;
     $types .= 's';
 }
 if ($statusFilter === 'aktif') {
-    $where[] = 'is_paused = 0';
+    $where[] = 't.is_paused = 0';
 } elseif ($statusFilter === 'tutup') {
-    $where[] = 'is_paused = 1';
+    $where[] = 't.is_paused = 1';
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
-    $where[] = '(nama_toko LIKE ? OR lokasi LIKE ?)';
+    $where[] = '(t.nama_toko LIKE ? OR t.lokasi LIKE ?)';
     $params[] = $like;
     $params[] = $like;
     $types .= 'ss';
 }
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-$countStmt = $koneksi->prepare("SELECT COUNT(*) AS total FROM toko $whereSql");
+$orderSql = $tokoSortOptions[$sortFilter]['sql'];
+$countStmt = $koneksi->prepare("SELECT COUNT(*) AS total FROM toko t $whereSql");
 if ($params) {
     $countStmt->bind_param($types, ...$params);
 }
@@ -49,13 +55,16 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($halalFilter, $statusFilter, $keyword): string {
+$buildPageHref = static function (int $targetPage) use ($halalFilter, $statusFilter, $sortFilter, $keyword): string {
     $args = ['page' => $targetPage];
     if ($halalFilter !== '') {
         $args['halal'] = $halalFilter;
     }
     if ($statusFilter !== '') {
         $args['status'] = $statusFilter;
+    }
+    if ($sortFilter !== '') {
+        $args['sort'] = $sortFilter;
     }
     if ($keyword !== '') {
         $args['q'] = $keyword;
@@ -68,7 +77,7 @@ if ($page > $totalPages) {
     exit;
 }
 
-$stmt = $koneksi->prepare("SELECT * FROM toko $whereSql ORDER BY id_toko ASC LIMIT ? OFFSET ?");
+$stmt = $koneksi->prepare("SELECT t.* FROM toko t $whereSql ORDER BY $orderSql LIMIT ? OFFSET ?");
 $listTypes = $types . 'ii';
 $listParams = [...$params, $perPage, $offset];
 $stmt->bind_param($listTypes, ...$listParams);
@@ -171,9 +180,17 @@ $halalMeta = [
 $activeTokoFilters = toko_return_params([
     'halal' => $halalFilter,
     'status' => $statusFilter,
+    'sort' => $sortFilter,
     'q' => $keyword,
     'page' => $page,
 ]);
+$tokoStatusTabs = [
+    '' => ['label' => 'Semua', 'count' => $totalAllToko],
+    'aktif' => ['label' => 'Aktif', 'count' => $activeAllToko],
+    'tutup' => ['label' => 'Tutup Sementara', 'count' => $pausedAllToko],
+];
+$tokoTabBaseArgs = $activeTokoFilters;
+unset($tokoTabBaseArgs['status'], $tokoTabBaseArgs['page']);
 
 $successMessages = [
     'tambah' => 'Data toko berhasil ditambahkan.',
@@ -209,8 +226,23 @@ include '../../app/views/layout/sidebar.php';
             </a>
         </div>
 
+        <div class="status-filter-tabs" role="navigation" aria-label="Filter status operasional toko">
+            <?php foreach ($tokoStatusTabs as $tabKey => $tabMeta):
+                $tabArgs = $tokoTabBaseArgs;
+                if ($tabKey !== '') {
+                    $tabArgs['status'] = $tabKey;
+                }
+                $tabHref = 'toko.php' . ($tabArgs ? '?' . http_build_query($tabArgs) : '');
+            ?>
+            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $tabKey ? ' active' : '' ?>">
+                <span><?= e($tabMeta['label']) ?></span>
+                <span class="status-tab-count"><?= number_format($tabMeta['count']) ?></span>
+            </a>
+            <?php endforeach; ?>
+        </div>
+
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
-            <select name="halal" class="form-select" style="max-width: 220px;" aria-label="Filter status halal">
+            <select name="halal" class="form-select" style="max-width: 210px;" aria-label="Filter status halal">
                 <option value="">Semua Status Halal</option>
                 <?php foreach ($halalMeta as $key => $meta): ?>
                 <option value="<?= e($key) ?>"<?= $halalFilter === $key ? ' selected' : '' ?>>
@@ -218,14 +250,21 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <select name="status" class="form-select" style="max-width: 200px;" aria-label="Filter status operasional">
+            <select name="status" class="form-select" style="max-width: 195px;" aria-label="Filter status operasional">
                 <option value="">Semua Operasional</option>
                 <option value="aktif"<?= $statusFilter === 'aktif' ? ' selected' : '' ?>>Aktif (<?= number_format($activeAllToko) ?>)</option>
                 <option value="tutup"<?= $statusFilter === 'tutup' ? ' selected' : '' ?>>Tutup Sementara (<?= number_format($pausedAllToko) ?>)</option>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
+            <select name="sort" class="form-select" style="max-width: 215px;" aria-label="Urutkan toko">
+                <?php foreach ($tokoSortOptions as $sortKey => $sortMeta): ?>
+                <option value="<?= e($sortKey) ?>"<?= $sortFilter === $sortKey ? ' selected' : '' ?>>
+                    Urut: <?= e($sortMeta['label']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
+            <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if ($halalFilter !== '' || $statusFilter !== '' || $keyword !== ''): ?>
+            <?php if ($halalFilter !== '' || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="toko.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>

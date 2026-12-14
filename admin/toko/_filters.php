@@ -1,6 +1,26 @@
 <?php
 
 /**
+ * Returns allowlisted admin toko sort definitions keyed by query value.
+ */
+function toko_sort_options(): array
+{
+    return [
+        '' => ['label' => 'Default', 'sql' => 't.id_toko ASC'],
+        'nama_az' => ['label' => 'Nama A–Z', 'sql' => 't.nama_toko ASC, t.id_toko ASC'],
+        'rating_desc' => ['label' => 'Rating Tertinggi', 'sql' => 'COALESCE(t.rating, 0) DESC, t.id_toko ASC'],
+        'baru_desc' => [
+            'label' => 'Pesanan Baru Terbanyak',
+            'sql' => "(SELECT COUNT(*) FROM pesanan p WHERE p.id_toko = t.id_toko AND p.status = 'baru') DESC, t.id_toko ASC",
+        ],
+        'menu_desc' => [
+            'label' => 'Menu Terbanyak',
+            'sql' => '(SELECT COUNT(*) FROM menu m WHERE m.id_toko = t.id_toko) DESC, t.id_toko ASC',
+        ],
+    ];
+}
+
+/**
  * Extracts validated admin toko filter and pagination state from GET or return_* POST keys.
  */
 function toko_return_params(array $source, string $prefix = ''): array
@@ -8,6 +28,7 @@ function toko_return_params(array $source, string $prefix = ''): array
     $query = [];
     $halal = trim((string) ($source[$prefix . 'halal'] ?? ''));
     $status = trim((string) ($source[$prefix . 'status'] ?? ''));
+    $sort = trim((string) ($source[$prefix . 'sort'] ?? ''));
     $q = mb_substr(trim((string) ($source[$prefix . 'q'] ?? '')), 0, 100);
     $page = filter_var($source[$prefix . 'page'] ?? null, FILTER_VALIDATE_INT);
 
@@ -16,6 +37,10 @@ function toko_return_params(array $source, string $prefix = ''): array
     }
     if (in_array($status, ['aktif', 'tutup'], true)) {
         $query['status'] = $status;
+    }
+    $sortOptions = toko_sort_options();
+    if ($sort !== '' && isset($sortOptions[$sort])) {
+        $query['sort'] = $sort;
     }
     if ($q !== '') {
         $query['q'] = $q;
@@ -32,7 +57,7 @@ function toko_return_params(array $source, string $prefix = ''): array
  */
 function render_toko_return_fields(array $filters): void
 {
-    foreach (['halal', 'status', 'q', 'page'] as $key) {
+    foreach (['halal', 'status', 'sort', 'q', 'page'] as $key) {
         $val = (string) ($filters[$key] ?? '');
         if ($val !== '') {
             echo '<input type="hidden" name="return_' . $key . '" value="' . e($val) . '">' . "\n";
