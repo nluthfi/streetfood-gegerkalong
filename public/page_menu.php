@@ -188,7 +188,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261213b">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214a">
 </head>
 
 <body>
@@ -310,13 +310,15 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                 <div class="hero-badges">
                     <?php foreach ($mitras as $m): ?>
                     <span class="mitra-badge">
-                        <i class="fas fa-motorcycle" style="font-size:11px" aria-hidden="true"></i>
+                        <?= public_badge_icon_html($m['logo'] ?? null, 'fa-motorcycle') ?>
                         <?= e($m['nama_mitra']) ?>
                     </span>
                     <?php endforeach; ?>
                     <?php foreach ($bayars as $b): ?>
-                    <span class="bayar-badge"><i class="fas fa-wallet" style="font-size:11px" aria-hidden="true"></i>
-                        <?= e($b['metode_pembayaran']) ?></span>
+                    <span class="bayar-badge">
+                        <?= public_badge_icon_html($b['logo'] ?? null, 'fa-wallet') ?>
+                        <?= e($b['metode_pembayaran']) ?>
+                    </span>
                     <?php endforeach; ?>
                 </div>
             </div>

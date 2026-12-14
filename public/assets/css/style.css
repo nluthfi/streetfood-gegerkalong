@@ -1029,7 +1029,8 @@ body {
     color: var(--blue);
 }
 
-.mitra-badge img {
+.mitra-badge img,
+.bayar-badge img {
     width: 14px;
     height: 14px;
     object-fit: contain;

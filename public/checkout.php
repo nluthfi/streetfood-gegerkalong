@@ -68,7 +68,7 @@ try {
     }
 
     $payStmt = $koneksi->prepare(
-        'SELECT b.id_metode, b.metode_pembayaran
+        'SELECT b.id_metode, b.metode_pembayaran, b.logo
          FROM metode_toko mt
          JOIN bayar b ON b.id_metode = mt.id_metode
          WHERE mt.id_toko = ?
@@ -115,7 +115,7 @@ try {
     <title>Checkout – <?= e($storeName) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261213b">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261214a">
 </head>
 <body>
 <header class="topbar">
@@ -165,7 +165,7 @@ try {
             <span class="checkout-payment-label">Pembayaran diterima:</span>
             <?php foreach ($paymentMethods as $pm): ?>
             <span class="bayar-badge">
-                <i class="fas fa-wallet" style="font-size:11px" aria-hidden="true"></i>
+                <?= public_badge_icon_html($pm['logo'] ?? null, 'fa-wallet') ?>
                 <?= e($pm['metode_pembayaran']) ?>
             </span>
             <?php endforeach; ?>

@@ -56,6 +56,21 @@ function public_asset_url(?string $path, string $directory): string
     return 'assets/images/' . trim($directory, '/') . '/' . rawurlencode($val);
 }
 
+/**
+ * Renders a small logo thumbnail with a FontAwesome fallback icon for storefront badges.
+ */
+function public_badge_icon_html(?string $logo, string $fallbackIcon): string
+{
+    $src = public_asset_url($logo, 'logo');
+    if ($src === '') {
+        return '<i class="fas ' . e($fallbackIcon) . '" style="font-size:11px" aria-hidden="true"></i>';
+    }
+
+    return '<img src="' . e($src) . '" alt="" loading="lazy"'
+        . ' onerror="this.hidden=true;const fb=this.nextElementSibling;if(fb)fb.hidden=false">'
+        . '<i class="fas ' . e($fallbackIcon) . '" style="font-size:11px" hidden aria-hidden="true"></i>';
+}
+
 function is_store_open(?string $jamBuka, ?string $jamTutup, ?string $nowHm = null, bool $isPaused = false): ?bool
 {
     if ($isPaused) {
