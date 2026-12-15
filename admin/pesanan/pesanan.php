@@ -422,7 +422,7 @@ include '../../app/views/layout/sidebar.php';
             <?php endforeach; ?>
         </div>
 
-        <form method="GET" class="d-flex gap-2 mb-3 flex-wrap align-items-end">
+        <form id="ordersFilterForm" method="GET" class="d-flex gap-2 mb-3 flex-wrap align-items-end">
             <?php if ($statusFilter !== ''): ?>
             <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
             <?php endif; ?>
@@ -900,7 +900,7 @@ include '../../app/views/layout/sidebar.php';
             isDirty = true;
             renderRefreshState();
         };
-        document.querySelectorAll('.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input').forEach((field) => {
+        document.querySelectorAll('.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input, #ordersFilterForm select, #ordersFilterForm input').forEach((field) => {
             field.addEventListener('change', markDirty);
             field.addEventListener('input', markDirty);
         });

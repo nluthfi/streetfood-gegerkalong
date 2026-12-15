@@ -769,6 +769,7 @@ for (const rel of [
     const bulkOrderBox2 = makeElement({ checked: false });
     const bulkSelectedOrderCount = makeElement({ id: 'bulkSelectedOrderCount', textContent: '0 pesanan dipilih' });
     const bulkOrderBtn = makeElement({ disabled: true });
+    const filterSearchInput = makeElement({ value: '' });
     const starDistBtn5 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '5' } });
     const starDistBtn2 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '2' } });
     const docListeners = {};
@@ -807,7 +808,7 @@ for (const rel of [
                 if (sel === '.btn-copy-courier') return [];
                 if (sel === '.order-bulk-checkbox') return [bulkOrderBox1, bulkOrderBox2];
                 if (sel === '[data-bulk-order-btn]') return [bulkOrderBtn];
-                if (sel === '.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input') return [statusSelect, reasonInput];
+                if (sel.includes('.custom-table form select') && sel.includes('#ordersFilterForm')) return [statusSelect, reasonInput, filterSearchInput];
                 return [];
             },
         },
@@ -821,11 +822,18 @@ for (const rel of [
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
     assert.equal(intervals.length, 1);
 
-    // Changing modal/table form field marks dirty and pauses auto-refresh even after modal closes
+    // Changing modal/table form field or filter bar marks dirty and pauses auto-refresh
     reasonInput.dispatchEvent('input');
     assert.match(refreshText.textContent, /perubahan belum disimpan/);
     refreshBtn.dispatchEvent('click');
     assert.equal(refreshBtn.textContent, 'Lanjutkan');
+    refreshBtn.dispatchEvent('click');
+    assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
+
+    filterSearchInput.value = 'yamin';
+    filterSearchInput.dispatchEvent('input');
+    assert.match(refreshText.textContent, /perubahan belum disimpan/);
+    refreshBtn.dispatchEvent('click');
     refreshBtn.dispatchEvent('click');
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
 
