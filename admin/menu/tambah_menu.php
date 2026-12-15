@@ -19,7 +19,7 @@ $prefillNama = '';
 $prefillFoto = '';
 $prefillDeskripsi = '';
 $prefillHarga = '';
-$prefillKategori = 0;
+$prefillKategori = (int) ($returnFilters['kategori'] ?? 0);
 $prefillAvailable = true;
 $prefillRasa = [];
 

@@ -5,22 +5,13 @@ require_once '../../app/config/database.php';
 require_once '../../app/views/layout/alerts.php';
 require_once __DIR__ . '/_filters.php';
 
-$allowedHalal = ['tersertifikasi', 'belum tersertifikasi', 'non halal'];
-$halalFilter = trim((string) ($_GET['halal'] ?? ''));
-if (!in_array($halalFilter, $allowedHalal, true)) {
-    $halalFilter = '';
-}
-$statusFilter = trim((string) ($_GET['status'] ?? ''));
-if (!in_array($statusFilter, ['aktif', 'tutup'], true)) {
-    $statusFilter = '';
-}
+$activeTokoFilters = toko_return_params($_GET);
+$halalFilter = (string) ($activeTokoFilters['halal'] ?? '');
+$statusFilter = (string) ($activeTokoFilters['status'] ?? '');
 $tokoSortOptions = toko_sort_options();
-$sortFilter = trim((string) ($_GET['sort'] ?? ''));
-if (!isset($tokoSortOptions[$sortFilter])) {
-    $sortFilter = '';
-}
-$keyword = trim((string) ($_GET['q'] ?? ''));
-$page = max(1, (int) ($_GET['page'] ?? 1));
+$sortFilter = (string) ($activeTokoFilters['sort'] ?? '');
+$keyword = (string) ($activeTokoFilters['q'] ?? '');
+$page = (int) ($activeTokoFilters['page'] ?? 1);
 $perPage = 25;
 $offset = ($page - 1) * $perPage;
 
@@ -195,21 +186,14 @@ $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
-$buildPageHref = static function (int $targetPage) use ($halalFilter, $statusFilter, $sortFilter, $keyword): string {
-    $args = ['page' => $targetPage];
-    if ($halalFilter !== '') {
-        $args['halal'] = $halalFilter;
+$buildPageHref = static function (int $targetPage) use ($activeTokoFilters): string {
+    $args = $activeTokoFilters;
+    if ($targetPage >= 2) {
+        $args['page'] = $targetPage;
+    } else {
+        unset($args['page']);
     }
-    if ($statusFilter !== '') {
-        $args['status'] = $statusFilter;
-    }
-    if ($sortFilter !== '') {
-        $args['sort'] = $sortFilter;
-    }
-    if ($keyword !== '') {
-        $args['q'] = $keyword;
-    }
-    return 'toko.php?' . http_build_query($args);
+    return 'toko.php' . ($args ? '?' . http_build_query($args) : '');
 };
 
 admin_clamp_page_redirect($page, $totalPages, $buildPageHref);
@@ -238,13 +222,6 @@ $mitraByToko = $storeMeta['mitraByToko'];
 $metodeByToko = $storeMeta['metodeByToko'];
 $ownerByToko = $storeMeta['ownerByToko'];
 
-$activeTokoFilters = toko_return_params([
-    'halal' => $halalFilter,
-    'status' => $statusFilter,
-    'sort' => $sortFilter,
-    'q' => $keyword,
-    'page' => $page,
-]);
 $exportTokoArgs = $activeTokoFilters;
 unset($exportTokoArgs['page']);
 $exportTokoHref = 'toko.php?' . http_build_query(array_merge($exportTokoArgs, ['export' => 'csv']));
