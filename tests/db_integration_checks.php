@@ -415,6 +415,20 @@ try {
             }
         }
     }
+
+    // 11. Verify fetch_rasa_keys() and detail_pesanan order-history lock check
+    $rasaKeys = fetch_rasa_keys($db);
+    db_check_true(
+        in_array('pedas', $rasaKeys, true) && in_array('manis', $rasaKeys, true) && $rasaKeys[0] === 'pedas',
+        'fetch_rasa_keys returns normalized flavor keys in canonical order'
+    );
+    $ordHistCheck = $db->prepare('SELECT 1 FROM detail_pesanan WHERE id_menu = ? LIMIT 1');
+    $ordHistCheck->bind_param('i', $menuId);
+    $ordHistCheck->execute();
+    db_check_true(
+        $ordHistCheck->get_result()->num_rows === 1,
+        'detail_pesanan order-history check detects ordered menu item'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

@@ -1741,6 +1741,190 @@ for (const rel of [
     vm.runInNewContext(dashScripts[0], cleanDashCtx);
     for (let i = 0; i < 30; i++) cleanDashCtx._tick();
     assert.equal(cleanDashCtx.window.location.href, 'https://streetfood.example/admin/dashboard.php');
+
+    // page_menu.php: #loadAllReviewsLink syncs with active menu filters and active katNav pill stays visible
+    const pmRaw = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+    const pmItem1 = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '21', nama: 'Yamin', title: 'yamin', search: 'yamin', rasa: 'manis', katId: '1', harga: '20000', foto: '', available: '1', terlaris: '0', sold: '0', order: '0' },
+    });
+    const pmItem2 = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '22', nama: 'Es Teh', title: 'es teh', search: 'es teh', rasa: 'manis', katId: '3', harga: '5000', foto: '', available: '1', terlaris: '0', sold: '0', order: '1' },
+    });
+    const pmKatAll = makeElement({ classes: ['kat-nav-item', 'active'], dataset: { kat: '0' } });
+    const pmKat1 = makeElement({ classes: ['kat-nav-item'], dataset: { kat: '1' } });
+    const pmKat3 = makeElement({ classes: ['kat-nav-item'], dataset: { kat: '3' } });
+    const loadAllReviewsLink = makeElement({ id: 'loadAllReviewsLink' });
+    loadAllReviewsLink.href = 'page_menu.php?id_toko=2&reviews=all#reviewsSection';
+    const pmSearchInput = makeElement({ id: 'searchMenuInput', value: '' });
+    const pmIds = {
+        cartCount: makeElement(),
+        cartItems: makeElement(),
+        cartTotal: makeElement(),
+        cartTotalDrawer: makeElement(),
+        cartClearBtn: makeElement(),
+        checkoutButton: makeElement(),
+        cartFloat: makeElement(),
+        cartItemsList: makeElement(),
+        searchMenuInput: pmSearchInput,
+        'qty-21': makeElement(),
+        'qty-22': makeElement(),
+        menuFlatList: makeElement({ hidden: true }),
+        menuGroupedList: makeElement({ hidden: false }),
+        emptyMenu: makeElement({ hidden: true }),
+        visibleMenuCount: makeElement(),
+        katNav: makeElement(),
+        'kat-list-1': makeElement(),
+        'kat-list-3': makeElement(),
+        loadAllReviewsLink,
+    };
+    const pmCtx = {
+        localStorage: makeStorage(),
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+            history: { replaceState() {} },
+            addEventListener() {},
+        },
+        document: {
+            getElementById: id => pmIds[id] || null,
+            querySelector(sel) {
+                const m = sel.match(/^\.menu-item\[data-id="(\d+)"\]$/);
+                return m ? ([pmItem1, pmItem2].find(i => i.dataset.id === m[1]) || null) : null;
+            },
+            querySelectorAll(sel) {
+                if (sel === '.menu-item') return [pmItem1, pmItem2];
+                if (sel === '.kat-nav-item') return [pmKatAll, pmKat1, pmKat3];
+                return [];
+            },
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(pmRaw, pmCtx);
+    pmSearchInput.value = 'yamin';
+    pmSearchInput.dispatchEvent('input');
+    pmCtx.selectKategori(3);
+    assert.equal(pmKat3.hidden, false);
+    assert.match(loadAllReviewsLink.href, /search_menu=yamin/);
+    assert.match(loadAllReviewsLink.href, /kategori=3/);
+    assert.match(loadAllReviewsLink.href, /reviews=all#reviewsSection$/);
+
+    // index.php: dynamic rasa chips stay synced with .cb-rasa and reset on chip-all
+    const idxScript = extractScripts('public/index.php')[0];
+    const dynPanelRasa = makeElement({ classes: ['chip-opt', 'cb-rasa'], dataset: { val: 'gurih' } });
+    const dynBarRasa = makeElement({ id: 'chip-rasa-gurih', classes: ['fchip'], dataset: { rasaChip: 'gurih' } });
+    const idxIds = {
+        searchInput: makeElement({ id: 'searchInput', value: '' }),
+        searchClear: makeElement({ id: 'searchClear' }),
+        sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+        storesGrid: makeElement({ id: 'storesGrid' }),
+        countVisible: makeElement({ id: 'countVisible' }),
+        emptyState: makeElement({ id: 'emptyState' }),
+        filterDot: makeElement({ id: 'filterDot' }),
+        btnFilter: makeElement({ id: 'btnFilter' }),
+        'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+        'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
+        'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
+        'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
+        'chip-rasa-gurih': dynBarRasa,
+    };
+    const idxCtx = {
+        Intl,
+        Date,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        localStorage: makeStorage(),
+        window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+        document: {
+            getElementById: id => idxIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll(sel) {
+                if (sel === '.cb-rasa') return [dynPanelRasa];
+                if (sel === '.fchip[data-rasa-chip]') return [dynBarRasa];
+                if (sel === '.fchip') return [idxIds['chip-all'], dynBarRasa];
+                return [];
+            },
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(idxScript, idxCtx);
+    idxCtx.toggleRasaChip('gurih');
+    assert.equal(dynBarRasa.classList.contains('active'), true);
+    assert.equal(dynPanelRasa.classList.contains('active'), true);
+    idxCtx.toggleChip('all');
+    assert.equal(dynBarRasa.classList.contains('active'), false);
+    assert.equal(dynPanelRasa.classList.contains('active'), false);
+
+    // admin/pesanan/pesanan.php: .btn-wa-courier appends delivery address to WhatsApp share URL
+    const pesananWaEl = makeElement({
+        classes: ['btn-wa-courier'],
+        dataset: {
+            courierPath: '/public/kurir.php?token=0123456789abcdef0123456789abcdef',
+            orderId: '55',
+            storeName: 'Warung Rasa',
+            customerName: 'Andi',
+            address: 'Jl. Gegerkalong Tengah 8',
+        },
+    });
+    pesananWaEl.href = '';
+    const pesananCtx = {
+        URL,
+        encodeURIComponent,
+        setTimeout,
+        setInterval: () => 0,
+        sessionStorage: makeStorage(),
+        window: { location: { origin: 'https://streetfood.example', reload() {} } },
+        document: {
+            getElementById: () => null,
+            addEventListener() {},
+            querySelectorAll(sel) {
+                if (sel === '.btn-wa-courier[data-courier-path]') return [pesananWaEl];
+                return [];
+            },
+        },
+    };
+    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], pesananCtx);
+    assert.match(decodeURIComponent(pesananWaEl.href), /Alamat: Jl\. Gegerkalong Tengah 8/);
+
+    // admin/auth/users.php: access modal toggle hides and clears store selector for admin role
+    const userScript = extractScripts('admin/auth/users.php')[0];
+    const modalRoleSel = makeElement({ value: 'toko' });
+    const modalStoreGrp = makeElement();
+    const modalStoreSel = makeElement({ value: '4' });
+    const modalForm = {
+        querySelector(sel) {
+            if (sel === '[data-access-role]') return modalRoleSel;
+            if (sel === '[data-access-store-group]') return modalStoreGrp;
+            if (sel === '[data-access-store]') return modalStoreSel;
+            return null;
+        },
+    };
+    const usersCtx = {
+        document: {
+            getElementById: () => null,
+            querySelectorAll: sel => (sel === '[data-access-form]' ? [modalForm] : []),
+        },
+    };
+    vm.runInNewContext(userScript, usersCtx);
+    assert.equal(modalStoreSel.required, true);
+    modalRoleSel.value = 'admin';
+    modalRoleSel.dispatchEvent('change');
+    assert.equal(modalStoreGrp.style.display, 'none');
+    assert.equal(modalStoreSel.required, false);
+    assert.equal(modalStoreSel.value, '');
 }
 
 console.log('All JS behavior checks passed.');

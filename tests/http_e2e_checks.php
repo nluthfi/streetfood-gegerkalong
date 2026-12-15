@@ -1326,8 +1326,10 @@ try {
             $ownerJar
         );
         e2e_true(
-            preg_match('/kurir\.php\?token=([a-f0-9]{32})/', $ownerOrdersAfter['body'], $tm) === 1,
-            'admin/pesanan/pesanan.php exposes courier confirmation link'
+            preg_match('/kurir\.php\?token=([a-f0-9]{32})/', $ownerOrdersAfter['body'], $tm) === 1
+                && str_contains($ownerOrdersAfter['body'], 'data-address="' . e($deliveryAddress) . '"')
+                && str_contains($ownerOrdersAfter['body'], rawurlencode($deliveryAddress)),
+            'admin/pesanan/pesanan.php exposes courier confirmation link and WA address dispatch'
         );
         $courierToken = $tm[1];
 
@@ -2120,6 +2122,91 @@ try {
             && str_contains($tokoCsvRes['body'], 'ID Toko')
             && str_contains($tokoCsvRes['body'], (string) $storeName),
         'super-admin can export filtered toko list as CSV'
+    );
+
+    // Out-of-range pagination clamp preserves success/error flash query params
+    $clampedOrdersRes = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=baru&page=999&success=status', null, $adminJar);
+    e2e_true(
+        $clampedOrdersRes['status'] === 302
+            && str_contains($clampedOrdersRes['location'], 'success=status')
+            && str_contains($clampedOrdersRes['location'], 'status=baru'),
+        'out-of-range pagination redirect preserves flash alert params'
+    );
+
+    // Menu with order history locks store reassignment in edit_menu and proses_edit
+    $editOrderedMenuPage = http_request($baseUrl . '/admin/menu/edit_menu.php?id=' . $menuId, null, $adminJar);
+    e2e_true(
+        $editOrderedMenuPage['status'] === 200
+            && str_contains($editOrderedMenuPage['body'], 'Toko dikunci karena menu ini sudah memiliki riwayat pesanan.'),
+        'admin/menu/edit_menu.php locks store selection when menu has order history'
+    );
+    $otherStoreRow = $db->query("SELECT id_toko FROM toko WHERE id_toko <> {$storeId} LIMIT 1")->fetch_assoc();
+    if ($otherStoreRow) {
+        $otherStoreId = (int) $otherStoreRow['id_toko'];
+        $menuEditCsrf = extract_csrf($editOrderedMenuPage['body'], 'edit_menu.php');
+        $katRow = $db->query("SELECT id_kategori FROM menu WHERE id_menu = {$menuId}")->fetch_assoc();
+        $lockedMoveRes = http_request(
+            $baseUrl . '/admin/menu/proses_edit.php',
+            [
+                'csrf_token' => $menuEditCsrf,
+                'id_menu' => (string) $menuId,
+                'nama_menu' => (string) $menuRow['nama_menu'],
+                'deskripsi' => 'Deskripsi E2E',
+                'harga' => (string) (int) $menuRow['harga'],
+                'id_kategori' => (string) (int) ($katRow['id_kategori'] ?? 1),
+                'id_toko' => (string) $otherStoreId,
+                'is_available' => '1',
+            ],
+            $adminJar
+        );
+        e2e_true(
+            $lockedMoveRes['status'] === 302 && str_contains($lockedMoveRes['location'], 'error=store_locked'),
+            'admin/menu/proses_edit.php blocks moving ordered menu to a different store'
+        );
+
+        // Super-admin can reassign user role/store and is blocked from changing own role
+        $usersRefresh = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
+        $usersRefreshCsrf = extract_csrf($usersRefresh['body'], 'users.php refresh');
+        $reassignStoreRes = http_request(
+            $baseUrl . '/admin/auth/proses_user.php',
+            [
+                'csrf_token' => $usersRefreshCsrf,
+                'action' => 'update_access',
+                'id_user' => (string) $ownerUserId,
+                'role' => 'toko',
+                'id_toko' => (string) $otherStoreId,
+                'return_q' => $ownerUsername,
+            ],
+            $adminJar
+        );
+        e2e_true(
+            $reassignStoreRes['status'] === 302 && str_contains($reassignStoreRes['location'], 'success=access_updated'),
+            'super-admin can reassign store owner account to another store'
+        );
+        $selfRoleRes = http_request(
+            $baseUrl . '/admin/auth/proses_user.php',
+            [
+                'csrf_token' => $usersRefreshCsrf,
+                'action' => 'update_access',
+                'id_user' => (string) $adminUserId,
+                'role' => 'toko',
+                'id_toko' => (string) $storeId,
+            ],
+            $adminJar
+        );
+        e2e_true(
+            $selfRoleRes['status'] === 302 && str_contains($selfRoleRes['location'], 'error=self_role'),
+            'admin cannot change own role via update_access'
+        );
+    }
+
+    // Dynamic rasa filter chips render from rasa table on index.php
+    $indexRasaRes = http_request($baseUrl . '/public/index.php', null, $anonJar);
+    e2e_true(
+        $indexRasaRes['status'] === 200
+            && str_contains($indexRasaRes['body'], 'data-rasa-chip="pedas"')
+            && str_contains($indexRasaRes['body'], 'class="chip-opt cb-rasa" data-val="pedas"'),
+        'public/index.php renders flavor filter chips dynamically from database'
     );
 
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';

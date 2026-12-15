@@ -417,4 +417,38 @@ check_true(
     'menu_return_params rejects unknown sort values via menu_sort_options'
 );
 
+check_true(
+    admin_clamped_page_url('pesanan.php?page=2&status=baru', ['success' => 'status', 'error' => 'bad!val', 'extra' => '1'])
+        === 'pesanan.php?page=2&status=baru&success=status',
+    'admin_clamped_page_url preserves valid flash keys and ignores invalid or extra params'
+);
+check_true(
+    admin_clamped_page_url('ulasan.php', ['error' => 'notfound']) === 'ulasan.php?error=notfound',
+    'admin_clamped_page_url appends query separator when target URL has no query string'
+);
+
+$courierWaWithAddr = format_courier_dispatch_whatsapp(
+    [
+        'id_pesanan' => 88,
+        'nama_toko' => 'Warung Uji',
+        'nama_pemesan' => 'Siti',
+        'alamat_pengiriman' => 'Jl. Gegerkalong No. 5',
+    ],
+    'https://example.test/public/kurir.php?token=abc'
+);
+check_true(
+    str_contains($courierWaWithAddr, '#88')
+        && str_contains($courierWaWithAddr, 'https://example.test/public/kurir.php?token=abc')
+        && str_contains($courierWaWithAddr, 'Alamat: Jl. Gegerkalong No. 5'),
+    'format_courier_dispatch_whatsapp includes courier URL and delivery address'
+);
+$courierWaNoAddr = format_courier_dispatch_whatsapp(
+    ['id_pesanan' => 89, 'nama_toko' => 'Warung Uji', 'nama_pemesan' => 'Siti'],
+    'https://example.test/public/kurir.php?token=def'
+);
+check_true(
+    !str_contains($courierWaNoAddr, 'Alamat:'),
+    'format_courier_dispatch_whatsapp omits Alamat line when delivery address is blank'
+);
+
 echo "All security and validation checks passed.\n";
