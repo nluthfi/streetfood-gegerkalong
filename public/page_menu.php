@@ -978,6 +978,12 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (menuState.tersedia) params.set('tersedia', '1');
         if (menuState.sort) params.set('sort', menuState.sort);
         if (new URLSearchParams(window.location.search).get('reviews') === 'all') params.set('reviews', 'all');
+        const allRevLink = document.getElementById('loadAllReviewsLink');
+        if (allRevLink) {
+            const revParams = new URLSearchParams(params);
+            revParams.set('reviews', 'all');
+            allRevLink.href = 'page_menu.php?' + revParams.toString() + '#reviewsSection';
+        }
         const hash = window.location.hash && window.location.hash !== '#cart' ? window.location.hash : '';
         const newUrl = window.location.pathname + '?' + params.toString() + hash;
         window.history.replaceState(null, '', newUrl);
@@ -1074,7 +1080,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                             (!menuState.terlaris || item.dataset.terlaris === '1') &&
                             (!menuState.tersedia || item.dataset.available === '1');
                     });
-                    btn.hidden = !hasMatchingWithoutKatFilter;
+                    btn.hidden = !hasMatchingWithoutKatFilter && kId !== menuState.kat;
                 }
             });
         }
