@@ -54,7 +54,7 @@ while ($row = $r->fetch_assoc()) {
 
 // Initial filter values from query string (synced live by JS)
 $search_menu = isset($_GET['search_menu']) ? trim((string) $_GET['search_menu']) : '';
-$allowedRasa = ['pedas', 'manis', 'asin', 'berkuah', 'asam'];
+$allowedRasa = fetch_rasa_keys($koneksi);
 $filter_rasa = strtolower(trim((string) ($_GET['rasa'] ?? '')));
 if (!in_array($filter_rasa, $allowedRasa, true)) {
     $filter_rasa = '';
@@ -473,7 +473,9 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                                         <div class="menu-rasa-group">
                                             <?php foreach ($rasaItems as $rasaLabel):
                                                 $rasaKey = strtolower($rasaLabel);
-                                                $rasaClass = in_array($rasaKey, $allowedRasa, true) ? ' rasa-' . $rasaKey : '';
+                                                $rasaClass = (in_array($rasaKey, $allowedRasa, true) && preg_match('/^[a-z0-9-]+$/', $rasaKey) === 1)
+                                                    ? ' rasa-' . $rasaKey
+                                                    : '';
                                             ?>
                                             <span class="rasa-tag<?= $rasaClass ?>"><?= e(ucfirst($rasaLabel)) ?></span>
                                             <?php endforeach; ?>

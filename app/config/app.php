@@ -181,6 +181,39 @@ function order_status_labels(): array
 }
 
 /**
+ * Returns normalized lowercase flavor keys from the rasa table in canonical display order.
+ */
+function fetch_rasa_keys(mysqli $db): array
+{
+    $res = $db->query(
+        "SELECT DISTINCT LOWER(TRIM(nama_rasa)) AS rasa_key
+         FROM rasa
+         WHERE TRIM(nama_rasa) <> ''
+         ORDER BY CASE LOWER(TRIM(nama_rasa))
+             WHEN 'pedas' THEN 1
+             WHEN 'manis' THEN 2
+             WHEN 'asin' THEN 3
+             WHEN 'berkuah' THEN 4
+             WHEN 'asam' THEN 5
+             ELSE 6
+         END, rasa_key ASC"
+    );
+    if (!$res) {
+        return [];
+    }
+
+    $keys = [];
+    while ($row = $res->fetch_assoc()) {
+        $key = (string) ($row['rasa_key'] ?? '');
+        if ($key !== '') {
+            $keys[] = $key;
+        }
+    }
+
+    return $keys;
+}
+
+/**
  * Authorizes and remembers a customer-verified order in the current session (capped at 20).
  */
 function remember_session_order(int $orderId, int $storeId): void

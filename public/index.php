@@ -109,6 +109,7 @@ $all_mitra = $koneksi->query(
 );
 $all_bayar  = $koneksi->query("SELECT * FROM bayar ORDER BY metode_pembayaran");
 $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kategori ORDER BY kategori_makanan ASC");
+$all_rasa_keys = fetch_rasa_keys($koneksi);
 ?>
 
 <!DOCTYPE html>
@@ -175,12 +176,14 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
         <button type="button" class="fchip" id="chip-favorit" onclick="toggleChip('favorit')"><i class="fas fa-heart" aria-hidden="true"></i>Favorit
             <span class="fchip-count" id="favCountBadge">0</span></button>
         <button type="button" class="fchip" id="chip-info" onclick="toggleChip('info')"><i class="fas fa-bullhorn" aria-hidden="true"></i>Info / Promo</button>
+        <?php if ($all_rasa_keys): ?>
         <div style="width:1px;background:var(--border);margin:6px 4px 16px;flex-shrink:0"></div>
-        <button type="button" class="fchip" id="chip-rasa-pedas" onclick="toggleRasaChip('pedas')">Pedas</button>
-        <button type="button" class="fchip" id="chip-rasa-manis" onclick="toggleRasaChip('manis')">Manis</button>
-        <button type="button" class="fchip" id="chip-rasa-asin" onclick="toggleRasaChip('asin')">Asin</button>
-        <button type="button" class="fchip" id="chip-rasa-berkuah" onclick="toggleRasaChip('berkuah')">Berkuah</button>
-        <button type="button" class="fchip" id="chip-rasa-asam" onclick="toggleRasaChip('asam')">Asam</button>
+        <?php foreach ($all_rasa_keys as $rKey):
+            $rDomId = 'chip-rasa-' . preg_replace('/[^a-z0-9_-]/', '-', $rKey);
+        ?>
+        <button type="button" class="fchip" id="<?= e($rDomId) ?>" data-rasa-chip="<?= e($rKey) ?>" onclick="toggleRasaChip(<?= e(json_encode($rKey, JSON_UNESCAPED_UNICODE)) ?>)"><?= e(ucfirst($rKey)) ?></button>
+        <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 
     <!-- Informasi -->
@@ -400,16 +403,16 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             <?php endif; ?>
 
             <!-- KATEGORI RASA -->
+            <?php if ($all_rasa_keys): ?>
             <div class="filter-section">
                 <h4>Kategori Rasa</h4>
                 <div class="chip-group" id="rasaChips">
-                    <button type="button" class="chip-opt cb-rasa" data-val="pedas" onclick="toggleRasaPanel(this)">Pedas</button>
-                    <button type="button" class="chip-opt cb-rasa" data-val="manis" onclick="toggleRasaPanel(this)">Manis</button>
-                    <button type="button" class="chip-opt cb-rasa" data-val="asin" onclick="toggleRasaPanel(this)">Asin</button>
-                    <button type="button" class="chip-opt cb-rasa" data-val="berkuah" onclick="toggleRasaPanel(this)">Berkuah</button>
-                    <button type="button" class="chip-opt cb-rasa" data-val="asam" onclick="toggleRasaPanel(this)">Asam</button>
+                    <?php foreach ($all_rasa_keys as $rKey): ?>
+                    <button type="button" class="chip-opt cb-rasa" data-val="<?= e($rKey) ?>" onclick="toggleRasaPanel(this)"><?= e(ucfirst($rKey)) ?></button>
+                    <?php endforeach; ?>
                 </div>
             </div>
+            <?php endif; ?>
 
             <!-- MITRA -->
             <div class="filter-section">
@@ -604,21 +607,24 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
 
     function toggleRasaChip(val) {
         // toggle quick chip
-        const chipEl = document.getElementById('chip-rasa-' + val);
+        const chipEl = [...document.querySelectorAll('.fchip[data-rasa-chip]')].find(el => el.dataset.rasaChip === val)
+            || document.getElementById('chip-rasa-' + val);
         if (chipEl) chipEl.classList.toggle('active');
         // sync panel
-        const panelBtn = document.querySelector('.cb-rasa[data-val="' + val + '"]');
+        const panelBtn = [...document.querySelectorAll('.cb-rasa')].find(b => b.dataset.val === val);
         if (panelBtn) panelBtn.classList.toggle('active', chipEl ? chipEl.classList.contains('active') : false);
         updateAllChip();
         applyFilters();
     }
 
     function syncRasaChipsBar() {
-        ['pedas', 'manis', 'asin', 'berkuah', 'asam'].forEach(r => {
-            const panelActive = document.querySelector('.cb-rasa[data-val="' + r + '"]')?.classList.contains(
-                'active');
-            const chipEl = document.getElementById('chip-rasa-' + r);
-            if (chipEl) chipEl.classList.toggle('active', !!panelActive);
+        const chipsByVal = new Map(
+            [...document.querySelectorAll('.fchip[data-rasa-chip]')].map(el => [el.dataset.rasaChip, el])
+        );
+        document.querySelectorAll('.cb-rasa').forEach(panelBtn => {
+            const val = panelBtn.dataset.val || '';
+            const chipEl = chipsByVal.get(val) || document.getElementById('chip-rasa-' + val);
+            if (chipEl) chipEl.classList.toggle('active', panelBtn.classList.contains('active'));
         });
         updateAllChip();
     }
@@ -644,10 +650,7 @@ $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kateg
             document.getElementById('chip-info')?.classList.remove('active');
             // clear rasa
             document.querySelectorAll('.cb-rasa').forEach(b => b.classList.remove('active'));
-            ['pedas', 'manis', 'asin', 'berkuah', 'asam'].forEach(r => {
-                const el = document.getElementById('chip-rasa-' + r);
-                if (el) el.classList.remove('active');
-            });
+            document.querySelectorAll('.fchip[data-rasa-chip]').forEach(el => el.classList.remove('active'));
         } else if (id === 'buka') {
             state.quickBuka = !state.quickBuka;
             document.getElementById('chip-buka').classList.toggle('active', state.quickBuka);
