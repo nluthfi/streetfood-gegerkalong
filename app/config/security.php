@@ -663,6 +663,24 @@ function format_order_whatsapp_message(array $order, array $details = [], bool $
 }
 
 /**
+ * Formats a WhatsApp dispatch message containing the courier confirmation link and optional delivery address.
+ */
+function format_courier_dispatch_whatsapp(array $order, string $courierUrl): string
+{
+    $oid = (int) ($order['id_pesanan'] ?? 0);
+    $storeName = trim((string) ($order['nama_toko'] ?? 'Street Food Gegerkalong'));
+    $customer = trim((string) ($order['nama_pemesan'] ?? 'Pelanggan'));
+    $address = trim((string) ($order['alamat_pengiriman'] ?? ''));
+
+    $msg = "Pengantaran Pesanan #{$oid} ({$storeName}) untuk {$customer}: {$courierUrl}";
+    if ($address !== '') {
+        $msg .= "\nAlamat: {$address}";
+    }
+
+    return $msg;
+}
+
+/**
  * Builds a sanitized menu-id => item payload for client-side reorder cart prefill.
  */
 function build_reorder_items_payload(array $details): array
