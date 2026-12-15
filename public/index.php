@@ -877,6 +877,9 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
 
         // Sort visible (restore original order when sort is cleared)
         const grid = document.getElementById('storesGrid');
+        const numRating = el => parseFloat(el.dataset.rating) || 0;
+        const numReviews = el => parseInt(el.dataset.reviewCount, 10) || 0;
+        const numOrder = el => parseInt(el.dataset.order, 10) || 0;
         visible.sort((a, b) => {
             if (state.sort === 'buka_dulu') {
                 const oa = isTokoOpen(a.dataset.jamBuka || '', a.dataset.jamTutup || '', a.dataset.paused === '1') === true ? 1 : 0;
@@ -885,20 +888,18 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
                 const aa = a.dataset.hasAvail === '0' ? 0 : 1;
                 const ab = b.dataset.hasAvail === '0' ? 0 : 1;
                 if (ab !== aa) return ab - aa;
-                return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
+                return (numRating(b) - numRating(a)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'ulasan_desc') {
-                const rcDiff = (parseInt(b.dataset.reviewCount, 10) || 0) - (parseInt(a.dataset.reviewCount, 10) || 0);
-                if (rcDiff !== 0) return rcDiff;
-                return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
+                return (numReviews(b) - numReviews(a)) || (numRating(b) - numRating(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'rating_desc') {
-                return (parseFloat(b.dataset.rating) || 0) - (parseFloat(a.dataset.rating) || 0);
+                return (numRating(b) - numRating(a)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'rating_asc') {
-                const ra = parseFloat(a.dataset.rating) || 0;
-                const rb = parseFloat(b.dataset.rating) || 0;
-                return (ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER);
+                const ra = numRating(a);
+                const rb = numRating(b);
+                return ((ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'nama_az') {
                 return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');
@@ -909,9 +910,9 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
             if (state.sort === 'harga_asc') {
                 const pa = parseInt(a.dataset.minHarga, 10) || 0;
                 const pb = parseInt(b.dataset.minHarga, 10) || 0;
-                return (pa > 0 ? pa : Number.MAX_SAFE_INTEGER) - (pb > 0 ? pb : Number.MAX_SAFE_INTEGER);
+                return ((pa > 0 ? pa : Number.MAX_SAFE_INTEGER) - (pb > 0 ? pb : Number.MAX_SAFE_INTEGER)) || (numOrder(a) - numOrder(b));
             }
-            return (parseInt(a.dataset.order, 10) || 0) - (parseInt(b.dataset.order, 10) || 0);
+            return numOrder(a) - numOrder(b);
         });
         visible.forEach(c => {
             c.classList.remove('hidden');
