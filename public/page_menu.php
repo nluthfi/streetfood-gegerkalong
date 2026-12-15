@@ -364,7 +364,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                     data-rasa="" onclick="selectRasa('')">Semua Rasa</button>
                 <?php foreach ($allowedRasa as $r): ?>
                 <button type="button" class="rasa-chip <?= $filter_rasa === $r ? 'active' : '' ?>"
-                    data-rasa="<?= e($r) ?>" onclick="selectRasa('<?= e($r) ?>')"><?= ucfirst($r) ?></button>
+                    data-rasa="<?= e($r) ?>" onclick="selectRasa(<?= e(json_encode($r, JSON_UNESCAPED_UNICODE)) ?>)"><?= e(ucfirst($r)) ?></button>
                 <?php endforeach; ?>
                 <?php if ($topBestsellerIds): ?>
                 <button type="button" class="rasa-chip rasa-chip-bestseller <?= $filter_terlaris ? 'active' : '' ?>"

@@ -721,16 +721,19 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
         document.getElementById('chip-favorit')?.classList.toggle('active', state.quickFavorit);
         document.getElementById('chip-info')?.classList.toggle('active', state.quickInfo);
 
+        const findChipByDataset = (selector, attr, val) =>
+            [...document.querySelectorAll(selector)].find(el => (el.dataset && el.dataset[attr]) === val);
+
         const hargaVal = parseInt(params.get('harga') || '0', 10) || 0;
-        const hargaBtn = document.querySelector('#hargaChips .chip-opt[data-harga="' + hargaVal + '"]');
+        const hargaBtn = findChipByDataset('#hargaChips .chip-opt', 'harga', String(hargaVal));
         if (hargaBtn) setHarga(hargaBtn, hargaVal);
 
         const jamVal = params.get('jam') || '';
-        const jamBtn = document.querySelector('#jamChips .chip-opt[data-jam="' + jamVal + '"]');
+        const jamBtn = findChipByDataset('#jamChips .chip-opt', 'jam', jamVal);
         if (jamBtn) setJam(jamBtn, jamVal);
 
         const halalVal = params.get('halal') || '';
-        const halalBtn = document.querySelector('#halalChips .chip-opt[data-halal="' + halalVal + '"]');
+        const halalBtn = findChipByDataset('#halalChips .chip-opt', 'halal', halalVal);
         if (halalBtn) setHalal(halalBtn, halalVal);
 
         const katSet = new Set((params.get('kat') || '').split(',').filter(Boolean));
