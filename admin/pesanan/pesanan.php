@@ -68,8 +68,11 @@ $filteredRevenue = (int) ($summaryRow['revenue'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
 $buildPageHref = static function (int $targetPage) use ($activeQuery): string {
-    $args = array_merge(['page' => $targetPage], $activeQuery);
-    return 'pesanan.php?' . http_build_query($args);
+    $args = $activeQuery;
+    if ($targetPage >= 2) {
+        $args['page'] = $targetPage;
+    }
+    return 'pesanan.php' . ($args ? '?' . http_build_query($args) : '');
 };
 
 admin_clamp_page_redirect($page, $totalPages, $buildPageHref);

@@ -481,6 +481,14 @@ include '../../app/views/layout/sidebar.php';
                         <?php endif; ?>
                     </div>
                 </div>
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <a href="<?= e('edit_menu.php?' . http_build_query(array_merge(['id' => $mid], $activeMenuFilters))) ?>" class="btn btn-sm btn-outline-primary">
+                        <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit Menu
+                    </a>
+                    <a href="<?= e('tambah_menu.php?' . http_build_query(array_merge(['copy' => $mid], $activeMenuFilters))) ?>" class="btn btn-sm btn-outline-secondary">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i> Duplikat
+                    </a>
+                </div>
             </div>
         </div>
     </div>
