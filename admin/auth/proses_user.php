@@ -28,24 +28,42 @@ $redirectUsers = static function (array $flash): never {
     exit;
 };
 
+$hasOtherActiveAdmin = static function (int $excludeUserId) use ($koneksi): bool {
+    $cntStmt = $koneksi->prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND is_active = 1 AND id_user <> ?");
+    $cntStmt->bind_param('i', $excludeUserId);
+    $cntStmt->execute();
+    return (int) ($cntStmt->get_result()->fetch_assoc()['cnt'] ?? 0) >= 1;
+};
+
+$resolveRoleAndStore = static function () use ($koneksi, $redirectUsers): array {
+    $role = trim((string) ($_POST['role'] ?? ''));
+    if (!in_array($role, ['admin', 'toko'], true)) {
+        $redirectUsers(['error' => 'role']);
+    }
+    $rawToko = filter_input(INPUT_POST, 'id_toko', FILTER_VALIDATE_INT);
+    $storeId = ($role === 'toko' && $rawToko && $rawToko > 0) ? (int) $rawToko : null;
+    if ($role === 'toko') {
+        if ($storeId === null) {
+            $redirectUsers(['error' => 'toko']);
+        }
+        try {
+            assert_existing_ids($koneksi, 'toko', 'id_toko', [$storeId], 'Toko');
+        } catch (InvalidArgumentException) {
+            $redirectUsers(['error' => 'toko']);
+        }
+    }
+
+    return [$role, $storeId];
+};
+
 if ($action === 'create') {
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
-    $role = trim((string) ($_POST['role'] ?? ''));
-    $rawToko = filter_input(INPUT_POST, 'id_toko', FILTER_VALIDATE_INT);
-    $storeId = ($role === 'toko' && $rawToko && $rawToko > 0) ? (int) $rawToko : null;
+    [$role, $storeId] = $resolveRoleAndStore();
 
     $validationError = validate_new_user_input($username, $password, $role, $storeId);
     if ($validationError !== null) {
         $redirectUsers(['error' => $validationError]);
-    }
-
-    try {
-        if ($role === 'toko') {
-            assert_existing_ids($koneksi, 'toko', 'id_toko', [$storeId], 'Toko');
-        }
-    } catch (InvalidArgumentException) {
-        $redirectUsers(['error' => 'toko']);
     }
 
     $dupStmt = $koneksi->prepare('SELECT id_user FROM users WHERE username = ? LIMIT 1');
@@ -83,13 +101,8 @@ if ($action === 'toggle') {
     }
 
     $nextActive = (int) $user['is_active'] === 1 ? 0 : 1;
-    if ($user['role'] === 'admin' && $nextActive === 0) {
-        $cntStmt = $koneksi->prepare("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND is_active = 1 AND id_user <> ?");
-        $cntStmt->bind_param('i', $targetId);
-        $cntStmt->execute();
-        if ((int) ($cntStmt->get_result()->fetch_assoc()['cnt'] ?? 0) < 1) {
-            $redirectUsers(['error' => 'last_admin']);
-        }
+    if ($user['role'] === 'admin' && $nextActive === 0 && !$hasOtherActiveAdmin($targetId)) {
+        $redirectUsers(['error' => 'last_admin']);
     }
 
     $upd = $koneksi->prepare('UPDATE users SET is_active = ? WHERE id_user = ?');
@@ -97,6 +110,37 @@ if ($action === 'toggle') {
     $upd->execute();
 
     $redirectUsers(['success' => 'toggled']);
+}
+
+if ($action === 'update_access') {
+    try {
+        $targetId = post_int('id_user');
+    } catch (InvalidArgumentException) {
+        $redirectUsers(['error' => 'notfound']);
+    }
+
+    if ($targetId === (int) ($_SESSION['id_user'] ?? 0)) {
+        $redirectUsers(['error' => 'self_role']);
+    }
+
+    $stmt = $koneksi->prepare('SELECT id_user, role, is_active FROM users WHERE id_user = ? LIMIT 1');
+    $stmt->bind_param('i', $targetId);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if (!$user) {
+        $redirectUsers(['error' => 'notfound']);
+    }
+
+    [$role, $storeId] = $resolveRoleAndStore();
+    if ($user['role'] === 'admin' && (int) $user['is_active'] === 1 && $role !== 'admin' && !$hasOtherActiveAdmin($targetId)) {
+        $redirectUsers(['error' => 'last_admin']);
+    }
+
+    $upd = $koneksi->prepare('UPDATE users SET role = ?, id_toko = ? WHERE id_user = ?');
+    $upd->bind_param('sii', $role, $storeId, $targetId);
+    $upd->execute();
+
+    $redirectUsers(['success' => 'access_updated']);
 }
 
 if ($action === 'reset_password') {

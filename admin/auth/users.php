@@ -88,6 +88,7 @@ $successMessages = [
     'created' => 'Akun pengguna baru berhasil ditambahkan.',
     'toggled' => 'Status aktif akun berhasil diperbarui.',
     'reset' => 'Password akun berhasil direset.',
+    'access_updated' => 'Peran dan toko akun berhasil diperbarui.',
 ];
 $errorMessages = [
     'username' => 'Username harus 3–50 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
@@ -97,6 +98,7 @@ $errorMessages = [
     'duplicate' => 'Username sudah digunakan oleh akun lain.',
     'self' => 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.',
     'self_reset' => 'Gunakan halaman Ubah Password untuk mengganti password akun Anda sendiri.',
+    'self_role' => 'Anda tidak dapat mengubah peran akun yang sedang digunakan.',
     'last_admin' => 'Minimal harus ada satu akun Admin platform yang aktif.',
     'notfound' => 'Akun tidak ditemukan.',
 ];
@@ -255,6 +257,10 @@ include '../../app/views/layout/sidebar.php';
                                                 <?= $isActive ? 'Nonaktifkan' : 'Aktifkan' ?>
                                             </button>
                                         </form>
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                            data-bs-toggle="modal" data-bs-target="#editAccess<?= $uid ?>">
+                                            Ubah Akses
+                                        </button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary"
                                             data-bs-toggle="modal" data-bs-target="#resetPw<?= $uid ?>">
                                             Reset Password
@@ -285,6 +291,48 @@ include '../../app/views/layout/sidebar.php';
         continue;
     }
 ?>
+<div class="modal fade" id="editAccess<?= $uid ?>" tabindex="-1" aria-labelledby="editAccessTitle<?= $uid ?>" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="editAccessTitle<?= $uid ?>">Ubah Akses: <?= e($u['username']) ?></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <form action="proses_user.php" method="POST" data-access-form>
+                <div class="modal-body">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="update_access">
+                    <input type="hidden" name="id_user" value="<?= $uid ?>">
+                    <?php $renderUserReturnFields(); ?>
+                    <div class="mb-3">
+                        <label for="access_role_<?= $uid ?>" class="form-label">Peran</label>
+                        <select id="access_role_<?= $uid ?>" name="role" class="form-select" data-access-role required>
+                            <option value="toko"<?= $u['role'] === 'toko' ? ' selected' : '' ?>>Pemilik Toko (UMKM)</option>
+                            <option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Admin Platform</option>
+                        </select>
+                    </div>
+                    <div data-access-store-group>
+                        <label for="access_toko_<?= $uid ?>" class="form-label">Toko Terhubung</label>
+                        <select id="access_toko_<?= $uid ?>" name="id_toko" class="form-select" data-access-store>
+                            <option value="">-- Pilih Toko --</option>
+                            <?php foreach ($stores as $store):
+                                $sid = (int) $store['id_toko'];
+                            ?>
+                            <option value="<?= $sid ?>"<?= (int) ($u['id_toko'] ?? 0) === $sid ? ' selected' : '' ?>>
+                                <?= e($store['nama_toko']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Akses</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 <div class="modal fade" id="resetPw<?= $uid ?>" tabindex="-1" aria-labelledby="resetPwTitle<?= $uid ?>" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4">
@@ -314,19 +362,33 @@ include '../../app/views/layout/sidebar.php';
 
 <script>
 (() => {
-    const roleSelect = document.getElementById('role');
-    const storeGroup = document.getElementById('storeSelectGroup');
-    const storeSelect = document.getElementById('id_toko');
-    if (!roleSelect || !storeGroup || !storeSelect) return;
-
-    const syncStoreField = () => {
-        const isToko = roleSelect.value === 'toko';
-        storeGroup.style.display = isToko ? '' : 'none';
-        storeSelect.required = isToko;
-        if (!isToko) storeSelect.value = '';
+    const bindRoleStoreToggle = (roleSelect, storeGroup, storeSelect) => {
+        if (!roleSelect || !storeGroup || !storeSelect) return;
+        const sync = () => {
+            const isToko = roleSelect.value === 'toko';
+            storeGroup.style.display = isToko ? '' : 'none';
+            storeSelect.required = isToko;
+            if (!isToko) storeSelect.value = '';
+        };
+        roleSelect.addEventListener('change', sync);
+        sync();
     };
-    roleSelect.addEventListener('change', syncStoreField);
-    syncStoreField();
+
+    bindRoleStoreToggle(
+        document.getElementById('role'),
+        document.getElementById('storeSelectGroup'),
+        document.getElementById('id_toko')
+    );
+
+    if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('[data-access-form]').forEach((form) => {
+            bindRoleStoreToggle(
+                form.querySelector('[data-access-role]'),
+                form.querySelector('[data-access-store-group]'),
+                form.querySelector('[data-access-store]')
+            );
+        });
+    }
 })();
 </script>
 
