@@ -1933,6 +1933,48 @@ for (const rel of [
     assert.equal(modalStoreGrp.style.display, 'none');
     assert.equal(modalStoreSel.required, false);
     assert.equal(modalStoreSel.value, '');
+
+    // index.php: hostile jam/halal URL params do not throw CSS selector SyntaxError in hydrateFromUrl
+    const hostileJamBtn = makeElement({ classes: ['chip-opt'], dataset: { jam: '' } });
+    const hostileHalalBtn = makeElement({ classes: ['chip-opt'], dataset: { halal: '' } });
+    const hostileIds = {
+        searchInput: makeElement({ id: 'searchInput', value: '' }),
+        searchClear: makeElement({ id: 'searchClear' }),
+        sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+        storesGrid: makeElement({ id: 'storesGrid' }),
+        countVisible: makeElement({ id: 'countVisible' }),
+        emptyState: makeElement({ id: 'emptyState' }),
+        filterDot: makeElement({ id: 'filterDot' }),
+        btnFilter: makeElement({ id: 'btnFilter' }),
+        'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+        'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
+        'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
+        'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
+    };
+    const hostileCtx = {
+        Intl,
+        Date,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        localStorage: makeStorage(),
+        window: { location: { pathname: '/public/index.php', search: '?jam=foo"bar&halal="]' }, history: { replaceState() {} }, addEventListener() {} },
+        document: {
+            getElementById: id => hostileIds[id] || null,
+            querySelector(sel) {
+                throw new Error('Unexpected querySelector call with: ' + sel);
+            },
+            querySelectorAll(sel) {
+                if (sel === '#jamChips .chip-opt') return [hostileJamBtn];
+                if (sel === '#halalChips .chip-opt') return [hostileHalalBtn];
+                return [];
+            },
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(idxScript, hostileCtx);
+    assert.equal(hostileIds.countVisible.textContent, 0);
 }
 
 console.log('All JS behavior checks passed.');

@@ -865,6 +865,18 @@ try {
         'bulk_status transitions diproses -> selesai'
     );
 
+    // Reopen order to baru via manual status dropdown before testing 1-click Terima & Proses (baru -> diproses)
+    $reopenBaruRes = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => $orderCsrf,
+            'id' => (string) $createdOrderId,
+            'status' => 'baru',
+        ],
+        $ownerJar
+    );
+    e2e_true($reopenBaruRes['status'] === 302 && str_contains($reopenBaruRes['location'], 'success=status'), 'manual status update reopens order to baru');
+
     // Quick 1-click Terima & Proses transitions baru -> diproses and preserves return_bayar
     $quickProcessRes = http_request(
         $baseUrl . '/admin/pesanan/update_status.php',
@@ -908,6 +920,22 @@ try {
     );
     $quickStatusRow = $db->query('SELECT status FROM pesanan WHERE id_pesanan = ' . $createdOrderId)->fetch_assoc();
     e2e_true(($quickStatusRow['status'] ?? '') === 'diproses', 'order status in DB is diproses after quick_status');
+
+    // Reopen order to baru (omitting id_mitra preserves existing courier), then test quick_status=diproses from dashboard
+    $dashReopenBaru = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => extract_csrf($ownerDashRes['body'], 'admin/dashboard.php reopen'),
+            'id' => (string) $createdOrderId,
+            'status' => 'baru',
+            'return_to' => 'dashboard',
+        ],
+        $ownerJar
+    );
+    e2e_true(
+        $dashReopenBaru['status'] === 302 && str_contains($dashReopenBaru['location'], 'dashboard.php?success=order_status'),
+        'manual status update from dashboard reopens order to baru'
+    );
 
     // Quick status update from dashboard preserves id_mitra when omitted from POST and redirects to dashboard
     $dashQuickComplete = http_request(
@@ -2207,6 +2235,45 @@ try {
             && str_contains($indexRasaRes['body'], 'data-rasa-chip="pedas"')
             && str_contains($indexRasaRes['body'], 'class="chip-opt cb-rasa" data-val="pedas"'),
         'public/index.php renders flavor filter chips dynamically from database'
+    );
+
+    // Quick status conflict guard: cannot advance a terminal/changed order via quick_status
+    $adminOrdersPage = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $adminJar);
+    $adminOrdersCsrf = extract_csrf($adminOrdersPage['body'], 'admin pesanan conflict check');
+    $quickConflictRes = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => $adminOrdersCsrf,
+            'id' => (string) $createdOrderId,
+            'quick_status' => 'diproses',
+            'return_status' => 'baru',
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $quickConflictRes['status'] === 302 && str_contains($quickConflictRes['location'], 'error=status_conflict'),
+        'update_status.php rejects quick_status=diproses when order is no longer baru'
+    );
+    $conflictAlertRes = http_request($baseUrl . '/admin/pesanan/pesanan.php?error=status_conflict', null, $adminJar);
+    e2e_true(
+        $conflictAlertRes['status'] === 200 && str_contains($conflictAlertRes['body'], 'Status pesanan sudah berubah sebelum aksi diproses'),
+        'pesanan.php renders status_conflict error alert'
+    );
+
+    // tambah_menu.php prefills category from active menu filter
+    $addMenuWithKat = http_request($baseUrl . '/admin/menu/tambah_menu.php?kategori=2', null, $adminJar);
+    e2e_true(
+        $addMenuWithKat['status'] === 200
+            && preg_match('/<option\s+value="2"\s+selected>/i', $addMenuWithKat['body']) === 1,
+        'tambah_menu.php?kategori=2 preselects active category option'
+    );
+
+    // Store 12 page_menu.php no longer emits broken plain-text foto_menu image URLs
+    $store12Page = http_request($baseUrl . '/public/page_menu.php?id_toko=12', null, $anonJar);
+    e2e_true(
+        $store12Page['status'] === 200
+            && !str_contains($store12Page['body'], 'assets/images/makanan/Ayam%20Bakar%20Asam%20Pedes%20Manis'),
+        'page_menu.php?id_toko=12 renders fallback icons instead of broken non-file foto_menu URLs'
     );
 
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
