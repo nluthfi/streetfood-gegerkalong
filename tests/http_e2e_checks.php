@@ -97,6 +97,8 @@ $createdMenuId = 0;
 $createdReviewIds = [];
 $adminUserId = 0;
 $ownerUserId = 0;
+$emptyOwnerUserId = 0;
+$emptyStoreId = 0;
 $toggledMenuId = 0;
 $originalAvailability = 1;
 $testedStoreId = 0;
@@ -2276,6 +2278,56 @@ try {
         'page_menu.php?id_toko=12 renders fallback icons instead of broken non-file foto_menu URLs'
     );
 
+    // Menu detail modal includes Edit Menu & Duplikat shortcuts
+    $menuListRes = http_request($baseUrl . '/admin/menu/menu.php', null, $adminJar);
+    e2e_true(
+        $menuListRes['status'] === 200
+            && str_contains($menuListRes['body'], 'Edit Menu')
+            && str_contains($menuListRes['body'], 'Duplikat'),
+        'admin/menu/menu.php detail modal exposes Edit Menu and Duplikat links'
+    );
+
+    // Readiness warnings for store with 0 menus and 0 payment methods (toko.php & owner dashboard.php)
+    $emptyStoreName = 'Empty Readiness Warung ' . $suffix;
+    $insEmptyStore = $db->prepare(
+        "INSERT INTO toko (nama_toko, foto_outlet, lokasi, jam_buka, jam_tutup, status_halal, no_telepon, rating) VALUES (?, '', 'Jl. Gegerkalong', '08:00:00', '20:00:00', 'belum tersertifikasi', '081200001111', NULL)"
+    );
+    $insEmptyStore->bind_param('s', $emptyStoreName);
+    $insEmptyStore->execute();
+    $emptyStoreId = (int) $db->insert_id;
+
+    $emptyOwnerName = 'e2e_empty_' . $suffix;
+    $insUser->bind_param('sssi', $emptyOwnerName, $hash, $roleToko, $emptyStoreId);
+    $insUser->execute();
+    $emptyOwnerUserId = (int) $db->insert_id;
+
+    $tokoWarnRes = http_request($baseUrl . '/admin/toko/toko.php?q=' . urlencode($emptyStoreName), null, $adminJar);
+    e2e_true(
+        $tokoWarnRes['status'] === 200
+            && str_contains($tokoWarnRes['body'], 'Belum ada menu')
+            && str_contains($tokoWarnRes['body'], 'Belum ada bayar'),
+        'admin/toko/toko.php flags stores missing menus and payment methods'
+    );
+
+    $emptyOwnerJar = $tmpDir . '/empty_owner.cookies';
+    $emptyLoginGet = http_request($baseUrl . '/admin/auth/login.php', null, $emptyOwnerJar);
+    $emptyLoginCsrf = extract_csrf($emptyLoginGet['body'], 'empty owner login');
+    $emptyLoginPost = http_request(
+        $baseUrl . '/admin/auth/proses_login.php',
+        ['csrf_token' => $emptyLoginCsrf, 'username' => $emptyOwnerName, 'password' => $initialPass],
+        $emptyOwnerJar
+    );
+    e2e_true($emptyLoginPost['status'] === 302, 'empty owner login succeeds');
+    $emptyDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $emptyOwnerJar);
+    e2e_true(
+        $emptyDashRes['status'] === 200
+            && str_contains($emptyDashRes['body'], 'Belum ada menu')
+            && str_contains($emptyDashRes['body'], 'Belum ada metode bayar')
+            && str_contains($emptyDashRes['body'], 'Belum ada menu ditambahkan')
+            && !str_contains($emptyDashRes['body'], 'Semua menu tersedia'),
+        'owner dashboard.php shows readiness warnings and accurate empty-menu subtext'
+    );
+
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
     for ($rl = 0; $rl < 10; $rl++) {
         record_rate_attempt('order_submit', 600);
@@ -2349,12 +2401,17 @@ try {
     if ($createdReviewIds && $testedStoreId > 0) {
         sync_store_rating($db, $testedStoreId);
     }
-    foreach ([$ownerUserId, $adminUserId] as $uid) {
+    foreach ([$emptyOwnerUserId, $ownerUserId, $adminUserId] as $uid) {
         if ($uid > 0) {
             $delUser = $db->prepare('DELETE FROM users WHERE id_user = ?');
             $delUser->bind_param('i', $uid);
             $delUser->execute();
         }
+    }
+    if ($emptyStoreId > 0) {
+        $delEmptyStore = $db->prepare('DELETE FROM toko WHERE id_toko = ?');
+        $delEmptyStore->bind_param('i', $emptyStoreId);
+        $delEmptyStore->execute();
     }
     $db->close();
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';

@@ -290,6 +290,15 @@ for (const rel of [
     assert.equal(item1.classList.contains('in-cart'), false);
     assert.equal(katNav1Badge.textContent, '1');
 
+    // Decrementing last item to 0 hides stale sync notice and strips #cart hash; fresh add clears stale notice
+    ctx.window.location.hash = '#cart';
+    ctx.changeQty(11, -1);
+    assert.equal(ids.cartSyncNotice.hidden, true);
+    assert.equal(ctx.window.location.hash, '');
+    ids.cartSyncNotice.hidden = false;
+    ctx.addToCart(11);
+    assert.equal(ids.cartSyncNotice.hidden, true);
+
     ctx.clearCart();
     assert.equal(ids.checkoutButton.disabled, true);
     assert.match(ids.checkoutButton.innerHTML, /Checkout$/);
@@ -700,6 +709,12 @@ for (const rel of [
     sortEl.value = 'ulasan_desc';
     ctx.applyFilters(false);
     assert.deepEqual(grid.children.map(c => c.dataset.id), ['1', '2', '3']);
+
+    card1.dataset.rating = '4.9';
+    sortEl.value = 'rating_desc';
+    ctx.applyFilters(false);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['1', '3', '2']);
+    card1.dataset.rating = '4.8';
 
     ctx.toggleFavoriteStore(2);
     assert.equal(ids.favCountBadge.textContent, '1');
