@@ -859,9 +859,15 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         }
     }
 
+    function resetCartSyncNotice() {
+        const notice = document.getElementById('cartSyncNotice');
+        if (notice) notice.hidden = true;
+    }
+
     function addToCart(id) {
         const el = document.querySelector('.menu-item[data-id="' + id + '"]');
         if (!el || el.dataset.available !== '1') return;
+        const wasEmpty = Object.keys(cart).length === 0;
         const nama = el.dataset.nama;
         const harga = parseInt(el.dataset.harga, 10);
         const foto = el.dataset.foto;
@@ -871,6 +877,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (cart[id].qty < 99) {
             cart[id].qty++;
         }
+        if (wasEmpty) resetCartSyncNotice();
         renderQtyControl(id);
         persistCart();
         updateCartFloat();
@@ -884,6 +891,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         if (!cart[id]) return;
         cart[id].qty = Math.min(99, cart[id].qty + delta);
         if (cart[id].qty <= 0) delete cart[id];
+        if (Object.keys(cart).length === 0) {
+            resetCartSyncNotice();
+            clearCartHash();
+        }
         renderQtyControl(id);
         persistCart();
         updateCartFloat();
@@ -904,8 +915,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         cart = {};
         persistCart();
         ids.forEach(id => renderQtyControl(id));
-        const notice = document.getElementById('cartSyncNotice');
-        if (notice) notice.hidden = true;
+        resetCartSyncNotice();
         clearCartHash();
         updateCartFloat();
         renderCartDrawer();
@@ -1362,8 +1372,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             cart = loadCartFromStorage();
             const hadSync = reconcileCartWithLiveMenu();
             if (!hadSync && !Object.keys(cart).length) {
-                const notice = document.getElementById('cartSyncNotice');
-                if (notice) notice.hidden = true;
+                resetCartSyncNotice();
             }
             new Set([...prevIds, ...Object.keys(cart)]).forEach(id => renderQtyControl(id));
             updateCartFloat();
