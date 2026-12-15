@@ -72,10 +72,7 @@ $buildPageHref = static function (int $targetPage) use ($activeQuery): string {
     return 'pesanan.php?' . http_build_query($args);
 };
 
-if ($page > $totalPages) {
-    header('Location: ' . $buildPageHref($totalPages));
-    exit;
-}
+admin_clamp_page_redirect($page, $totalPages, $buildPageHref);
 
 $sql = "SELECT p.*, t.nama_toko, m.nama_mitra, b.metode_pembayaran
         FROM pesanan p

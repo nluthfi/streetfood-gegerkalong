@@ -212,10 +212,7 @@ $buildPageHref = static function (int $targetPage) use ($halalFilter, $statusFil
     return 'toko.php?' . http_build_query($args);
 };
 
-if ($page > $totalPages) {
-    header('Location: ' . $buildPageHref($totalPages));
-    exit;
-}
+admin_clamp_page_redirect($page, $totalPages, $buildPageHref);
 
 $stmt = $koneksi->prepare("SELECT t.* FROM toko t $whereSql ORDER BY $orderSql LIMIT ? OFFSET ?");
 $listTypes = $types . 'ii';

@@ -111,10 +111,7 @@ $buildPageHref = static function (int $targetPage) use ($activeMenuFilters): str
     return 'menu.php' . ($args ? '?' . http_build_query($args) : '');
 };
 
-if ($page > $totalPages) {
-    header('Location: ' . $buildPageHref($totalPages));
-    exit;
-}
+admin_clamp_page_redirect($page, $totalPages, $buildPageHref);
 
 $listSql = "SELECT m.id_menu, m.id_toko, m.id_kategori, m.nama_menu, m.foto_menu, m.deskripsi, m.harga, m.is_available,
                    k.kategori_makanan, t.nama_toko

@@ -247,10 +247,7 @@ if ($params) {
 $countStmt->execute();
 $totalRows = (int) ($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
-if ($page > $totalPages) {
-    header('Location: ' . $buildReviewHref(['page' => $totalPages]));
-    exit;
-}
+admin_clamp_page_redirect($page, $totalPages, static fn(int $p): string => $buildReviewHref(['page' => $p]));
 
 $listSql = "SELECT r.id_review, r.id_toko, r.nama_pengulas, r.rating, r.komentar, r.tanggal_review, t.nama_toko
             FROM review r

@@ -41,3 +41,35 @@ function render_admin_pagination(int $page, int $totalPages, callable $buildHref
     }
     echo '</ul></nav>';
 }
+
+/**
+ * Appends safe success/error flash keys onto a clamped pagination redirect URL.
+ */
+function admin_clamped_page_url(string $targetUrl, array $query): string
+{
+    $flash = [];
+    foreach (['success', 'error'] as $key) {
+        $val = $query[$key] ?? '';
+        if (is_string($val) && preg_match('/^[A-Za-z0-9_-]{1,50}$/', $val) === 1) {
+            $flash[$key] = $val;
+        }
+    }
+    if ($flash === []) {
+        return $targetUrl;
+    }
+
+    return $targetUrl . (str_contains($targetUrl, '?') ? '&' : '?') . http_build_query($flash);
+}
+
+/**
+ * Redirects out-of-range admin pagination requests to totalPages while preserving flash alerts.
+ */
+function admin_clamp_page_redirect(int $page, int $totalPages, callable $buildHref, ?array $query = null): void
+{
+    if ($page <= $totalPages) {
+        return;
+    }
+
+    header('Location: ' . admin_clamped_page_url((string) $buildHref($totalPages), $query ?? $_GET));
+    exit;
+}
