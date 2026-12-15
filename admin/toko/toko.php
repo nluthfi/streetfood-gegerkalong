@@ -389,12 +389,23 @@ include '../../app/views/layout/sidebar.php';
                             </td>
                             <td>
                                 <div class="d-flex gap-1 flex-wrap">
+                                    <?php if ($menuCount === 0): ?>
+                                    <a href="<?= e(app_url('admin/menu/tambah_menu.php?toko=' . $tid)) ?>" class="usage-pill usage-pill-warn" title="Tambahkan menu pertama toko ini">
+                                        Belum ada menu
+                                    </a>
+                                    <?php else: ?>
                                     <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat menu toko ini">
                                         <?= number_format($menuCount) ?> menu
                                     </a>
+                                    <?php endif; ?>
                                     <?php if ($menuHabisCount > 0): ?>
                                     <a href="<?= e(app_url('admin/menu/menu.php?' . http_build_query(['toko' => $tid, 'status' => 'habis']))) ?>" class="usage-pill usage-pill-warn" title="Lihat menu habis toko ini">
-                                        <?= number_format($menuHabisCount) ?> habis
+                                        <?= $menuHabisCount === $menuCount ? 'Semua habis' : number_format($menuHabisCount) . ' habis' ?>
+                                    </a>
+                                    <?php endif; ?>
+                                    <?php if (empty($metodeByToko[$tid])): ?>
+                                    <a href="<?= e('edit_toko.php?' . http_build_query(array_merge(['id' => $tid], $activeTokoFilters))) ?>" class="usage-pill usage-pill-warn" title="Atur metode pembayaran toko ini">
+                                        Belum ada bayar
                                     </a>
                                     <?php endif; ?>
                                     <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="usage-pill" title="Lihat pesanan toko ini">

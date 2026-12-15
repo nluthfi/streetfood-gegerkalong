@@ -43,11 +43,12 @@ if ($storeScopeId !== null) {
             1 AS total_toko,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ?) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ? AND is_available = 0) AS menu_habis,
+            (SELECT COUNT(*) FROM metode_toko WHERE id_toko = ?) AS total_metode,
             0 AS total_pembayaran,
             (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan,
             (SELECT COUNT(*) FROM review WHERE id_toko = ? AND rating <= 3) AS low_reviews
     ");
-    $statsStmt->bind_param('iiii', $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId);
+    $statsStmt->bind_param('iiiii', $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId);
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
 } else {
@@ -205,7 +206,9 @@ foreach ($peakHours as $ph) {
         $maxPeakOrders = (int) $ph['order_count'];
     }
 }
+$totalMenuCount = (int) ($stats['total_menu'] ?? 0);
 $menuHabisCount = (int) ($stats['menu_habis'] ?? 0);
+$totalMetodeCount = (int) ($stats['total_metode'] ?? 0);
 $lowReviewsCount = (int) ($stats['low_reviews'] ?? 0);
 
 $reviewWhere = $storeScopeId !== null ? 'WHERE r.id_toko = ?' : '';
@@ -279,10 +282,21 @@ include '../app/views/layout/sidebar.php';
                         <span><?= e(number_format($storeRating, 1)) ?></span>
                     </a>
                     <?php endif; ?>
-                    <?php if ($menuHabisCount > 0): ?>
+                    <?php if ($totalMenuCount === 0): ?>
+                    <a href="<?= app_url('admin/menu/tambah_menu.php') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                        <span>Belum ada menu</span>
+                    </a>
+                    <?php elseif ($menuHabisCount > 0): ?>
                     <a href="<?= app_url('admin/menu/menu.php?status=habis') ?>" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-                        <span><?= number_format($menuHabisCount) ?> menu habis</span>
+                        <span><?= $menuHabisCount === $totalMenuCount ? 'Semua menu habis' : number_format($menuHabisCount) . ' menu habis' ?></span>
+                    </a>
+                    <?php endif; ?>
+                    <?php if ($totalMetodeCount === 0): ?>
+                    <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
+                        <span>Belum ada metode bayar</span>
                     </a>
                     <?php endif; ?>
                     <?php if ($lowReviewsCount > 0): ?>
@@ -442,13 +456,18 @@ include '../app/views/layout/sidebar.php';
         </a>
         <?php endif; ?>
 
+        <?php
+        $menuCardSub = $totalMenuCount === 0
+            ? 'Belum ada menu ditambahkan'
+            : ($menuHabisCount === $totalMenuCount
+                ? 'Semua menu sedang habis'
+                : ($menuHabisCount > 0 ? number_format($menuHabisCount) . ' menu habis · cek daftar' : 'Semua menu tersedia'));
+        ?>
         <a href="<?= app_url($menuHabisCount > 0 ? 'admin/menu/menu.php?status=habis' : 'admin/menu/menu.php') ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Menu</h6>
-                <h3><?= number_format((int) $stats['total_menu']) ?></h3>
-                <span class="dashboard-card-sub">
-                    <?= $menuHabisCount > 0 ? number_format($menuHabisCount) . ' menu habis · cek daftar' : 'Semua menu tersedia' ?>
-                </span>
+                <h3><?= number_format($totalMenuCount) ?></h3>
+                <span class="dashboard-card-sub"><?= e($menuCardSub) ?></span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-utensils" aria-hidden="true"></i>
