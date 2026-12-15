@@ -239,6 +239,7 @@ $successMessages = [
 $errorMessages = [
     'forbidden' => 'Anda tidak memiliki akses ke halaman tersebut.',
     'courier_required' => 'Pilih mitra pengiriman di halaman Pesanan sebelum mengubah status menjadi Dikirim.',
+    'status_conflict' => 'Status pesanan sudah berubah sebelum aksi diproses. Periksa status terbaru di bawah ini.',
     'store_hours' => 'Format jam operasional atau info toko tidak valid.',
 ];
 $pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);

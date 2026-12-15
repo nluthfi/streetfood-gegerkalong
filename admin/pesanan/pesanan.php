@@ -113,6 +113,7 @@ $successMessages = [
 ];
 $errorMessages = [
     'courier_required' => 'Pilih mitra pengiriman terlebih dahulu sebelum mengubah status menjadi Dikirim.',
+    'status_conflict' => 'Status pesanan sudah berubah sebelum aksi diproses. Periksa status terbaru di daftar.',
     'noselection' => 'Pilih minimal satu pesanan terlebih dahulu.',
     'bulk_noop' => 'Tidak ada pesanan terpilih yang memenuhi syarat perubahan status tersebut.',
 ];

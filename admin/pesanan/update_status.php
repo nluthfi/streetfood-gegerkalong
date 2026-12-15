@@ -26,6 +26,30 @@ try {
         exit('Akses ditolak.');
     }
 
+    $returnTo = trim((string) ($_POST['return_to'] ?? ''));
+    $returnQuery = order_return_query_from_post($_POST, current_user_store_id());
+    $redirectResult = static function (string $key, string $value) use ($returnTo, $returnQuery): never {
+        if ($returnTo === 'dashboard') {
+            header('Location: ../dashboard.php?' . http_build_query([$key => $value]));
+            exit;
+        }
+        header('Location: pesanan.php?' . http_build_query(array_merge([$key => $value], $returnQuery)));
+        exit;
+    };
+
+    $existingStatus = (string) ($existing['status'] ?? '');
+    if ($quickStatus !== '') {
+        $allowedSources = match ($quickStatus) {
+            'diproses' => ['baru'],
+            'dikirim' => ['diproses'],
+            'selesai' => ['diproses', 'dikirim'],
+            default => [],
+        };
+        if (!in_array($existingStatus, $allowedSources, true)) {
+            $redirectResult('error', 'status_conflict');
+        }
+    }
+
     $hasMitraField = array_key_exists('id_mitra', $_POST);
     if ($hasMitraField) {
         $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
@@ -37,16 +61,8 @@ try {
         $idMitra = $existing['id_mitra'] !== null ? (int) $existing['id_mitra'] : null;
     }
 
-    $returnTo = trim((string) ($_POST['return_to'] ?? ''));
-    $returnQuery = order_return_query_from_post($_POST, current_user_store_id());
-
     if ($status === 'dikirim' && $idMitra === null) {
-        if ($returnTo === 'dashboard') {
-            header('Location: ../dashboard.php?error=courier_required');
-            exit;
-        }
-        header('Location: pesanan.php?' . http_build_query(array_merge(['error' => 'courier_required'], $returnQuery)));
-        exit;
+        $redirectResult('error', 'courier_required');
     }
 
     // Rotate token whenever courier changes or is newly assigned; clear when switched to self-pickup
@@ -66,23 +82,26 @@ try {
     } else {
         $alasanBatal = $existing['alasan_batal'] !== null ? (string) $existing['alasan_batal'] : null;
     }
-    $statusChanged = ((string) ($existing['status'] ?? '') !== $status) ? 1 : 0;
+    $statusChanged = ($existingStatus !== $status) ? 1 : 0;
 
+    $whereSql = $quickStatus !== '' ? 'WHERE id_pesanan = ? AND status = ?' : 'WHERE id_pesanan = ?';
     $stmt = $koneksi->prepare(
-        'UPDATE pesanan
+        "UPDATE pesanan
          SET status = ?, id_mitra = ?, delivery_token = ?, alasan_batal = ?,
              status_updated_at = IF(?, NOW(), status_updated_at)
-         WHERE id_pesanan = ?'
+         {$whereSql}"
     );
-    $stmt->bind_param('sissii', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id);
-    $stmt->execute();
-
-    if ($returnTo === 'dashboard') {
-        header('Location: ../dashboard.php?success=order_status');
-        exit;
+    if ($quickStatus !== '') {
+        $stmt->bind_param('sissiis', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id, $existingStatus);
+    } else {
+        $stmt->bind_param('sissii', $status, $idMitra, $nextToken, $alasanBatal, $statusChanged, $id);
     }
-    header('Location: pesanan.php?' . http_build_query(array_merge(['success' => 'status'], $returnQuery)));
-    exit;
+    $stmt->execute();
+    if ($quickStatus !== '' && $stmt->affected_rows !== 1) {
+        $redirectResult('error', 'status_conflict');
+    }
+
+    $redirectResult('success', $returnTo === 'dashboard' ? 'order_status' : 'status');
 } catch (Throwable $e) {
     admin_error($e, 'Status pesanan gagal diperbarui.');
 }
