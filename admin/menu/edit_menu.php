@@ -2,6 +2,7 @@
 require_once '../../app/config/security.php';
 require_admin();
 require_once '../../app/config/database.php';
+require_once '../../app/views/layout/alerts.php';
 require_once '../../app/views/layout/media.php';
 require_once __DIR__ . '/_filters.php';
 
@@ -48,6 +49,11 @@ while ($r = mysqli_fetch_assoc($q)) {
     $rasa_menu[] = (int) $r['id_rasa'];
 }
 
+$ordStmt = $koneksi->prepare('SELECT 1 FROM detail_pesanan WHERE id_menu = ? LIMIT 1');
+$ordStmt->bind_param('i', $id);
+$ordStmt->execute();
+$hasOrderHistory = $ordStmt->get_result()->num_rows > 0;
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -59,6 +65,10 @@ include '../../app/views/layout/sidebar.php';
                 <h2>Edit Menu</h2>
                 <p>Ubah data menu street food</p>
             </div>
+
+            <?php render_admin_alerts([], [
+                'store_locked' => 'Toko tidak dapat diubah karena menu ini sudah tercatat dalam riwayat pesanan.',
+            ]); ?>
 
             <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
@@ -115,7 +125,7 @@ include '../../app/views/layout/sidebar.php';
 
                 <div class="mb-3">
                     <label for="id_toko" class="form-label">Toko</label>
-                    <select id="id_toko" name="id_toko" class="form-select" required>
+                    <select id="id_toko"<?= $hasOrderHistory ? '' : ' name="id_toko"' ?> class="form-select"<?= $hasOrderHistory ? ' disabled' : ' required' ?>>
                         <?php while ($t = mysqli_fetch_assoc($toko)): ?>
                         <option value="<?= (int) $t['id_toko'] ?>"
                             <?= (int) $t['id_toko'] === (int) $menu['id_toko'] ? 'selected' : '' ?>>
@@ -123,6 +133,10 @@ include '../../app/views/layout/sidebar.php';
                         </option>
                         <?php endwhile; ?>
                     </select>
+                    <?php if ($hasOrderHistory): ?>
+                    <input type="hidden" name="id_toko" value="<?= (int) $menu['id_toko'] ?>">
+                    <div class="form-text">Toko dikunci karena menu ini sudah memiliki riwayat pesanan.</div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="mb-4">
