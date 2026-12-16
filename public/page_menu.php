@@ -1038,22 +1038,30 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         });
 
         if (menuState.sort !== '') {
+            const isAvail = el => (el.dataset.available === '1' ? 1 : 0);
+            const numOrder = el => parseInt(el.dataset.order, 10) || 0;
             const sorted = [...matching].sort((a, b) => {
                 if (menuState.sort === 'terlaris') {
                     const soldDiff = (parseInt(b.dataset.sold || '0', 10) || 0) - (parseInt(a.dataset.sold || '0', 10) || 0);
                     if (soldDiff !== 0) return soldDiff;
-                    return parseInt(a.dataset.order, 10) - parseInt(b.dataset.order, 10);
+                    return (isAvail(b) - isAvail(a)) || (numOrder(a) - numOrder(b));
                 }
                 if (menuState.sort === 'harga_asc') {
-                    return parseInt(a.dataset.harga, 10) - parseInt(b.dataset.harga, 10);
+                    return ((parseInt(a.dataset.harga, 10) || 0) - (parseInt(b.dataset.harga, 10) || 0))
+                        || (isAvail(b) - isAvail(a))
+                        || (numOrder(a) - numOrder(b));
                 }
                 if (menuState.sort === 'harga_desc') {
-                    return parseInt(b.dataset.harga, 10) - parseInt(a.dataset.harga, 10);
+                    return ((parseInt(b.dataset.harga, 10) || 0) - (parseInt(a.dataset.harga, 10) || 0))
+                        || (isAvail(b) - isAvail(a))
+                        || (numOrder(a) - numOrder(b));
                 }
                 if (menuState.sort === 'nama_az') {
-                    return (a.dataset.title || '').localeCompare(b.dataset.title || '', 'id');
+                    return (a.dataset.title || '').localeCompare(b.dataset.title || '', 'id')
+                        || (isAvail(b) - isAvail(a))
+                        || (numOrder(a) - numOrder(b));
                 }
-                return parseInt(a.dataset.order, 10) - parseInt(b.dataset.order, 10);
+                return numOrder(a) - numOrder(b);
             });
 
             sorted.forEach(item => flatList.appendChild(item));
