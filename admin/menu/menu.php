@@ -470,6 +470,10 @@ include '../../app/views/layout/sidebar.php';
                     <span class="detail-value"><?= (int) ($row['is_available'] ?? 1) === 1 ? 'Tersedia' : 'Habis' ?></span>
                 </div>
                 <div class="detail-item">
+                    <span class="detail-label">Terjual</span>
+                    <span class="detail-value"><?= number_format($soldByMenu[$mid] ?? 0) ?> porsi</span>
+                </div>
+                <div class="detail-item">
                     <span class="detail-label">Rasa</span>
                     <div class="d-flex gap-2 flex-wrap">
                         <?php if ($rasas): ?>
@@ -488,6 +492,11 @@ include '../../app/views/layout/sidebar.php';
                     <a href="<?= e('tambah_menu.php?' . http_build_query(array_merge(['copy' => $mid], $activeMenuFilters))) ?>" class="btn btn-sm btn-outline-secondary">
                         <i class="fa-regular fa-copy" aria-hidden="true"></i> Duplikat
                     </a>
+                    <?php if (!empty($row['id_toko'])): ?>
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $row['id_toko'])) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-light">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
+                    </a>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

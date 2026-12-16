@@ -54,6 +54,16 @@ $ordStmt->bind_param('i', $id);
 $ordStmt->execute();
 $hasOrderHistory = $ordStmt->get_result()->num_rows > 0;
 
+$soldStmt = $koneksi->prepare(
+    "SELECT COALESCE(SUM(dp.jumlah), 0) AS qty_sold
+     FROM detail_pesanan dp
+     JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+     WHERE dp.id_menu = ? AND p.status <> 'dibatalkan'"
+);
+$soldStmt->bind_param('i', $id);
+$soldStmt->execute();
+$soldCount = (int) ($soldStmt->get_result()->fetch_assoc()['qty_sold'] ?? 0);
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -64,6 +74,28 @@ include '../../app/views/layout/sidebar.php';
             <div class="form-title">
                 <h2>Edit Menu</h2>
                 <p>Ubah data menu street food</p>
+                <?php
+                $menuAvailable = (int) ($menu['is_available'] ?? 1) === 1;
+                $menuStoreId = (int) $menu['id_toko'];
+                $storeOrderParam = $storeScopeId === null ? ('?toko=' . $menuStoreId) : '';
+                ?>
+                <div class="d-flex gap-2 flex-wrap align-items-center mt-2">
+                    <span class="order-status-badge <?= $menuAvailable ? 'order-status-selesai' : 'order-status-dibatalkan' ?>">
+                        <?= $menuAvailable ? 'Tersedia' : 'Habis' ?>
+                    </span>
+                    <?php if ($soldCount > 0): ?>
+                    <span class="usage-pill"><?= number_format($soldCount) ?> terjual</span>
+                    <?php endif; ?>
+                    <a href="<?= e($backHref) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Daftar Menu
+                    </a>
+                    <a href="<?= e(app_url('admin/pesanan/pesanan.php' . $storeOrderParam)) ?>" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-receipt" aria-hidden="true"></i> Pesanan
+                    </a>
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $menuStoreId)) ?>" target="_blank" rel="noopener" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
+                    </a>
+                </div>
             </div>
 
             <?php render_admin_alerts([], [
