@@ -1371,8 +1371,11 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             const prevIds = Object.keys(cart);
             cart = loadCartFromStorage();
             const hadSync = reconcileCartWithLiveMenu();
-            if (!hadSync && !Object.keys(cart).length) {
+            if (!hadSync) {
                 resetCartSyncNotice();
+                if (!Object.keys(cart).length) {
+                    clearCartHash();
+                }
             }
             new Set([...prevIds, ...Object.keys(cart)]).forEach(id => renderQtyControl(id));
             updateCartFloat();
