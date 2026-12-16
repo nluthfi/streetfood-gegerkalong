@@ -138,7 +138,7 @@ for ($i = 0; $i < 7; $i++) {
 
 $recentStmt = $koneksi->prepare("
     SELECT p.id_pesanan, p.id_toko, p.id_mitra, p.delivery_token, p.nama_pemesan, p.no_telepon,
-           p.alamat_pengiriman, p.catatan, p.alasan_batal, p.total, p.status, p.tanggal_pesanan,
+           p.alamat_pengiriman, p.catatan, p.alasan_batal, p.total, p.status, p.tanggal_pesanan, p.status_updated_at,
            t.nama_toko, m.nama_mitra, b.metode_pembayaran
     FROM pesanan p
     JOIN toko t ON t.id_toko = p.id_toko
@@ -615,7 +615,12 @@ include '../app/views/layout/sidebar.php';
                             <div class="mt-1"><?= $recentWaitBadge ?></div>
                             <?php endif; ?>
                         </td>
-                        <td><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></td>
+                        <td>
+                            <div><?= e(date('d/m/Y H:i', strtotime($order['tanggal_pesanan']))) ?></div>
+                            <?php if (!empty($order['status_updated_at'])): ?>
+                            <small class="text-muted">Update: <?= e(date('d/m H:i', strtotime((string) $order['status_updated_at']))) ?></small>
+                            <?php endif; ?>
+                        </td>
                         <td>
                             <div class="d-flex gap-1 flex-wrap align-items-center">
                                 <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)): ?>
