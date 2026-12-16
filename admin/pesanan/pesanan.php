@@ -779,16 +779,35 @@ include '../../app/views/layout/sidebar.php';
 <script>
 (() => {
     document.querySelectorAll('[data-status-select]').forEach((select) => {
-        const form = select.closest('form');
-        const reasonInput = form ? form.querySelector('[data-cancel-reason]') : null;
-        if (!reasonInput) return;
-        const syncReason = () => {
-            const isCancelled = select.value === 'dibatalkan';
-            reasonInput.hidden = !isCancelled;
-            reasonInput.disabled = !isCancelled;
+        const form = typeof select.closest === 'function' ? select.closest('form') : null;
+        const reasonInput = form && typeof form.querySelector === 'function' ? form.querySelector('[data-cancel-reason]') : null;
+        const mitraSelect = form && typeof form.querySelector === 'function' ? form.querySelector('select[name="id_mitra"]') : null;
+        const syncFormFields = () => {
+            if (reasonInput) {
+                const isCancelled = select.value === 'dibatalkan';
+                reasonInput.hidden = !isCancelled;
+                reasonInput.disabled = !isCancelled;
+            }
+            if (mitraSelect && typeof mitraSelect.setCustomValidity === 'function') {
+                const missingCourier = select.value === 'dikirim' && mitraSelect.value === '';
+                mitraSelect.setCustomValidity(
+                    missingCourier ? 'Pilih mitra pengiriman terlebih dahulu sebelum mengubah status menjadi Dikirim.' : ''
+                );
+            }
         };
-        select.addEventListener('change', syncReason);
-        syncReason();
+        select.addEventListener('change', syncFormFields);
+        if (mitraSelect) mitraSelect.addEventListener('change', syncFormFields);
+        if (form && typeof form.addEventListener === 'function') {
+            form.addEventListener('submit', (e) => {
+                if (e && e.submitter && e.submitter.name === 'quick_status') return;
+                syncFormFields();
+                if (mitraSelect && select.value === 'dikirim' && mitraSelect.value === '') {
+                    e.preventDefault();
+                    if (typeof form.reportValidity === 'function') form.reportValidity();
+                }
+            });
+        }
+        syncFormFields();
     });
 
     const inputs = document.querySelectorAll('.courier-link-input[data-courier-path]');
