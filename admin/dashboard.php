@@ -676,6 +676,9 @@ include '../app/views/layout/sidebar.php';
                     <span><?= number_format($menuHabisCount) ?> menu habis</span>
                 </a>
                 <?php endif; ?>
+                <a href="<?= app_url('admin/pesanan/export_csv.php?mode=items') ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Menu CSV
+                </a>
                 <a href="<?= app_url('admin/menu/menu.php') ?>" class="btn btn-outline-secondary">
                     Kelola Menu
                 </a>
