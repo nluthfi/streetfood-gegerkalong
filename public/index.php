@@ -899,7 +899,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
             if (state.sort === 'rating_asc') {
                 const ra = numRating(a);
                 const rb = numRating(b);
-                return ((ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER)) || (numOrder(a) - numOrder(b));
+                return ((ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'nama_az') {
                 return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');
