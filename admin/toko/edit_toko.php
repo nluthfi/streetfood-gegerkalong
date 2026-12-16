@@ -57,6 +57,15 @@ while ($r = mysqli_fetch_assoc($q2)) {
 
 $jamBuka = $toko['jam_buka'] ? substr((string) $toko['jam_buka'], 0, 5) : '';
 $jamTutup = $toko['jam_tutup'] ? substr((string) $toko['jam_tutup'], 0, 5) : '';
+$isPaused = (int) ($toko['is_paused'] ?? 0) === 1;
+$scheduleOpen = is_store_open($toko['jam_buka'] ?? null, $toko['jam_tutup'] ?? null, null, $isPaused);
+$editStatusLabel = $isPaused
+    ? 'Tutup Sementara'
+    : ($scheduleOpen === false ? 'Aktif (di luar jam)' : 'Aktif');
+$editStatusClass = $isPaused
+    ? 'order-status-dibatalkan'
+    : ($scheduleOpen === false ? 'order-status-baru' : 'order-status-selesai');
+$storeRating = !empty($toko['rating']) ? (float) $toko['rating'] : null;
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -72,7 +81,14 @@ include '../../app/views/layout/sidebar.php';
                 $storeTid = (int) $toko['id_toko'];
                 $storeScopeParam = $storeScopeId === null ? ('?toko=' . $storeTid) : '';
                 ?>
-                <div class="d-flex gap-2 flex-wrap mt-2">
+                <div class="d-flex gap-2 flex-wrap align-items-center mt-2">
+                    <span class="order-status-badge <?= e($editStatusClass) ?>"><?= e($editStatusLabel) ?></span>
+                    <?php if ($storeRating !== null): ?>
+                    <a href="<?= e(app_url('admin/ulasan/ulasan.php' . $storeScopeParam)) ?>" class="rating-badge text-decoration-none" title="Lihat ulasan toko ini">
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                        <span><?= e(number_format($storeRating, 1)) ?></span>
+                    </a>
+                    <?php endif; ?>
                     <a href="<?= e(app_url('admin/menu/menu.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
                         <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Menu
                     </a>
@@ -87,6 +103,9 @@ include '../../app/views/layout/sidebar.php';
                         <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Akun Pemilik
                     </a>
                     <?php endif; ?>
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $storeTid)) ?>" target="_blank" rel="noopener" class="usage-pill text-decoration-none">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
+                    </a>
                 </div>
             </div>
 
