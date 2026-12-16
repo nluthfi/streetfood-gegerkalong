@@ -710,6 +710,7 @@ include '../../app/views/layout/sidebar.php';
                 ?>
                 <p class="mb-1">
                     <strong>Alamat Pengantaran:</strong> <?= e($order['alamat_pengiriman']) ?>
+                    <button type="button" class="btn-copy-code ms-1" data-copy-text="<?= e($order['alamat_pengiriman']) ?>">Salin</button>
                     <?php if ($orderMapsUrl !== null): ?>
                     <a href="<?= e($orderMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link ms-1">
                         <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Maps
