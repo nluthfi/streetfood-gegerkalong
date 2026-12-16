@@ -488,6 +488,15 @@ include '../../app/views/layout/sidebar.php';
     $mitras = $mitraByToko[$tid] ?? [];
     $metodes = $metodeByToko[$tid] ?? [];
     $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
+    $modalHoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, true) ?: '-';
+    $modalIsPaused = (int) ($row['is_paused'] ?? 0) === 1;
+    $modalScheduleOpen = is_store_open($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, null, $modalIsPaused);
+    $modalStatusLabel = $modalIsPaused
+        ? 'Tutup Sementara'
+        : ($modalScheduleOpen === false ? 'Aktif (di luar jam)' : 'Aktif');
+    $modalStatusClass = $modalIsPaused
+        ? 'order-status-dibatalkan'
+        : ($modalScheduleOpen === false ? 'order-status-baru' : 'order-status-selesai');
 ?>
 <div class="modal fade" id="detail<?= $tid ?>" tabindex="-1" aria-labelledby="tokoTitle<?= $tid ?>" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -583,8 +592,33 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="detail-item">
+                    <span class="detail-label">Status Operasional</span>
+                    <span class="order-status-badge <?= e($modalStatusClass) ?>"><?= e($modalStatusLabel) ?></span>
+                </div>
+
+                <div class="detail-item">
+                    <span class="detail-label">Jam Operasional</span>
+                    <span class="detail-value"><?= e($modalHoursLabel) ?></span>
+                </div>
+
+                <div class="detail-item">
                     <span class="detail-label">Status Halal</span>
                     <span class="badge <?= e($halalInfo['badge']) ?>"><?= e($halalInfo['label']) ?></span>
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <a href="<?= e('edit_toko.php?' . http_build_query(array_merge(['id' => $tid], $activeTokoFilters))) ?>" class="btn btn-sm btn-outline-primary">
+                        <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit Toko
+                    </a>
+                    <a href="<?= e(app_url('admin/menu/menu.php?toko=' . $tid)) ?>" class="btn btn-sm btn-outline-secondary">
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Menu
+                    </a>
+                    <a href="<?= e(app_url('admin/pesanan/pesanan.php?toko=' . $tid)) ?>" class="btn btn-sm btn-outline-secondary">
+                        <i class="fa-solid fa-receipt" aria-hidden="true"></i> Pesanan
+                    </a>
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $tid)) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-light">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
+                    </a>
                 </div>
             </div>
         </div>
