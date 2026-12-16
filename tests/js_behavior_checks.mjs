@@ -2137,6 +2137,128 @@ for (const rel of [
     };
     vm.runInNewContext(extPmRaw, hashClearCtx);
     assert.equal(hashClearReplaced.some(u => !String(u).includes('#cart')), true);
+
+    // page_menu.php: favorite button syncs on pageshow/storage and flat sort breaks ties by availability and order
+    const favStorage = makeStorage({ streetfood_favorite_stores: JSON.stringify([]) });
+    const storeFavIcon = makeElement({ classes: ['fa-regular', 'fa-heart'] });
+    const storeFavBtn = makeElement({ id: 'storeFavBtn', classes: [], children: [storeFavIcon] });
+    const sortFlatList = makeElement({ id: 'menuFlatList', hidden: true });
+    const sortGroupedList = makeElement({ id: 'menuGroupedList', hidden: false });
+    const sortItemSoldOut = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '31', nama: 'Bakso', title: 'bakso', search: 'bakso', rasa: '', katId: '1', harga: '15000', foto: '', available: '0', terlaris: '0', sold: '0', order: '0' },
+    });
+    const sortItemAvailA = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '32', nama: 'Mie A', title: 'mie a', search: 'mie a', rasa: '', katId: '1', harga: '15000', foto: '', available: '1', terlaris: '0', sold: '0', order: '1' },
+    });
+    const sortItemAvailB = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '33', nama: 'Mie B', title: 'mie b', search: 'mie b', rasa: '', katId: '1', harga: '15000', foto: '', available: '1', terlaris: '0', sold: '0', order: '2' },
+    });
+    const sortWinListeners = {};
+    const sortIds = {
+        ...extIds,
+        storeFavBtn,
+        menuFlatList: sortFlatList,
+        menuGroupedList: sortGroupedList,
+        menuSortSelect: makeElement({ id: 'menuSortSelect', value: '' }),
+        'qty-31': makeElement(),
+        'qty-32': makeElement(),
+        'qty-33': makeElement(),
+    };
+    const sortCtx = {
+        localStorage: favStorage,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+            history: { replaceState() {} },
+            addEventListener: (t, fn) => (sortWinListeners[t] ||= []).push(fn),
+        },
+        document: {
+            getElementById: id => sortIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll: sel => (sel === '.menu-item' ? [sortItemSoldOut, sortItemAvailA, sortItemAvailB] : []),
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(extPmRaw, sortCtx);
+    assert.equal(storeFavBtn.classList.contains('active'), false);
+    favStorage.setItem('streetfood_favorite_stores', JSON.stringify(['2']));
+    sortWinListeners.storage.forEach(fn => fn({ key: 'streetfood_favorite_stores' }));
+    assert.equal(storeFavBtn.classList.contains('active'), true);
+    assert.equal(storeFavBtn.getAttribute('aria-pressed'), 'true');
+    favStorage.setItem('streetfood_favorite_stores', JSON.stringify([]));
+    sortWinListeners.pageshow.forEach(fn => fn());
+    assert.equal(storeFavBtn.classList.contains('active'), false);
+
+    sortCtx.selectSort('harga_asc');
+    assert.deepEqual(sortFlatList.children.map(el => el.dataset.id), ['32', '33', '31']);
+
+    // index.php: favorite state and quickFavorit filter sync on storage & pageshow
+    const idxFavStorage = makeStorage({ streetfood_favorite_stores: JSON.stringify([]) });
+    const idxFavIcon = makeElement({ classes: ['fa-regular', 'fa-heart'] });
+    const idxFavBtn = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '7' }, children: [idxFavIcon] });
+    const idxFavCard = makeElement({
+        classes: ['store-card'],
+        dataset: { id: '7', order: '0', title: 'warung', nama: 'warung', halal: '', jamBuka: '08:00:00', jamTutup: '22:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '2', minHarga: '10000', kategoriIds: '', mitraIds: '', bayarIds: '', rasa: '' },
+    });
+    const idxWinListeners = {};
+    const idxFavBadge = makeElement({ id: 'favCountBadge', textContent: '0' });
+    const idxFavIds = {
+        searchInput: makeElement({ id: 'searchInput', value: '' }),
+        searchClear: makeElement({ id: 'searchClear' }),
+        sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+        storesGrid: makeElement({ id: 'storesGrid' }),
+        countVisible: makeElement({ id: 'countVisible' }),
+        emptyState: makeElement({ id: 'emptyState' }),
+        filterDot: makeElement({ id: 'filterDot' }),
+        btnFilter: makeElement({ id: 'btnFilter' }),
+        favCountBadge: idxFavBadge,
+        'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+        'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
+        'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
+        'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
+        'chip-favorit': makeElement({ id: 'chip-favorit', classes: ['fchip'] }),
+    };
+    const idxFavCtx = {
+        Intl,
+        Date,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        setInterval: () => 0,
+        localStorage: idxFavStorage,
+        window: {
+            location: { pathname: '/public/index.php', search: '' },
+            history: { replaceState() {} },
+            addEventListener: (t, fn) => (idxWinListeners[t] ||= []).push(fn),
+        },
+        document: {
+            getElementById: id => idxFavIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll(sel) {
+                if (sel === '.store-card') return [idxFavCard];
+                if (sel === '.store-fav-btn[data-fav-id]') return [idxFavBtn];
+                return [];
+            },
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(extractScripts('public/index.php')[0], idxFavCtx);
+    idxFavCtx.toggleChip('favorit');
+    assert.equal(String(idxFavIds.countVisible.textContent), '0');
+    idxFavStorage.setItem('streetfood_favorite_stores', JSON.stringify(['7']));
+    idxWinListeners.storage.forEach(fn => fn({ key: 'streetfood_favorite_stores' }));
+    assert.equal(idxFavBadge.textContent, '1');
+    assert.equal(idxFavBtn.classList.contains('active'), true);
+    assert.equal(String(idxFavIds.countVisible.textContent), '1');
+    idxFavStorage.setItem('streetfood_favorite_stores', JSON.stringify([]));
+    idxWinListeners.pageshow.forEach(fn => fn());
+    assert.equal(idxFavBadge.textContent, '0');
+    assert.equal(String(idxFavIds.countVisible.textContent), '0');
 }
 
 console.log('All JS behavior checks passed.');

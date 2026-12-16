@@ -451,4 +451,11 @@ check_true(
     'format_courier_dispatch_whatsapp omits Alamat line when delivery address is blank'
 );
 
+check_true(
+    store_operational_badge('08:00', '22:00', true, '12:00') === ['label' => 'Tutup Sementara', 'class' => 'order-status-dibatalkan']
+        && store_operational_badge('08:00', '22:00', false, '23:00') === ['label' => 'Aktif (di luar jam)', 'class' => 'order-status-baru']
+        && store_operational_badge('08:00', '22:00', false, '12:00') === ['label' => 'Aktif', 'class' => 'order-status-selesai'],
+    'store_operational_badge maps paused, out-of-hours, and active stores consistently'
+);
+
 echo "All security and validation checks passed.\n";

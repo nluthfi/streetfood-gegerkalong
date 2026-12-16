@@ -249,6 +249,7 @@ try {
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
+            && (empty($menuRow['lokasi']) || str_contains($receiptRes['body'], 'id="copyStoreAddressBtn"'))
             && (!$mitraRow || (str_contains($receiptRes['body'], $deliveryAddress)
                 && str_contains($receiptRes['body'], 'copyDeliveryAddressBtn')
                 && str_contains($receiptRes['body'], e((string) $expectedDeliveryMapsUrl)))),
@@ -2298,13 +2299,15 @@ try {
         'page_menu.php renders quick review filter reset button when reviews are present'
     );
 
-    // Menu detail modal includes Edit Menu & Duplikat shortcuts
+    // Menu detail modal includes Edit Menu, Duplikat, Terjual count, and Lihat Etalase shortcut
     $menuListRes = http_request($baseUrl . '/admin/menu/menu.php', null, $adminJar);
     e2e_true(
         $menuListRes['status'] === 200
             && str_contains($menuListRes['body'], 'Edit Menu')
-            && str_contains($menuListRes['body'], 'Duplikat'),
-        'admin/menu/menu.php detail modal exposes Edit Menu and Duplikat links'
+            && str_contains($menuListRes['body'], 'Duplikat')
+            && str_contains($menuListRes['body'], 'Terjual')
+            && str_contains($menuListRes['body'], 'Lihat Etalase'),
+        'admin/menu/menu.php detail modal exposes Edit Menu, Duplikat, Terjual count, and Lihat Etalase link'
     );
 
     // Readiness warnings for store with 0 menus and 0 payment methods (toko.php & owner dashboard.php)
@@ -2332,13 +2335,31 @@ try {
         'admin/toko/toko.php flags stores missing menus/payment and shows modal status, hours, and quick links'
     );
 
-    // edit_menu.php exposes Duplikat and Lihat Etalase shortcuts
+    // edit_menu.php exposes status badge, sold count, quick nav pills, Duplikat, and Lihat Etalase shortcuts
     $editMenuShortcutRes = http_request($baseUrl . '/admin/menu/edit_menu.php?id=' . $menuId, null, $adminJar);
     e2e_true(
         $editMenuShortcutRes['status'] === 200
+            && (str_contains($editMenuShortcutRes['body'], 'Tersedia') || str_contains($editMenuShortcutRes['body'], 'Habis'))
+            && str_contains($editMenuShortcutRes['body'], 'terjual')
+            && str_contains($editMenuShortcutRes['body'], 'Daftar Menu')
             && str_contains($editMenuShortcutRes['body'], 'tambah_menu.php?copy=' . $menuId)
             && str_contains($editMenuShortcutRes['body'], 'Lihat Etalase'),
-        'admin/menu/edit_menu.php includes Duplikat and Lihat Etalase shortcuts'
+        'admin/menu/edit_menu.php includes availability badge, sold count, quick links, Duplikat, and Lihat Etalase shortcuts'
+    );
+
+    // dashboard.php Menu Terlaris includes Rekap Menu CSV link and checkout.php shows Dashboard link when signed in
+    $dashMenuCsvRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    $signedInCheckoutRes = http_request(
+        $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
+        null,
+        $adminJar
+    );
+    e2e_true(
+        $dashMenuCsvRes['status'] === 200
+            && str_contains($dashMenuCsvRes['body'], 'export_csv.php?mode=items')
+            && $signedInCheckoutRes['status'] === 200
+            && str_contains($signedInCheckoutRes['body'], 'admin/dashboard.php'),
+        'admin/dashboard.php renders Rekap Menu CSV link and checkout.php links Dashboard when signed in'
     );
 
     // cek_pesanan.php renders inline hint container for saved order chips
