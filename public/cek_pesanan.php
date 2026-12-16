@@ -194,7 +194,7 @@ $statusMeta = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261214a">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261216a">
 </head>
 
 <body>
@@ -293,6 +293,7 @@ $statusMeta = [
                     <button type="button" id="clearRecentOrdersBtn" class="recent-orders-clear">Hapus Riwayat</button>
                 </div>
                 <div id="recentOrdersList" class="recent-orders-list"></div>
+                <div id="recentOrdersHint" class="recent-orders-hint" role="status" hidden></div>
             </div>
         </section>
 
@@ -559,9 +560,17 @@ $statusMeta = [
 
         const box = document.getElementById('recentOrdersBox');
         const list = document.getElementById('recentOrdersList');
+        const hint = document.getElementById('recentOrdersHint');
         const clearBtn = document.getElementById('clearRecentOrdersBtn');
         const idInput = document.getElementById('id_pesanan');
         const phoneInput = document.getElementById('no_telepon');
+
+        const hideRecentHint = () => {
+            if (hint) {
+                hint.hidden = true;
+                hint.textContent = '';
+            }
+        };
 
         if (phoneInput && !phoneInput.value) {
             try {
@@ -578,6 +587,7 @@ $statusMeta = [
             const digits = raw.replace(/\D/g, '');
             const invalid = raw !== '' && digits.length < 6;
             phoneInput.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
+            if (digits.length >= 6) hideRecentHint();
             return !invalid;
         };
         if (phoneInput) {
@@ -613,6 +623,7 @@ $statusMeta = [
                 btn.type = 'button';
                 btn.className = 'recent-order-chip';
                 btn.dataset.orderId = String(item.id);
+                if (item.created_at) btn.title = 'Dibuat: ' + String(item.created_at);
 
                 const codeEl = document.createElement('strong');
                 codeEl.textContent = '#' + String(item.id);
@@ -631,13 +642,18 @@ $statusMeta = [
                     const form = idInput && typeof idInput.closest === 'function' ? idInput.closest('form') : null;
                     const phoneDigits = phoneInput ? phoneInput.value.replace(/\D/g, '') : '';
                     if (phoneDigits.length >= 6 && form) {
+                        hideRecentHint();
                         if (typeof form.requestSubmit === 'function') {
                             form.requestSubmit();
                         } else if (typeof form.submit === 'function') {
                             form.submit();
                         }
-                    } else if (phoneInput) {
-                        phoneInput.focus();
+                    } else {
+                        if (hint) {
+                            hint.textContent = 'Pesanan #' + String(item.id) + ' dipilih — masukkan nomor telepon pemesan (min. 6 digit) lalu klik Lacak Pesanan.';
+                            hint.hidden = false;
+                        }
+                        if (phoneInput && typeof phoneInput.focus === 'function') phoneInput.focus();
                     }
                 });
                 list.appendChild(btn);
@@ -648,6 +664,7 @@ $statusMeta = [
         if (clearBtn) {
             clearBtn.addEventListener('click', () => {
                 try { localStorage.removeItem(RECENT_KEY); } catch (_) {}
+                hideRecentHint();
                 renderRecentOrders();
             });
         }
