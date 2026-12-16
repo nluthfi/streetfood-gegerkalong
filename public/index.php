@@ -1038,11 +1038,23 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
         }
     });
 
+    function syncFavoritesFromStorage() {
+        favoriteStores = loadFavoriteStores();
+        syncFavoriteUI();
+        if (state.quickFavorit) applyFilters(false);
+    }
+
     if (typeof window.addEventListener === 'function') {
-        window.addEventListener('pageshow', syncStoreCartBadges);
+        window.addEventListener('pageshow', () => {
+            syncStoreCartBadges();
+            syncFavoritesFromStorage();
+        });
         window.addEventListener('storage', (e) => {
             if (!e || !e.key || e.key.startsWith('streetfood_cart_toko_')) {
                 syncStoreCartBadges();
+            }
+            if (!e || !e.key || e.key === FAV_STORES_KEY) {
+                syncFavoritesFromStorage();
             }
         });
     }

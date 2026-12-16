@@ -1387,10 +1387,17 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             updateCartFloat();
             renderCartDrawer();
         };
-        window.addEventListener('pageshow', syncCartFromExternalChange);
-        window.addEventListener('storage', (e) => {
-            if (e && e.key && e.key !== CART_KEY) return;
+        window.addEventListener('pageshow', () => {
             syncCartFromExternalChange();
+            syncStoreFavoriteBtn();
+        });
+        window.addEventListener('storage', (e) => {
+            if (!e || !e.key || e.key === FAV_STORES_KEY) {
+                syncStoreFavoriteBtn();
+            }
+            if (!e || !e.key || e.key === CART_KEY) {
+                syncCartFromExternalChange();
+            }
         });
     }
 
