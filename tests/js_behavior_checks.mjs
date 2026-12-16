@@ -198,6 +198,7 @@ for (const rel of [
         reviewsList,
         reviewRatingFilter: makeElement({ id: 'reviewRatingFilter', value: '0' }),
         reviewSortSelect: makeElement({ id: 'reviewSortSelect', value: 'newest' }),
+        btnReviewQuickReset: makeElement({ id: 'btnReviewQuickReset', hidden: true }),
         emptyFilteredReviews: makeElement({ id: 'emptyFilteredReviews', hidden: true }),
         toggleReviewsBtn: makeElement({ id: 'toggleReviewsBtn', textContent: 'Lihat 1 ulasan lainnya' }),
         reviewForm: makeElement({ id: 'reviewForm' }),
@@ -384,8 +385,10 @@ for (const rel of [
     assert.equal(ids.visibleMenuCount.textContent, '3');
 
     // Review filter, sort, expand, and submit pageshow restore
+    assert.equal(ids.btnReviewQuickReset.hidden, true);
     ids.reviewSortSelect.value = 'rating_asc';
     ctx.applyReviewFilterAndSort();
+    assert.equal(ids.btnReviewQuickReset.hidden, false);
     assert.deepEqual(reviewsList.children.map(c => c.dataset.order), ['4', '1', '5', '2', '0', '3']);
     assert.equal(reviewCards[3].classList.contains('is-hidden-review'), true);
 
@@ -415,6 +418,7 @@ for (const rel of [
     assert.equal(reviewCards[1].hidden, false);
 
     ctx.resetReviewFilters();
+    assert.equal(ids.btnReviewQuickReset.hidden, true);
     assert.equal(ids.reviewRatingFilter.value, '0');
     assert.equal(ids.reviewSortSelect.value, 'newest');
     assert.equal(ids.toggleReviewsBtn.dataset.expanded, '0');
@@ -735,12 +739,16 @@ for (const rel of [
     assert.equal(ids['chip-info'].classList.contains('active'), false);
     assert.equal(ids.countVisible.textContent, 3);
 
-    // rating_asc places unrated stores (0) after rated stores
+    // rating_asc places unrated stores (0) after rated stores and breaks rating ties by review count
     card1.dataset.rating = '0';
+    card3.dataset.rating = '4.2';
+    card3.dataset.reviewCount = '8';
     sortEl.options.push({ value: 'rating_asc' });
     sortEl.value = 'rating_asc';
     ctx.applyFilters(false);
-    assert.deepEqual(grid.children.map(c => c.dataset.id), ['2', '3', '1']);
+    assert.deepEqual(grid.children.map(c => c.dataset.id), ['3', '2', '1']);
+    card3.dataset.rating = '4.9';
+    card3.dataset.reviewCount = '1';
 
     // Search matches store notice text included in data-nama
     card1.dataset.nama = 'warung yamin jaya promo jumat';
@@ -2107,6 +2115,28 @@ for (const rel of [
     extNotice.hidden = false;
     extWinListeners.storage.forEach(fn => fn({ key: 'streetfood_cart_toko_2' }));
     assert.equal(extNotice.hidden, true);
+
+    // page_menu.php: initial load with #cart hash and empty cart clears stale #cart hash
+    const hashClearReplaced = [];
+    const hashClearCtx = {
+        localStorage: makeStorage(),
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '#cart' },
+            history: { replaceState: (_s, _t, url) => hashClearReplaced.push(url) },
+            addEventListener() {},
+        },
+        document: {
+            getElementById: id => extIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(extPmRaw, hashClearCtx);
+    assert.equal(hashClearReplaced.some(u => !String(u).includes('#cart')), true);
 }
 
 console.log('All JS behavior checks passed.');

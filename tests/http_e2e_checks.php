@@ -284,8 +284,9 @@ try {
             && str_contains($sameSessionTrack['body'], 'Menunggu Konfirmasi')
             && str_contains($sameSessionTrack['body'], 'Pelanggan E2E')
             && str_contains($sameSessionTrack['body'], 'id="trackAutoRefreshBar"')
+            && (empty($menuRow['lokasi']) || str_contains($sameSessionTrack['body'], 'id="copyStoreAddressBtn"'))
             && (!$mitraRow || str_contains($sameSessionTrack['body'], 'copyDeliveryAddressBtn')),
-        'cek_pesanan auto-loads order tracking with auto-refresh bar and delivery address copy for same customer session'
+        'cek_pesanan auto-loads order tracking with auto-refresh bar and store/delivery address copy for same customer session'
     );
 
     $anonPrefillTrack = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $anonJar);
@@ -1004,19 +1005,29 @@ try {
             && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai'))
             && str_contains($ordersAfterProses['body'], 'value="dikirim"')
             && str_contains($ordersAfterProses['body'], 'streetfoodCopyText')
-            && (!$mitraRow || (str_contains($ordersAfterProses['body'], 'order-courier-quick') && str_contains($ordersAfterProses['body'], 'data-courier-path'))),
-        'admin/pesanan/pesanan.php renders next one-click progression button, bulk dikirim button, shared copy helper, and inline courier quick-copy'
+            && (!$mitraRow || (str_contains($ordersAfterProses['body'], 'order-courier-quick') && str_contains($ordersAfterProses['body'], 'data-courier-path') && str_contains($ordersAfterProses['body'], 'data-copy-text="Jl. Gegerkalong'))),
+        'admin/pesanan/pesanan.php renders next one-click progression button, bulk dikirim button, shared copy helper, delivery copy button, and inline courier quick-copy'
     );
 
     if ($mitraRow) {
+        $clearTokStmt = $db->prepare('UPDATE pesanan SET delivery_token = NULL WHERE id_pesanan = ?');
+        $clearTokStmt->bind_param('i', $createdOrderId);
+        $clearTokStmt->execute();
         $bulkDispatchRes = http_request(
             $baseUrl . '/admin/pesanan/bulk_status.php',
             ['csrf_token' => $orderCsrf, 'bulk_status' => 'dikirim', 'ids' => [(string) $createdOrderId]],
             $ownerJar
         );
+        $afterBulkTokStmt = $db->prepare('SELECT status, delivery_token FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+        $afterBulkTokStmt->bind_param('i', $createdOrderId);
+        $afterBulkTokStmt->execute();
+        $afterBulkRow = $afterBulkTokStmt->get_result()->fetch_assoc();
         e2e_true(
-            $bulkDispatchRes['status'] === 302 && str_contains($bulkDispatchRes['location'], 'success=bulk_status'),
-            'bulk_status transitions diproses courier order to dikirim'
+            $bulkDispatchRes['status'] === 302
+                && str_contains($bulkDispatchRes['location'], 'success=bulk_status')
+                && ($afterBulkRow['status'] ?? '') === 'dikirim'
+                && preg_match('/^[a-f0-9]{32}$/', (string) ($afterBulkRow['delivery_token'] ?? '')) === 1,
+            'bulk_status transitions diproses courier order to dikirim and backfills missing delivery_token'
         );
         $bulkDispatchRepeat = http_request(
             $baseUrl . '/admin/pesanan/bulk_status.php',
@@ -1941,12 +1952,15 @@ try {
     $editTokoQuickLinksPage = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $storeId, null, $adminJar);
     e2e_true(
         $editTokoQuickLinksPage['status'] === 200
+            && str_contains($editTokoQuickLinksPage['body'], 'order-status-badge')
+            && str_contains($editTokoQuickLinksPage['body'], 'Lihat Etalase')
+            && str_contains($editTokoQuickLinksPage['body'], 'public/page_menu.php?id_toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/menu/menu.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/pesanan/pesanan.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/ulasan/ulasan.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'admin/auth/users.php?toko=' . $storeId)
             && str_contains($editTokoQuickLinksPage['body'], 'Etalase Publik'),
-        'admin/toko/edit_toko.php renders quick-navigation links and super-admin sidebar storefront link'
+        'admin/toko/edit_toko.php renders operational status badge, quick-navigation links, Lihat Etalase, and super-admin sidebar storefront link'
     );
 
     $ownerDashDetails = http_request($baseUrl . '/admin/dashboard.php', null, $ownerJar);
@@ -1954,11 +1968,12 @@ try {
         $ownerDashDetails['status'] === 200
             && str_contains($ownerDashDetails['body'], 'Lihat Etalase')
             && str_contains($ownerDashDetails['body'], 'public/page_menu.php?id_toko=' . $storeId)
+            && str_contains($ownerDashDetails['body'], 'Update:')
             && str_contains($ownerDashDetails['body'], 'hero-wa-link')
             && str_contains($ownerDashDetails['body'], 'courier-map-link')
             && str_contains($ownerDashDetails['body'], 'mode=bayar')
             && str_contains($ownerDashDetails['body'], 'Rekap Bayar CSV'),
-        'store owner dashboard renders sidebar storefront link, inline WA/Maps on recent orders, and Rekap Bayar CSV link'
+        'store owner dashboard renders sidebar storefront link, status_updated_at timestamps, inline WA/Maps on recent orders, and Rekap Bayar CSV link'
     );
 
     $emptyMenuSearch = http_request($baseUrl . '/admin/menu/menu.php?q=__tidak_ada_menu_' . $suffix, null, $ownerJar);
@@ -2276,6 +2291,11 @@ try {
         $store12Page['status'] === 200
             && !str_contains($store12Page['body'], 'assets/images/makanan/Ayam%20Bakar%20Asam%20Pedes%20Manis'),
         'page_menu.php?id_toko=12 renders fallback icons instead of broken non-file foto_menu URLs'
+    );
+    $storeWithReviewPage = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
+    e2e_true(
+        $storeWithReviewPage['status'] === 200 && str_contains($storeWithReviewPage['body'], 'id="btnReviewQuickReset"'),
+        'page_menu.php renders quick review filter reset button when reviews are present'
     );
 
     // Menu detail modal includes Edit Menu & Duplikat shortcuts
