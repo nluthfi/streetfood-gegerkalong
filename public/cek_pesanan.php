@@ -412,6 +412,7 @@ $statusMeta = [
                     <span>Lokasi Toko</span>
                     <span class="courier-contact-group">
                         <span><?= e($order['lokasi_toko']) ?></span>
+                        <button type="button" id="copyStoreAddressBtn" class="btn-copy-code" data-copy-text="<?= e($order['lokasi_toko']) ?>">Salin</button>
                         <?php if ($trackStoreMapsUrl !== null): ?>
                         <a class="courier-map-link" href="<?= e($trackStoreMapsUrl) ?>" target="_blank" rel="noopener">
                             <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
