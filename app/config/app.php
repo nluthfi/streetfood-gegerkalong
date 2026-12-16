@@ -131,6 +131,21 @@ function store_closed_reason(?string $jamBuka, ?string $jamTutup, bool $isPaused
     return null;
 }
 
+/**
+ * Returns admin badge label and CSS class for a store's operational status.
+ */
+function store_operational_badge(?string $jamBuka, ?string $jamTutup, bool $isPaused = false, ?string $nowHm = null): array
+{
+    if ($isPaused) {
+        return ['label' => 'Tutup Sementara', 'class' => 'order-status-dibatalkan'];
+    }
+    if (is_store_open($jamBuka, $jamTutup, $nowHm, false) === false) {
+        return ['label' => 'Aktif (di luar jam)', 'class' => 'order-status-baru'];
+    }
+
+    return ['label' => 'Aktif', 'class' => 'order-status-selesai'];
+}
+
 function current_user_role(): string
 {
     return ($_SESSION['role'] ?? '') === 'toko' ? 'toko' : 'admin';

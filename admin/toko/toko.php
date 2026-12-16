@@ -489,14 +489,11 @@ include '../../app/views/layout/sidebar.php';
     $metodes = $metodeByToko[$tid] ?? [];
     $halalInfo = $halalMeta[$row['status_halal']] ?? ['label' => (string) $row['status_halal'], 'badge' => 'bg-secondary'];
     $modalHoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, true) ?: '-';
-    $modalIsPaused = (int) ($row['is_paused'] ?? 0) === 1;
-    $modalScheduleOpen = is_store_open($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, null, $modalIsPaused);
-    $modalStatusLabel = $modalIsPaused
-        ? 'Tutup Sementara'
-        : ($modalScheduleOpen === false ? 'Aktif (di luar jam)' : 'Aktif');
-    $modalStatusClass = $modalIsPaused
-        ? 'order-status-dibatalkan'
-        : ($modalScheduleOpen === false ? 'order-status-baru' : 'order-status-selesai');
+    $modalStatusBadge = store_operational_badge(
+        $row['jam_buka'] ?? null,
+        $row['jam_tutup'] ?? null,
+        (int) ($row['is_paused'] ?? 0) === 1
+    );
 ?>
 <div class="modal fade" id="detail<?= $tid ?>" tabindex="-1" aria-labelledby="tokoTitle<?= $tid ?>" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -593,7 +590,7 @@ include '../../app/views/layout/sidebar.php';
 
                 <div class="detail-item">
                     <span class="detail-label">Status Operasional</span>
-                    <span class="order-status-badge <?= e($modalStatusClass) ?>"><?= e($modalStatusLabel) ?></span>
+                    <span class="order-status-badge <?= e($modalStatusBadge['class']) ?>"><?= e($modalStatusBadge['label']) ?></span>
                 </div>
 
                 <div class="detail-item">
