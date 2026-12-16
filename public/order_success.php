@@ -91,6 +91,11 @@ $storeWaUrl = whatsapp_url(
             <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
             <?php endif; ?>
         </a>
+        <?php if (!empty($_SESSION['login'])): ?>
+        <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+            <span>Dashboard</span>
+        </a>
+        <?php endif; ?>
     </div>
 </header>
 <main class="success-wrap">
@@ -156,6 +161,7 @@ $storeWaUrl = whatsapp_url(
                 <span>Lokasi Toko</span>
                 <span class="courier-contact-group">
                     <span><?= e($order['lokasi_toko']) ?></span>
+                    <button type="button" id="copyStoreAddressBtn" class="btn-copy-code" data-copy-text="<?= e($order['lokasi_toko']) ?>">Salin</button>
                     <?php if ($storeMapsUrl !== null): ?>
                     <a class="courier-map-link" href="<?= e($storeMapsUrl) ?>" target="_blank" rel="noopener">Buka Maps</a>
                     <?php endif; ?>

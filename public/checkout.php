@@ -135,6 +135,12 @@ try {
             <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
             <?php endif; ?>
         </a>
+        <?php if (!empty($_SESSION['login'])): ?>
+        <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+            <i class="fa-solid fa-gauge" aria-hidden="true"></i>
+            <span>Dashboard</span>
+        </a>
+        <?php endif; ?>
     </div>
 </header>
 <main class="checkout-wrap">
