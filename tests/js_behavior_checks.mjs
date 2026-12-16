@@ -1674,6 +1674,7 @@ for (const rel of [
     );
     const chipBox = makeElement({ id: 'recentOrdersBox', hidden: true });
     const chipList = makeElement({ id: 'recentOrdersList' });
+    const chipHint = makeElement({ id: 'recentOrdersHint', hidden: true });
     const chipIdInput = makeElement({ id: 'id_pesanan', value: '' });
     const chipPhoneInput = makeElement({ id: 'no_telepon', value: '------' });
     let submittedCount = 0;
@@ -1687,7 +1688,7 @@ for (const rel of [
     chipPhoneInput.closest = () => mockTrackForm;
     chipPhoneInput.focus = () => { phoneFocused = true; };
     const chipStorage = makeStorage({
-        streetfood_recent_orders: JSON.stringify([{ id: 77, toko: 'Toko Chip', total: 12000 }]),
+        streetfood_recent_orders: JSON.stringify([{ id: 77, toko: 'Toko Chip', total: 12000, created_at: '15 Dec 2026, 12:00' }]),
     });
     const chipCtx = vm.createContext({
         localStorage: chipStorage,
@@ -1695,19 +1696,23 @@ for (const rel of [
         clearTimeout,
         window: { addEventListener() {}, location: { href: '' } },
         document: {
-            getElementById: id => ({ recentOrdersBox: chipBox, recentOrdersList: chipList, id_pesanan: chipIdInput, no_telepon: chipPhoneInput }[id] || null),
+            getElementById: id => ({ recentOrdersBox: chipBox, recentOrdersList: chipList, recentOrdersHint: chipHint, id_pesanan: chipIdInput, no_telepon: chipPhoneInput }[id] || null),
             querySelectorAll: () => [],
             createElement: () => makeElement(),
         },
     });
     vm.runInContext(cekScript, chipCtx);
     assert.equal(chipList.children.length, 1);
+    assert.equal(chipList.children[0].title, 'Dibuat: 15 Dec 2026, 12:00');
     await chipList.children[0].dispatchEvent('click');
     assert.equal(submittedCount, 0);
     assert.equal(phoneFocused, true);
+    assert.equal(chipHint.hidden, false);
+    assert.match(chipHint.textContent, /#77/);
     chipPhoneInput.value = '081-234';
     await chipList.children[0].dispatchEvent('click');
     assert.equal(submittedCount, 1);
+    assert.equal(chipHint.hidden, true);
 
     const dashScripts = extractScripts('admin/dashboard.php');
     assert.equal(dashScripts.length, 1);
@@ -1990,6 +1995,118 @@ for (const rel of [
     };
     vm.runInNewContext(idxScript, hostileCtx);
     assert.equal(hostileIds.countVisible.textContent, 0);
+
+    // admin/pesanan/pesanan.php: inline validation blocks Dikirim without courier on Simpan
+    const statusSel = makeElement({ value: 'baru' });
+    const cancelReasonInput = makeElement({ hidden: true, disabled: true });
+    let courierValidityMsg = '';
+    const mitraSel = makeElement({ value: '' });
+    mitraSel.setCustomValidity = (msg) => { courierValidityMsg = String(msg || ''); };
+    let validityReported = 0;
+    const statusUpdateForm = makeElement();
+    statusUpdateForm.querySelector = (sel) => {
+        if (sel === '[data-cancel-reason]') return cancelReasonInput;
+        if (sel === 'select[name="id_mitra"]') return mitraSel;
+        return null;
+    };
+    statusUpdateForm.reportValidity = () => { validityReported++; return false; };
+    statusSel.closest = () => statusUpdateForm;
+    const orderValidationCtx = {
+        URL,
+        encodeURIComponent,
+        setTimeout,
+        setInterval: () => 0,
+        sessionStorage: makeStorage(),
+        window: { location: { origin: 'https://streetfood.example', reload() {} } },
+        document: {
+            getElementById: () => null,
+            addEventListener() {},
+            querySelectorAll(sel) {
+                if (sel === '[data-status-select]') return [statusSel];
+                return [];
+            },
+        },
+    };
+    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], orderValidationCtx);
+    statusSel.value = 'dikirim';
+    statusSel.dispatchEvent('change');
+    assert.notEqual(courierValidityMsg, '');
+    let blockedSubmit = false;
+    statusUpdateForm.dispatchEvent('submit', {
+        preventDefault() { blockedSubmit = true; },
+        submitter: { name: 'save_btn' },
+    });
+    assert.equal(blockedSubmit, true);
+    assert.equal(validityReported, 1);
+    mitraSel.value = '3';
+    mitraSel.dispatchEvent('change');
+    assert.equal(courierValidityMsg, '');
+    let allowedSubmit = true;
+    statusUpdateForm.dispatchEvent('submit', {
+        preventDefault() { allowedSubmit = false; },
+        submitter: { name: 'save_btn' },
+    });
+    assert.equal(allowedSubmit, true);
+
+    // page_menu.php: external storage sync with clean non-empty cart clears stale #cartSyncNotice
+    const extPmRaw = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+    const extItem = makeElement({
+        classes: ['menu-item'],
+        dataset: { id: '10', nama: 'Mie Yamin', harga: '18000', foto: 'a.jpg', available: '1', katId: '1', search: 'mie yamin', rasa: '', order: '0', sold: '0', terlaris: '0' },
+    });
+    const extNotice = makeElement({ id: 'cartSyncNotice', hidden: false, textContent: 'Stale sync notice' });
+    const extStorage = makeStorage({
+        streetfood_cart_toko_2: JSON.stringify({ '10': { nama: 'Mie Yamin', harga: 18000, foto: 'a.jpg', qty: 1 } }),
+    });
+    const extWinListeners = {};
+    const extIds = {
+        cartCount: makeElement(),
+        cartItems: makeElement(),
+        cartTotal: makeElement(),
+        cartTotalDrawer: makeElement(),
+        cartFloat: makeElement(),
+        cartItemsList: makeElement(),
+        cartSyncNotice: extNotice,
+        'qty-10': makeElement(),
+        menuFlatList: makeElement({ hidden: true }),
+        menuGroupedList: makeElement({ hidden: false }),
+        emptyMenu: makeElement({ hidden: true }),
+        visibleMenuCount: makeElement(),
+        katNav: makeElement(),
+        'kat-list-1': makeElement(),
+    };
+    const extCtx = {
+        localStorage: extStorage,
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        window: {
+            location: { pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+            history: { replaceState() {} },
+            addEventListener: (t, fn) => (extWinListeners[t] ||= []).push(fn),
+        },
+        document: {
+            getElementById: id => extIds[id] || null,
+            querySelector(sel) {
+                const m = sel.match(/^\.menu-item\[data-id="(\d+)"\]$/);
+                return m && m[1] === '10' ? extItem : null;
+            },
+            querySelectorAll: sel => (sel === '.menu-item' ? [extItem] : []),
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(extPmRaw, extCtx);
+    extNotice.hidden = false;
+    extWinListeners.storage.forEach(fn => fn({ key: 'streetfood_cart_toko_2' }));
+    assert.equal(extNotice.hidden, true);
 }
 
 console.log('All JS behavior checks passed.');

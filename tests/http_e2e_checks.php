@@ -2305,8 +2305,27 @@ try {
     e2e_true(
         $tokoWarnRes['status'] === 200
             && str_contains($tokoWarnRes['body'], 'Belum ada menu')
-            && str_contains($tokoWarnRes['body'], 'Belum ada bayar'),
-        'admin/toko/toko.php flags stores missing menus and payment methods'
+            && str_contains($tokoWarnRes['body'], 'Belum ada bayar')
+            && str_contains($tokoWarnRes['body'], 'Status Operasional')
+            && str_contains($tokoWarnRes['body'], 'Jam Operasional')
+            && str_contains($tokoWarnRes['body'], 'Lihat Etalase'),
+        'admin/toko/toko.php flags stores missing menus/payment and shows modal status, hours, and quick links'
+    );
+
+    // edit_menu.php exposes Duplikat and Lihat Etalase shortcuts
+    $editMenuShortcutRes = http_request($baseUrl . '/admin/menu/edit_menu.php?id=' . $menuId, null, $adminJar);
+    e2e_true(
+        $editMenuShortcutRes['status'] === 200
+            && str_contains($editMenuShortcutRes['body'], 'tambah_menu.php?copy=' . $menuId)
+            && str_contains($editMenuShortcutRes['body'], 'Lihat Etalase'),
+        'admin/menu/edit_menu.php includes Duplikat and Lihat Etalase shortcuts'
+    );
+
+    // cek_pesanan.php renders inline hint container for saved order chips
+    $cekHintRes = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
+    e2e_true(
+        $cekHintRes['status'] === 200 && str_contains($cekHintRes['body'], 'id="recentOrdersHint"'),
+        'public/cek_pesanan.php renders #recentOrdersHint container'
     );
 
     $emptyOwnerJar = $tmpDir . '/empty_owner.cookies';
