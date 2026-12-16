@@ -152,6 +152,16 @@ include '../../app/views/layout/sidebar.php';
                         Update
                     </button>
 
+                    <a href="<?= e('tambah_menu.php?' . http_build_query(array_merge(['copy' => (int) $menu['id_menu']], $returnFilters))) ?>" class="form-button secondary text-decoration-none">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                        Duplikat
+                    </a>
+
+                    <a href="<?= e(app_url('public/page_menu.php?id_toko=' . (int) $menu['id_toko'])) ?>" target="_blank" rel="noopener" class="form-button secondary text-decoration-none">
+                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        Lihat Etalase
+                    </a>
+
                     <a href="<?= e($backHref) ?>" class="form-button secondary text-decoration-none">
                         Kembali
                     </a>
