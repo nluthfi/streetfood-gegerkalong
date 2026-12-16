@@ -597,6 +597,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
                     <option value="rating_desc">Rating Tertinggi</option>
                     <option value="rating_asc">Rating Terendah</option>
                 </select>
+                <button type="button" class="btn-reset-sm" id="btnReviewQuickReset" onclick="resetReviewFilters()" hidden>
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    <span>Reset</span>
+                </button>
             </div>
             <div id="reviewsList">
             <?php foreach ($reviews as $idx => $rv):
@@ -1256,6 +1260,8 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         });
 
         if (emptyEl) emptyEl.hidden = matching.length > 0;
+        const reviewQuickReset = document.getElementById('btnReviewQuickReset');
+        if (reviewQuickReset) reviewQuickReset.hidden = ratingRaw === '0' && sortVal === 'newest';
         document.querySelectorAll('.review-dist-item[data-star-filter]').forEach(starBtn => {
             const active = (starBtn.dataset.starFilter || '') === ratingRaw;
             starBtn.classList.toggle('active', active);
@@ -1393,8 +1399,12 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));
     applyMenuFilters(false);
-    if (typeof window !== 'undefined' && window.location && window.location.hash === '#cart' && (Object.keys(cart).length > 0 || cartHadSyncNotice)) {
-        openCart();
+    if (typeof window !== 'undefined' && window.location && window.location.hash === '#cart') {
+        if (Object.keys(cart).length > 0 || cartHadSyncNotice) {
+            openCart();
+        } else {
+            clearCartHash();
+        }
     }
     </script>
 </body>
