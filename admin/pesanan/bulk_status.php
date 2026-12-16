@@ -5,6 +5,7 @@ verify_csrf();
 require '../../app/config/database.php';
 require_once __DIR__ . '/_filters.php';
 
+$inTransaction = false;
 try {
     $storeScopeId = current_user_store_id();
     $targetStatus = trim((string) ($_POST['bulk_status'] ?? ''));
@@ -52,13 +53,45 @@ try {
         $bindValues[] = $storeScopeId;
     }
 
+    mysqli_begin_transaction($koneksi);
+    $inTransaction = true;
+    if ($targetStatus === 'dikirim') {
+        $missingSql = "SELECT id_pesanan FROM pesanan WHERE id_pesanan IN ($placeholders) AND {$eligibleSql} AND (delivery_token IS NULL OR delivery_token = '')";
+        $missingTypes = $idTypes;
+        $missingValues = $ids;
+        if ($storeScopeId !== null) {
+            $missingSql .= ' AND id_toko = ?';
+            $missingTypes .= 'i';
+            $missingValues[] = $storeScopeId;
+        }
+        $missingStmt = $koneksi->prepare($missingSql);
+        $missingStmt->bind_param($missingTypes, ...$missingValues);
+        $missingStmt->execute();
+        $missingRows = $missingStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        if ($missingRows !== []) {
+            $tokStmt = $koneksi->prepare('UPDATE pesanan SET delivery_token = ? WHERE id_pesanan = ?');
+            foreach ($missingRows as $mRow) {
+                $newToken = generate_delivery_token();
+                $mId = (int) $mRow['id_pesanan'];
+                $tokStmt->bind_param('si', $newToken, $mId);
+                $tokStmt->execute();
+            }
+        }
+    }
+
     $upd = $koneksi->prepare($sql);
     $upd->bind_param($bindTypes, ...$bindValues);
     $upd->execute();
+    $affectedRows = $upd->affected_rows;
+    mysqli_commit($koneksi);
+    $inTransaction = false;
 
-    $resultFlag = $upd->affected_rows > 0 ? ['success' => 'bulk_status'] : ['error' => 'bulk_noop'];
+    $resultFlag = $affectedRows > 0 ? ['success' => 'bulk_status'] : ['error' => 'bulk_noop'];
     header('Location: pesanan.php?' . http_build_query(array_merge($resultFlag, $returnQuery)));
     exit;
 } catch (Throwable $error) {
+    if ($inTransaction) {
+        mysqli_rollback($koneksi);
+    }
     admin_error($error, 'Status pesanan gagal diperbarui secara massal.');
 }
