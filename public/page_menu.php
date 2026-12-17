@@ -1204,10 +1204,14 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         5: '5 - Sangat bagus'
     };
     const starHint = document.getElementById('starPickerHint');
-    document.querySelectorAll('.star-picker input[name="rating"]').forEach(radio => {
-        radio.addEventListener('change', () => {
-            if (starHint) starHint.textContent = ratingLabels[radio.value] || 'Pilih jumlah bintang';
-        });
+    const starRadios = [...document.querySelectorAll('.star-picker input[name="rating"]')];
+    const syncStarPickerHint = () => {
+        if (!starHint) return;
+        const checked = starRadios.find(r => r.checked);
+        starHint.textContent = checked ? (ratingLabels[checked.value] || 'Pilih jumlah bintang') : 'Pilih jumlah bintang';
+    };
+    starRadios.forEach(radio => {
+        radio.addEventListener('change', syncStarPickerHint);
     });
 
     const reviewForm = document.getElementById('reviewForm');
@@ -1390,7 +1394,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
             if (!hadSync) {
                 resetCartSyncNotice();
                 if (!Object.keys(cart).length) {
-                    clearCartHash();
+                    closeCart();
                 }
             }
             new Set([...prevIds, ...Object.keys(cart)]).forEach(id => renderQtyControl(id));
@@ -1400,6 +1404,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         window.addEventListener('pageshow', () => {
             syncCartFromExternalChange();
             syncStoreFavoriteBtn();
+            syncStarPickerHint();
             applyReviewFilterAndSort();
         });
         window.addEventListener('storage', (e) => {
@@ -1413,6 +1418,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     }
 
     syncStoreFavoriteBtn();
+    syncStarPickerHint();
     applyReviewFilterAndSort();
     const cartHadSyncNotice = reconcileCartWithLiveMenu();
     updateCartFloat();
