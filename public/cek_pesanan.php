@@ -764,7 +764,7 @@ $statusMeta = [
         renderRecentOrders();
     })();
     </script>
-    <script src="assets/js/receipt.js?v=20261212b"></script>
+    <script src="assets/js/receipt.js?v=20261217a"></script>
 </body>
 
 </html>
