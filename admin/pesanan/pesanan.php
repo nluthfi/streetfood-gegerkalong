@@ -776,7 +776,7 @@ include '../../app/views/layout/sidebar.php';
 </div>
 <?php endforeach; ?>
 
-<script src="<?= e(app_url('public/assets/js/receipt.js?v=20261212b')) ?>"></script>
+<script src="<?= e(app_url('public/assets/js/receipt.js?v=20261217a')) ?>"></script>
 <script>
 (() => {
     document.querySelectorAll('[data-status-select]').forEach((select) => {
@@ -828,34 +828,6 @@ include '../../app/views/layout/sidebar.php';
             }
             link.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
         } catch (_) {}
-    });
-
-    document.querySelectorAll('.btn-copy-courier').forEach((btn) => {
-        let origHtml = '';
-        let resetTimer = null;
-        btn.addEventListener('click', async () => {
-            const target = btn.dataset.target ? document.getElementById(btn.dataset.target) : null;
-            let textToCopy = target ? target.value : '';
-            if (!textToCopy && btn.dataset.courierPath) {
-                try {
-                    textToCopy = new URL(btn.dataset.courierPath, window.location.origin).href;
-                } catch (_) {
-                    textToCopy = btn.dataset.courierPath;
-                }
-            }
-            if (!textToCopy) return;
-            const copied = typeof window.streetfoodCopyText === 'function'
-                ? await window.streetfoodCopyText(textToCopy)
-                : false;
-            if (!copied) return;
-            if (!resetTimer) origHtml = btn.innerHTML;
-            else clearTimeout(resetTimer);
-            btn.textContent = 'Tersalin!';
-            resetTimer = setTimeout(() => {
-                btn.innerHTML = origHtml;
-                resetTimer = null;
-            }, 1600);
-        });
     });
 
     document.querySelectorAll('.btn-print-order').forEach((btn) => {

@@ -30,20 +30,35 @@
         window.streetfoodCopyText = copyTextWithFallback;
     }
 
+    const resolveCourierCopyText = (btn) => {
+        const target = btn.dataset && btn.dataset.target ? document.getElementById(btn.dataset.target) : null;
+        if (target && target.value) return target.value;
+        const path = btn.dataset && btn.dataset.courierPath;
+        if (!path) return '';
+        try {
+            return typeof URL === 'function' && window.location ? new URL(path, window.location.origin).href : path;
+        } catch (_) {
+            return path;
+        }
+    };
+
     const seenCopyBtns = new Set();
-    const bindCopyBtn = (btn, attr) => {
+    const bindCopyBtn = (btn, resolveText, preserveHtml = false) => {
         if (!btn || seenCopyBtns.has(btn)) return;
         seenCopyBtns.add(btn);
-        let origLabel = '';
+        let origContent = '';
         let resetTimer = null;
         btn.addEventListener('click', async () => {
-            const val = (btn.dataset && (btn.dataset[attr] || btn.dataset.copyText)) || '';
+            const val = typeof resolveText === 'function'
+                ? resolveText(btn)
+                : ((btn.dataset && (btn.dataset[resolveText] || btn.dataset.copyText)) || '');
             if (!(await copyTextWithFallback(val))) return;
-            if (!resetTimer) origLabel = btn.textContent;
+            if (!resetTimer) origContent = preserveHtml ? btn.innerHTML : btn.textContent;
             else clearTimeout(resetTimer);
             btn.textContent = 'Tersalin!';
             resetTimer = setTimeout(() => {
-                btn.textContent = origLabel;
+                if (preserveHtml) btn.innerHTML = origContent;
+                else btn.textContent = origContent;
                 resetTimer = null;
             }, 1600);
         });
@@ -51,6 +66,7 @@
 
     if (typeof document.querySelectorAll === 'function') {
         document.querySelectorAll('[data-copy-text]').forEach((btn) => bindCopyBtn(btn, 'copyText'));
+        document.querySelectorAll('.btn-copy-courier').forEach((btn) => bindCopyBtn(btn, resolveCourierCopyText, true));
     }
     [
         { id: 'copyOrderCodeBtn', attr: 'copyOrder' },
