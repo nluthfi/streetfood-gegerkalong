@@ -910,7 +910,8 @@ try {
             && str_contains($ownerDashRes['body'], 'order-items-preview')
             && str_contains($ownerDashRes['body'], e((string) $menuRow['nama_menu']))
             && str_contains($ownerDashRes['body'], 'export_csv.php?mode=mitra')
-            && (!$mitraRow || str_contains($ownerDashRes['body'], 'public/kurir.php?token='))
+            && str_contains($ownerDashRes['body'], 'receipt.js')
+            && (!$mitraRow || (str_contains($ownerDashRes['body'], 'public/kurir.php?token=') && str_contains($ownerDashRes['body'], 'btn-copy-courier')))
             && str_contains($ownerDashRes['body'], 'name="return_to" value="dashboard"'),
         'admin/dashboard.php renders monthly payment/channel breakdown, active orders queue link, recent order item preview, Rekap Mitra CSV, courier quick-link, and dashboard quick order actions'
     );
@@ -1005,7 +1006,7 @@ try {
         $ordersAfterProses['status'] === 200
             && (str_contains($ordersAfterProses['body'], 'Kirim Pesanan') || str_contains($ordersAfterProses['body'], 'Tandai Selesai'))
             && str_contains($ordersAfterProses['body'], 'value="dikirim"')
-            && str_contains($ordersAfterProses['body'], 'streetfoodCopyText')
+            && str_contains($ordersAfterProses['body'], 'receipt.js')
             && (!$mitraRow || (str_contains($ordersAfterProses['body'], 'order-courier-quick') && str_contains($ordersAfterProses['body'], 'data-courier-path') && str_contains($ordersAfterProses['body'], 'data-copy-text="Jl. Gegerkalong'))),
         'admin/pesanan/pesanan.php renders next one-click progression button, bulk dikirim button, shared copy helper, delivery copy button, and inline courier quick-copy'
     );
@@ -2294,9 +2295,14 @@ try {
         'page_menu.php?id_toko=12 renders fallback icons instead of broken non-file foto_menu URLs'
     );
     $storeWithReviewPage = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
+    $publicHomePage = http_request($baseUrl . '/public/index.php', null, $anonJar);
     e2e_true(
-        $storeWithReviewPage['status'] === 200 && str_contains($storeWithReviewPage['body'], 'id="btnReviewQuickReset"'),
-        'page_menu.php renders quick review filter reset button when reviews are present'
+        $storeWithReviewPage['status'] === 200
+            && str_contains($storeWithReviewPage['body'], 'id="btnReviewQuickReset"')
+            && str_contains($storeWithReviewPage['body'], 'pattern="\s*#?\d*\s*"')
+            && $publicHomePage['status'] === 200
+            && str_contains($publicHomePage['body'], 'pattern="\s*#?\d*\s*"'),
+        'page_menu.php renders quick review filter reset button and public topbars validate quick-order input pattern'
     );
 
     // Menu detail modal includes Edit Menu, Duplikat, Terjual count, and Lihat Etalase shortcut
@@ -2357,9 +2363,10 @@ try {
     e2e_true(
         $dashMenuCsvRes['status'] === 200
             && str_contains($dashMenuCsvRes['body'], 'export_csv.php?mode=items')
+            && str_contains($dashMenuCsvRes['body'], 'receipt.js')
             && $signedInCheckoutRes['status'] === 200
             && str_contains($signedInCheckoutRes['body'], 'admin/dashboard.php'),
-        'admin/dashboard.php renders Rekap Menu CSV link and checkout.php links Dashboard when signed in'
+        'admin/dashboard.php renders Rekap Menu CSV link, loads receipt.js, and checkout.php links Dashboard when signed in'
     );
 
     // cek_pesanan.php renders inline hint container for saved order chips
@@ -2386,6 +2393,15 @@ try {
             && str_contains($emptyDashRes['body'], 'Belum ada menu ditambahkan')
             && !str_contains($emptyDashRes['body'], 'Semua menu tersedia'),
         'owner dashboard.php shows readiness warnings and accurate empty-menu subtext'
+    );
+
+    $emptyEditTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $emptyStoreId, null, $emptyOwnerJar);
+    e2e_true(
+        $emptyEditTokoRes['status'] === 200
+            && str_contains($emptyEditTokoRes['body'], 'Belum ada metode bayar')
+            && str_contains($emptyEditTokoRes['body'], 'id="metodeSection"')
+            && str_contains($emptyEditTokoRes['body'], 'Buka di Maps'),
+        'admin/toko/edit_toko.php displays missing payment method warning and Google Maps link'
     );
 
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';

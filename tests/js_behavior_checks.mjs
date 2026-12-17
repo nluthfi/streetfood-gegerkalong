@@ -441,9 +441,13 @@ for (const rel of [
 
     ids.reviewForm.dispatchEvent('submit', { preventDefault() {} });
     assert.equal(ids.reviewSubmitBtn.disabled, true);
+    ids.reviewRatingFilter.value = '5';
     (winListeners.pageshow || []).forEach(fn => fn());
     assert.equal(ids.reviewSubmitBtn.disabled, false);
     assert.equal(ids.reviewSubmitBtn.textContent, 'Kirim Ulasan');
+    assert.equal(reviewCards[1].hidden, true);
+    assert.equal(starDistBtn5.classList.contains('active'), true);
+    assert.equal(ids.btnReviewQuickReset.hidden, false);
 }
 
 // 3. checkout.php: delivery address visibility/disabled toggle, profile autofill, double-submit guard, + pageshow sync
@@ -1440,6 +1444,16 @@ for (const rel of [
         textContent: 'Salin',
         dataset: { courierPath: '/public/kurir.php?token=0123456789abcdef0123456789abcdef' },
     });
+    const modalCopyInput = makeElement({
+        id: 'courierLink99',
+        value: 'http://localhost:8080/public/kurir.php?token=fedcba9876543210fedcba9876543210',
+    });
+    const modalCopyBtn = makeElement({
+        id: 'modalCourierCopy',
+        innerHTML: '<i class="fa-regular fa-copy"></i> Salin',
+        textContent: 'Salin',
+        dataset: { target: 'courierLink99' },
+    });
     const adminAppended = [];
     let adminCopied = '';
     const adminScheduled = new Map();
@@ -1467,8 +1481,8 @@ for (const rel of [
                 if (cmd === 'copy' && adminAppended[0]) adminCopied = adminAppended[0].value;
                 return true;
             },
-            getElementById: () => null,
-            querySelectorAll: sel => (sel === '.btn-copy-courier' ? [inlineCopyBtn] : []),
+            getElementById: id => (id === 'courierLink99' ? modalCopyInput : null),
+            querySelectorAll: sel => (sel === '.btn-copy-courier' ? [inlineCopyBtn, modalCopyBtn] : []),
             addEventListener() {},
         },
     });
@@ -1478,9 +1492,13 @@ for (const rel of [
     assert.equal(adminCopied, 'http://localhost:8080/public/kurir.php?token=0123456789abcdef0123456789abcdef');
     assert.equal(inlineCopyBtn.textContent, 'Tersalin!');
     await inlineCopyBtn.dispatchEvent('click');
+    await modalCopyBtn.dispatchEvent('click');
+    assert.equal(adminCopied, 'http://localhost:8080/public/kurir.php?token=fedcba9876543210fedcba9876543210');
+    assert.equal(modalCopyBtn.textContent, 'Tersalin!');
     for (const fn of adminScheduled.values()) fn();
     adminScheduled.clear();
     assert.equal(inlineCopyBtn.innerHTML, 'Salin');
+    assert.equal(modalCopyBtn.innerHTML, '<i class="fa-regular fa-copy"></i> Salin');
     assert.equal(adminAppended.length, 0);
 
     const styleCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
@@ -2203,19 +2221,25 @@ for (const rel of [
     const idxFavBtn = makeElement({ classes: ['store-fav-btn'], dataset: { favId: '7' }, children: [idxFavIcon] });
     const idxFavCard = makeElement({
         classes: ['store-card'],
-        dataset: { id: '7', order: '0', title: 'warung', nama: 'warung', halal: '', jamBuka: '08:00:00', jamTutup: '22:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '2', minHarga: '10000', kategoriIds: '', mitraIds: '', bayarIds: '', rasa: '' },
+        dataset: { id: '7', order: '0', title: 'warung', nama: 'warung', halal: '', jamBuka: '00:00:00', jamTutup: '23:59:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '2', minHarga: '10000', kategoriIds: '', mitraIds: '', bayarIds: '', rasa: '' },
     });
+    const idxTieCard = makeElement({
+        classes: ['store-card'],
+        dataset: { id: '8', order: '1', title: 'warung', nama: 'warung', halal: '', jamBuka: '00:00:00', jamTutup: '23:59:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '2', minHarga: '10000', kategoriIds: '', mitraIds: '', bayarIds: '', rasa: '' },
+    });
+    const idxCardStatus1 = makeElement({ classes: ['card-status'], dataset: { jamBuka: '00:00:00', jamTutup: '23:59:00', paused: '0' } });
     const idxWinListeners = {};
     const idxFavBadge = makeElement({ id: 'favCountBadge', textContent: '0' });
     const idxFavIds = {
         searchInput: makeElement({ id: 'searchInput', value: '' }),
         searchClear: makeElement({ id: 'searchClear' }),
-        sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+        sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }, { value: 'nama_az' }, { value: 'nama_za' }] }),
         storesGrid: makeElement({ id: 'storesGrid' }),
         countVisible: makeElement({ id: 'countVisible' }),
         emptyState: makeElement({ id: 'emptyState' }),
         filterDot: makeElement({ id: 'filterDot' }),
         btnFilter: makeElement({ id: 'btnFilter' }),
+        statBuka: makeElement({ id: 'statBuka', textContent: '0' }),
         favCountBadge: idxFavBadge,
         'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
         'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
@@ -2240,14 +2264,23 @@ for (const rel of [
             getElementById: id => idxFavIds[id] || null,
             querySelector: () => null,
             querySelectorAll(sel) {
-                if (sel === '.store-card') return [idxFavCard];
+                if (sel === '.store-card') return [idxFavCard, idxTieCard];
                 if (sel === '.store-fav-btn[data-fav-id]') return [idxFavBtn];
+                if (sel === '.card-status') return [idxCardStatus1];
                 return [];
             },
             addEventListener() {},
         },
     };
     vm.runInNewContext(extractScripts('public/index.php')[0], idxFavCtx);
+    assert.equal(idxFavIds.statBuka.textContent, 1);
+    idxFavIds.sortSelect.value = 'nama_az';
+    idxFavCtx.applyFilters(false);
+    assert.deepEqual(idxFavIds.storesGrid.children.map(c => c.dataset.id), ['7', '8']);
+    idxFavIds.sortSelect.value = 'nama_za';
+    idxFavCtx.applyFilters(false);
+    assert.deepEqual(idxFavIds.storesGrid.children.map(c => c.dataset.id), ['7', '8']);
+    idxFavIds.sortSelect.value = '';
     idxFavCtx.toggleChip('favorit');
     assert.equal(String(idxFavIds.countVisible.textContent), '0');
     idxFavStorage.setItem('streetfood_favorite_stores', JSON.stringify(['7']));
@@ -2256,7 +2289,10 @@ for (const rel of [
     assert.equal(idxFavBtn.classList.contains('active'), true);
     assert.equal(String(idxFavIds.countVisible.textContent), '1');
     idxFavStorage.setItem('streetfood_favorite_stores', JSON.stringify([]));
+    idxCardStatus1.dataset.paused = '1';
     idxWinListeners.pageshow.forEach(fn => fn());
+    assert.equal(idxFavIds.statBuka.textContent, 0);
+    assert.equal(idxCardStatus1.textContent, '● Tutup Sementara');
     assert.equal(idxFavBadge.textContent, '0');
     assert.equal(String(idxFavIds.countVisible.textContent), '0');
 }

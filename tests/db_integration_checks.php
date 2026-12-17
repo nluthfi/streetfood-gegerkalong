@@ -354,9 +354,11 @@ try {
     $foundSummary = array_values(array_filter($storeSummary, static fn(array $r): bool => (int) $r['id_toko'] === $storeId));
     db_check_true(
         count($foundSummary) === 1
+            && array_key_exists('jam_buka', $foundSummary[0])
+            && array_key_exists('jam_tutup', $foundSummary[0])
             && (int) $foundSummary[0]['total_orders'] >= 1
             && (int) $foundSummary[0]['total_revenue'] >= $expectedTotal,
-        'fetch_store_performance_summary aggregates non-cancelled orders and revenue per store'
+        'fetch_store_performance_summary aggregates non-cancelled orders, revenue, and hours per store'
     );
 
     // 8. Verify composite status/date indexes exist on pesanan
