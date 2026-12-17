@@ -41,7 +41,16 @@ $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $reorderItems = build_reorder_items_payload($details);
 
 $statusLabels = order_status_labels();
-$statusText = $statusLabels[$order['status']] ?? $order['status'];
+$statusKey = (string) ($order['status'] ?? 'baru');
+$statusText = $statusLabels[$statusKey] ?? $statusKey;
+$statusMetaMap = [
+    'baru' => ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'],
+    'diproses' => ['title' => 'Pesanan Sedang Diproses', 'icon' => '✓', 'badge' => 'status-badge-diproses'],
+    'dikirim' => ['title' => 'Pesanan Dalam Pengiriman', 'icon' => '✓', 'badge' => 'status-badge-diproses'],
+    'selesai' => ['title' => 'Pesanan Selesai', 'icon' => '✓', 'badge' => 'status-badge-selesai'],
+    'dibatalkan' => ['title' => 'Pesanan Dibatalkan', 'icon' => '✕', 'badge' => 'status-badge-dibatalkan'],
+];
+$receiptHeader = $statusMetaMap[$statusKey] ?? ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'];
 $storeWaUrl = whatsapp_url(
     $order['telepon_toko'] ?? null,
     format_order_whatsapp_message($order, $details, true)
@@ -59,13 +68,14 @@ $storeWaUrl = whatsapp_url(
         .success-wrap{max-width:640px;margin:48px auto;padding:0 20px}
         .success-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 12px 36px rgba(0,0,0,.25)}
         .success-icon{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;background:rgba(34,197,94,.15);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800}
+        .success-icon.is-cancelled{background:rgba(239,68,68,.15);color:var(--red)}
         .success-header{text-align:center;margin-bottom:24px}
         .success-header h1{font-size:24px;margin-bottom:6px;color:var(--text)}
         .success-header p{color:var(--text-muted);font-size:14px}
         .success-meta{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:18px;font-size:14px}
         .success-row{display:flex;justify-content:space-between;gap:12px}
         .success-row span:first-child{color:var(--text-muted)}
-        .success-status{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(240,165,0,.15);color:var(--accent);font-weight:700;font-size:12px}
+        .success-status{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px}
         .success-items{display:grid;gap:10px;margin-bottom:18px}
         .success-item{display:flex;justify-content:space-between;gap:12px;font-size:14px}
         .success-total{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding-top:14px;border-top:1px solid var(--border);color:var(--accent)}
@@ -101,8 +111,8 @@ $storeWaUrl = whatsapp_url(
 <main class="success-wrap">
     <div class="success-card">
         <div class="success-header">
-            <div class="success-icon">✓</div>
-            <h1>Pesanan Berhasil Dibuat</h1>
+            <div class="success-icon<?= $statusKey === 'dibatalkan' ? ' is-cancelled' : '' ?>"><?= e($receiptHeader['icon']) ?></div>
+            <h1><?= e($receiptHeader['title']) ?></h1>
             <p><?= e($order['nama_toko']) ?></p>
         </div>
 
@@ -128,7 +138,7 @@ $storeWaUrl = whatsapp_url(
             </div>
             <div class="success-row">
                 <span>Status</span>
-                <span class="success-status"><?= e($statusText) ?></span>
+                <span class="success-status <?= e($receiptHeader['badge']) ?>"><?= e($statusText) ?></span>
             </div>
             <?php if (!empty($order['status_updated_at'])): ?>
             <div class="success-row">

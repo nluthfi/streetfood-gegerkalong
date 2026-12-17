@@ -11,6 +11,7 @@ if (!$idToko || $idToko < 1 || $rawCart === '') {
     exit;
 }
 
+$storeExists = false;
 try {
     $storeStmt = $koneksi->prepare(
         'SELECT id_toko, nama_toko, lokasi, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1'
@@ -21,6 +22,7 @@ try {
     if (!$storeRow) {
         throw new InvalidArgumentException('Toko tidak ditemukan.');
     }
+    $storeExists = true;
     $closedReason = store_closed_reason(
         $storeRow['jam_buka'] ?? null,
         $storeRow['jam_tutup'] ?? null,
@@ -102,8 +104,8 @@ try {
     render_public_error(
         'Checkout Tidak Valid',
         $message,
-        'page_menu.php?id_toko=' . (int) $idToko . '#cart',
-        'Kembali ke Keranjang'
+        $storeExists ? ('page_menu.php?id_toko=' . (int) $idToko . '#cart') : 'index.php',
+        $storeExists ? 'Kembali ke Keranjang' : 'Daftar Toko'
     );
 }
 ?>
