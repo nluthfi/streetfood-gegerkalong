@@ -103,6 +103,11 @@ include '../../app/views/layout/sidebar.php';
                     <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $storeTid)) ?>" target="_blank" rel="noopener" class="usage-pill text-decoration-none">
                         <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
                     </a>
+                    <?php if ($metode_selected === []): ?>
+                    <a href="#metodeSection" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-credit-card" aria-hidden="true"></i> Belum ada metode bayar
+                    </a>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -129,7 +134,15 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-3">
-                    <label for="lokasi" class="form-label">Lokasi</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="lokasi" class="form-label mb-0">Lokasi</label>
+                        <?php $editTokoMapsUrl = google_maps_search_url($toko['lokasi'] ?? null); ?>
+                        <?php if ($editTokoMapsUrl !== null): ?>
+                        <a href="<?= e($editTokoMapsUrl) ?>" target="_blank" rel="noopener" class="courier-map-link">
+                            <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Buka di Maps
+                        </a>
+                        <?php endif; ?>
+                    </div>
                     <textarea id="lokasi" name="lokasi" class="form-control" rows="3"
                         maxlength="500" required><?= e($toko['lokasi'] ?? '') ?></textarea>
                 </div>
@@ -190,7 +203,7 @@ include '../../app/views/layout/sidebar.php';
                     </div>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-4" id="metodeSection">
                     <label class="section-title">Pilih Metode Pembayaran :</label>
                     <div class="checkbox-container">
                         <?php while ($b = mysqli_fetch_assoc($metode)): ?>
