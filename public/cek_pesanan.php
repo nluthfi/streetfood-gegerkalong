@@ -241,13 +241,15 @@ $statusMeta = [
                     <label for="id_pesanan">Nomor Pesanan</label>
                     <input id="id_pesanan" name="id_pesanan" type="text" inputmode="numeric"
                         placeholder="Contoh: 12 atau #12" maxlength="15"
+                        pattern="\s*#?\d+\s*" title="Masukkan ID pesanan berupa angka (contoh: 12 atau #12)"
                         value="<?= e($inputOrderId) ?>" required>
                 </div>
                 <div class="track-field">
                     <label for="no_telepon">Nomor Telepon Pemesan</label>
                     <input id="no_telepon" name="no_telepon" type="tel"
                         placeholder="Contoh: 081234567890" maxlength="30"
-                        pattern="[0-9+() \-]{6,30}"
+                        pattern="[+\(\) \-]*\d(?:[+\(\) \-]*\d){5,}[0-9+\(\) \-]*"
+                        title="Masukkan nomor telepon minimal 6 digit angka (contoh: 081234567890)"
                         value="<?= e($inputPhone) ?>"<?= (!$order && $prefillId !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') ? ' autofocus' : '' ?> required>
                 </div>
                 <button type="submit" class="btn-track-submit">

@@ -237,7 +237,7 @@ try {
             <label for="nama">Nama</label>
             <input id="nama" name="nama" maxlength="100" placeholder="Nama lengkap pemesan..." required>
             <label for="telepon">Nomor Telepon</label>
-            <input id="telepon" name="telepon" type="tel" maxlength="30" pattern="[0-9+() \-]{6,30}" placeholder="Contoh: 081234567890" required>
+            <input id="telepon" name="telepon" type="tel" maxlength="30" pattern="[+\(\) \-]*\d(?:[+\(\) \-]*\d){5,}[0-9+\(\) \-]*" title="Masukkan nomor telepon minimal 6 digit angka (contoh: 081234567890)" placeholder="Contoh: 081234567890" required>
             <?php if ($paymentMethods): ?>
             <label for="id_metode">Metode Pembayaran</label>
             <select id="id_metode" name="id_metode" required>
