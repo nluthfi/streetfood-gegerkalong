@@ -370,18 +370,15 @@ include '../../app/views/layout/sidebar.php';
                                     <?php render_toko_return_fields($activeTokoFilters); ?>
                                     <?php
                                     $isPaused = (int) ($row['is_paused'] ?? 0) === 1;
-                                    $isScheduleOpen = is_store_open($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, null, $isPaused);
+                                    $rowStatusBadge = store_operational_badge($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null, $isPaused);
                                     ?>
                                     <button type="submit"
-                                        class="order-status-badge <?= $isPaused ? 'order-status-dibatalkan' : 'order-status-selesai' ?> border-0"
+                                        class="order-status-badge <?= e($rowStatusBadge['class']) ?> border-0"
                                         style="cursor:pointer"
                                         title="Klik untuk tutup sementara atau aktifkan kembali"
-                                        aria-label="Ubah status operasional <?= e($row['nama_toko']) ?> (saat ini <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>)">
-                                        <?= $isPaused ? 'Tutup Sementara' : 'Aktif' ?>
+                                        aria-label="Ubah status operasional <?= e($row['nama_toko']) ?> (saat ini <?= e($rowStatusBadge['label']) ?>)">
+                                        <?= e($rowStatusBadge['label']) ?>
                                     </button>
-                                    <?php if (!$isPaused && $isScheduleOpen === false): ?>
-                                    <small class="text-muted ms-1">(di luar jam)</small>
-                                    <?php endif; ?>
                                 </form>
                             </td>
                             <td>
