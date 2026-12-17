@@ -148,7 +148,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
             </button>
             <?php $sessionOrderCount = session_recent_order_count(); ?>
             <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
-                <input type="text" name="id" inputmode="numeric" maxlength="15" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
+                <input type="text" name="id" inputmode="numeric" maxlength="15" pattern="\s*#?\d*\s*" title="Masukkan ID pesanan berupa angka (contoh: 12 atau #12)" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
                 <button type="submit" class="btn-nav-link" title="Cek Status Pesanan">
                     <i class="fas fa-receipt" aria-hidden="true"></i>
                     <span>Cek Pesanan</span>
@@ -902,10 +902,10 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
                 return ((ra > 0 ? ra : Number.MAX_SAFE_INTEGER) - (rb > 0 ? rb : Number.MAX_SAFE_INTEGER)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'nama_az') {
-                return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id');
+                return (a.dataset.title || a.dataset.nama).localeCompare(b.dataset.title || b.dataset.nama, 'id') || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'nama_za') {
-                return (b.dataset.title || b.dataset.nama).localeCompare(a.dataset.title || a.dataset.nama, 'id');
+                return (b.dataset.title || b.dataset.nama).localeCompare(a.dataset.title || a.dataset.nama, 'id') || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'harga_asc') {
                 const pa = parseInt(a.dataset.minHarga, 10) || 0;
@@ -1046,8 +1046,12 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
 
     if (typeof window.addEventListener === 'function') {
         window.addEventListener('pageshow', () => {
+            updateAllStatus();
             syncStoreCartBadges();
             syncFavoritesFromStorage();
+            if (state.quickBuka || state.jam === 'now' || state.sort === 'buka_dulu') {
+                applyFilters(false);
+            }
         });
         window.addEventListener('storage', (e) => {
             if (!e || !e.key || e.key.startsWith('streetfood_cart_toko_')) {
