@@ -167,13 +167,13 @@ $renderOrderReturnFields = static function () use (
 $renderQuickStatusBtn = static function (array $orderRow, bool $alignStart = true): void {
     $align = $alignStart ? ' align-self-start' : '';
     if ($orderRow['status'] === 'baru') {
-        echo '<button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold' . $align . '">'
+        echo '<button type="submit" name="quick_status" value="diproses" formnovalidate class="btn btn-sm btn-warning fw-semibold' . $align . '">'
             . '<i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses</button>';
     } elseif ($orderRow['status'] === 'diproses' && !empty($orderRow['id_mitra'])) {
-        echo '<button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold' . $align . '">'
+        echo '<button type="submit" name="quick_status" value="dikirim" formnovalidate class="btn btn-sm btn-outline-info fw-semibold' . $align . '">'
             . '<i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim Pesanan</button>';
     } elseif (in_array($orderRow['status'], ['diproses', 'dikirim'], true)) {
-        echo '<button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold' . $align . '">'
+        echo '<button type="submit" name="quick_status" value="selesai" formnovalidate class="btn btn-sm btn-outline-success fw-semibold' . $align . '">'
             . '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai</button>';
     }
 };
@@ -800,7 +800,12 @@ include '../../app/views/layout/sidebar.php';
         if (mitraSelect) mitraSelect.addEventListener('change', syncFormFields);
         if (form && typeof form.addEventListener === 'function') {
             form.addEventListener('submit', (e) => {
-                if (e && e.submitter && e.submitter.name === 'quick_status') return;
+                if (e && e.submitter && e.submitter.name === 'quick_status') {
+                    if (mitraSelect && typeof mitraSelect.setCustomValidity === 'function') {
+                        mitraSelect.setCustomValidity('');
+                    }
+                    return;
+                }
                 syncFormFields();
                 if (mitraSelect && select.value === 'dikirim' && mitraSelect.value === '') {
                     e.preventDefault();

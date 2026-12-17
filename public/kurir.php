@@ -123,6 +123,8 @@ $customerWaNotes = [
     'diproses' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* akan segera saya ambil.",
     'dikirim' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* sedang dalam perjalanan menuju lokasi Anda.",
     'selesai' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* sudah tiba/selesai. Terima kasih!",
+    'dibatalkan' => "pesanan *#{$orderId}* dari *{$order['nama_toko']}* telah dibatalkan."
+        . (!empty($order['alasan_batal']) ? " Alasan: {$order['alasan_batal']}" : ''),
 ];
 $customerWaText = "Halo *{$order['nama_pemesan']}*, saya kurir {$order['nama_mitra']}: "
     . ($customerWaNotes[$statusKey] ?? "informasi pesanan *#{$orderId}* dari *{$order['nama_toko']}*.");
