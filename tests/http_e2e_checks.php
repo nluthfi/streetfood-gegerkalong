@@ -393,6 +393,20 @@ try {
             && !str_contains($selfCancelRes['body'], 'id="toggleSelfCancelBtn"'),
         'customer self-cancels baru order with reason'
     );
+    $cancelledReceiptRes = http_request(
+        $baseUrl . '/public/order_success.php?id=' . $createdOrderId . '&toko=' . $storeId,
+        null,
+        $anonJar
+    );
+    e2e_true(
+        $cancelledReceiptRes['status'] === 200
+            && str_contains($cancelledReceiptRes['body'], 'Status Diperbarui')
+            && str_contains($cancelledReceiptRes['body'], 'Alasan Pembatalan')
+            && str_contains($cancelledReceiptRes['body'], 'Dibatalkan pelanggan: Salah pilih menu E2E')
+            && str_contains($cancelledReceiptRes['body'], 'receipt.js?v=20261217a')
+            && str_contains($cancelledReceiptRes['body'], 'style.css?v=20261216a'),
+        'order_success.php displays cancellation details, update timestamp, and synced asset versions'
+    );
     $restoreBaru = $db->prepare("UPDATE pesanan SET status = 'baru', alasan_batal = NULL, status_updated_at = NULL WHERE id_pesanan = ?");
     $restoreBaru->bind_param('i', $createdOrderId);
     $restoreBaru->execute();
@@ -2372,8 +2386,12 @@ try {
     // cek_pesanan.php renders inline hint container for saved order chips
     $cekHintRes = http_request($baseUrl . '/public/cek_pesanan.php', null, $anonJar);
     e2e_true(
-        $cekHintRes['status'] === 200 && str_contains($cekHintRes['body'], 'id="recentOrdersHint"'),
-        'public/cek_pesanan.php renders #recentOrdersHint container'
+        $cekHintRes['status'] === 200
+            && str_contains($cekHintRes['body'], 'id="recentOrdersHint"')
+            && str_contains($cekHintRes['body'], 'pattern="\s*#?\d+\s*"')
+            && str_contains($cekHintRes['body'], 'receipt.js?v=20261217a')
+            && str_contains($cekHintRes['body'], 'style.css?v=20261216a'),
+        'public/cek_pesanan.php renders #recentOrdersHint, numeric order ID pattern, and synced asset versions'
     );
 
     $emptyOwnerJar = $tmpDir . '/empty_owner.cookies';
@@ -2396,12 +2414,18 @@ try {
     );
 
     $emptyEditTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $emptyStoreId, null, $emptyOwnerJar);
+    $activeEditTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $storeId, null, $adminJar);
     e2e_true(
         $emptyEditTokoRes['status'] === 200
+            && str_contains($emptyEditTokoRes['body'], '0 Menu')
+            && str_contains($emptyEditTokoRes['body'], 'Belum ada menu')
             && str_contains($emptyEditTokoRes['body'], 'Belum ada metode bayar')
             && str_contains($emptyEditTokoRes['body'], 'id="metodeSection"')
-            && str_contains($emptyEditTokoRes['body'], 'Buka di Maps'),
-        'admin/toko/edit_toko.php displays missing payment method warning and Google Maps link'
+            && str_contains($emptyEditTokoRes['body'], 'Buka di Maps')
+            && $activeEditTokoRes['status'] === 200
+            && preg_match('/\b[1-9]\d*\s+Menu\b/', $activeEditTokoRes['body']) === 1
+            && !str_contains($activeEditTokoRes['body'], 'Belum ada menu'),
+        'admin/toko/edit_toko.php displays menu counts, readiness warnings, missing payment warning, and Google Maps link'
     );
 
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';

@@ -2295,6 +2295,76 @@ for (const rel of [
     assert.equal(idxCardStatus1.textContent, '● Tutup Sementara');
     assert.equal(idxFavBadge.textContent, '0');
     assert.equal(String(idxFavIds.countVisible.textContent), '0');
+
+    // page_menu.php: shareStore falls back to clipboard on non-AbortError and ignores AbortError
+    const shareLabelEl = makeElement({ textContent: 'Bagikan' });
+    const shareBtnEl = makeElement({
+        id: 'shareStoreBtn',
+        dataset: { storeName: 'Warung Share' },
+        children: [shareLabelEl],
+    });
+    shareBtnEl.querySelector = sel => (sel === 'span' ? shareLabelEl : null);
+    let copiedShareUrl = '';
+    let shareError = Object.assign(new Error('Share blocked'), { name: 'NotAllowedError' });
+    const shareScript = extractScripts('public/page_menu.php')[0]
+        .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 5;')
+        .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+        .replace(/search: [^\n]*/, 'search: "",')
+        .replace(/rasa: [^\n]*/, 'rasa: "",')
+        .replace(/kat: [^\n]*/, 'kat: 0,')
+        .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+        .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+        .replace(/sort: [^\n]*/, 'sort: "",');
+    const shareIds = {
+        shareStoreBtn: shareBtnEl,
+        cartCount: makeElement(),
+        cartItems: makeElement(),
+        cartTotal: makeElement(),
+        cartTotalDrawer: makeElement(),
+        cartFloat: makeElement(),
+    };
+    const shareCtx = {
+        localStorage: makeStorage(),
+        URLSearchParams,
+        setTimeout,
+        clearTimeout,
+        navigator: {
+            share: async () => { throw shareError; },
+        },
+        window: {
+            location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' },
+            history: { replaceState() {} },
+            addEventListener() {},
+            streetfoodCopyText: async (text) => { copiedShareUrl = text; return true; },
+        },
+        document: {
+            title: 'Warung Share',
+            getElementById: id => shareIds[id] || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener() {},
+        },
+    };
+    vm.runInNewContext(shareScript, shareCtx);
+    await shareCtx.shareStore();
+    assert.equal(copiedShareUrl, 'https://streetfood.example/public/page_menu.php?id_toko=5');
+    assert.equal(shareLabelEl.textContent, 'Tersalin!');
+
+    copiedShareUrl = '';
+    shareError = Object.assign(new Error('Cancelled'), { name: 'AbortError' });
+    await shareCtx.shareStore();
+    assert.equal(copiedShareUrl, '');
+
+    // HTML5 input patterns compile cleanly under Unicode Sets ('v') and 'u' flags
+    for (const relPath of ['public/cek_pesanan.php', 'public/checkout.php', 'admin/toko/tambah_toko.php', 'admin/toko/edit_toko.php']) {
+        const html = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+        const patterns = [...html.matchAll(/\bpattern="([^"]+)"/g)].map(m => m[1]);
+        assert.ok(patterns.length > 0, `${relPath} should define input patterns`);
+        patterns.forEach((pat) => {
+            assert.doesNotThrow(() => new RegExp(`^(?:${pat})$`, 'v'), `${relPath} pattern invalid in v mode: ${pat}`);
+            assert.doesNotThrow(() => new RegExp(`^(?:${pat})$`, 'u'), `${relPath} pattern invalid in u mode: ${pat}`);
+        });
+    }
 }
 
 console.log('All JS behavior checks passed.');
