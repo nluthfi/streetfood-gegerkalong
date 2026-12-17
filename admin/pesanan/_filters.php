@@ -373,14 +373,14 @@ function format_order_items_preview(array $details, int $maxItems = 2): string
 function fetch_store_performance_summary(mysqli $db, array $filters): array
 {
     $whereSql = order_items_where_sql($filters);
-    $sql = "SELECT t.id_toko, t.nama_toko, t.is_paused, t.rating,
+    $sql = "SELECT t.id_toko, t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused, t.rating,
                    COUNT(*) AS total_orders,
                    COALESCE(SUM(CASE WHEN p.status = 'selesai' THEN 1 ELSE 0 END), 0) AS completed_orders,
                    COALESCE(SUM(p.total), 0) AS total_revenue
             FROM pesanan p
             JOIN toko t ON t.id_toko = p.id_toko
             $whereSql
-            GROUP BY t.id_toko, t.nama_toko, t.is_paused, t.rating
+            GROUP BY t.id_toko, t.nama_toko, t.jam_buka, t.jam_tutup, t.is_paused, t.rating
             ORDER BY total_revenue DESC, total_orders DESC, t.nama_toko ASC";
     return run_order_summary_query($db, $sql, $filters);
 }

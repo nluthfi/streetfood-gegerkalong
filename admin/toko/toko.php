@@ -156,7 +156,7 @@ if (($_GET['export'] ?? '') === 'csv') {
         return [
             '#' . $tid,
             (string) $tRow['nama_toko'],
-            ((int) ($tRow['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
+            store_operational_badge($tRow['jam_buka'] ?? null, $tRow['jam_tutup'] ?? null, (int) ($tRow['is_paused'] ?? 0) === 1)['label'],
             format_operating_hours($tRow['jam_buka'] ?? null, $tRow['jam_tutup'] ?? null) ?: '-',
             (string) ($halalMeta[$tRow['status_halal']]['label'] ?? $tRow['status_halal']),
             !empty($tRow['rating']) ? number_format((float) $tRow['rating'], 1) : '-',

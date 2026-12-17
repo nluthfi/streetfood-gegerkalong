@@ -920,7 +920,11 @@ include '../app/views/layout/sidebar.php';
                             'dari' => $monthStartYmd,
                             'sampai' => $todayYmd,
                         ]));
-                        $spPaused = (int) ($sp['is_paused'] ?? 0) === 1;
+                        $spBadge = store_operational_badge(
+                            $sp['jam_buka'] ?? null,
+                            $sp['jam_tutup'] ?? null,
+                            (int) ($sp['is_paused'] ?? 0) === 1
+                        );
                     ?>
                     <tr>
                         <td>#<?= $rank + 1 ?></td>
@@ -934,8 +938,8 @@ include '../app/views/layout/sidebar.php';
                             <?php endif; ?>
                         </td>
                         <td>
-                            <span class="order-status-badge <?= $spPaused ? 'order-status-dibatalkan' : 'order-status-selesai' ?>">
-                                <?= $spPaused ? 'Tutup Sementara' : 'Aktif' ?>
+                            <span class="order-status-badge <?= e($spBadge['class']) ?>">
+                                <?= e($spBadge['label']) ?>
                             </span>
                         </td>
                         <td><span class="usage-pill"><?= number_format((int) $sp['total_orders']) ?> pesanan</span></td>

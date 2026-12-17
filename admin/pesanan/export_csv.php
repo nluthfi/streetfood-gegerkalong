@@ -16,7 +16,7 @@ if ($mode === 'stores') {
     $stores = fetch_store_performance_summary($koneksi, $filters);
     $rows = array_map(static fn(array $store): array => [
         (string) $store['nama_toko'],
-        ((int) ($store['is_paused'] ?? 0) === 1) ? 'Tutup Sementara' : 'Aktif',
+        store_operational_badge($store['jam_buka'] ?? null, $store['jam_tutup'] ?? null, (int) ($store['is_paused'] ?? 0) === 1)['label'],
         !empty($store['rating']) ? number_format((float) $store['rating'], 1) : '-',
         (string) (int) $store['total_orders'],
         (string) (int) $store['completed_orders'],
