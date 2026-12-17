@@ -130,6 +130,18 @@ $storeWaUrl = whatsapp_url(
                 <span>Status</span>
                 <span class="success-status"><?= e($statusText) ?></span>
             </div>
+            <?php if (!empty($order['status_updated_at'])): ?>
+            <div class="success-row">
+                <span>Status Diperbarui</span>
+                <strong><?= e(date('d M Y, H:i', strtotime((string) $order['status_updated_at']))) ?> WIB</strong>
+            </div>
+            <?php endif; ?>
+            <?php if (($order['status'] ?? '') === 'dibatalkan' && !empty($order['alasan_batal'])): ?>
+            <div class="success-row">
+                <span>Alasan Pembatalan</span>
+                <strong><?= e($order['alasan_batal']) ?></strong>
+            </div>
+            <?php endif; ?>
             <?php if (!empty($order['metode_pembayaran'])): ?>
             <div class="success-row">
                 <span>Pembayaran</span>

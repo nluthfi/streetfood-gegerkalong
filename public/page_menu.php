@@ -741,17 +741,19 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         const url = window.location.origin + window.location.pathname + '?id_toko=' + STORE_ID;
         const title = (btn && btn.dataset && btn.dataset.storeName) || document.title || 'Street Food Gegerkalong';
         let copied = false;
-        try {
-            if (navigator.share) {
+        if (navigator.share) {
+            try {
                 await navigator.share({ title, url });
                 return;
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
             }
+        }
+        try {
             if (typeof window.streetfoodCopyText === 'function') {
                 copied = await window.streetfoodCopyText(url);
             }
-        } catch (err) {
-            if (err && err.name === 'AbortError') return;
-        }
+        } catch (_) {}
         if (copied && btn) {
             const label = btn.querySelector('span');
             if (label) {
