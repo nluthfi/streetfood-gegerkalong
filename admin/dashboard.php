@@ -226,13 +226,7 @@ if ($storeScopeId !== null) {
 $recentReviewStmt->execute();
 $recentReviews = $recentReviewStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$statusMeta = [
-    'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
-    'diproses' => ['label' => 'Diproses', 'class' => 'order-status-diproses'],
-    'dikirim' => ['label' => 'Dikirim', 'class' => 'order-status-diproses'],
-    'selesai' => ['label' => 'Selesai', 'class' => 'order-status-selesai'],
-    'dibatalkan' => ['label' => 'Dibatalkan', 'class' => 'order-status-dibatalkan'],
-];
+$statusMeta = admin_order_status_meta();
 $successMessages = [
     'store_status' => 'Status operasional toko berhasil diperbarui.',
     'store_hours' => 'Jam operasional dan info toko berhasil diperbarui.',

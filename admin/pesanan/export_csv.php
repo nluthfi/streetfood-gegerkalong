@@ -94,27 +94,17 @@ if ($params) {
 $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-$itemsByOrder = [];
-if ($orders) {
-    $orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
-    foreach (array_chunk($orderIds, 500) as $chunkIds) {
-        $placeholders = implode(',', array_fill(0, count($chunkIds), '?'));
-        $itemStmt = $koneksi->prepare(
-            "SELECT id_pesanan, nama_menu, jumlah
-             FROM detail_pesanan
-             WHERE id_pesanan IN ($placeholders)
-             ORDER BY id_detail ASC"
-        );
-        $itemStmt->bind_param(str_repeat('i', count($chunkIds)), ...$chunkIds);
-        $itemStmt->execute();
-        foreach ($itemStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $item) {
-            $itemsByOrder[(int) $item['id_pesanan']][] = $item['nama_menu'] . ' x' . (int) $item['jumlah'];
-        }
-    }
-}
+$detailsByOrder = fetch_order_details_map(
+    $koneksi,
+    array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders)
+);
 
-$rows = array_map(static function (array $order) use ($itemsByOrder): array {
+$rows = array_map(static function (array $order) use ($detailsByOrder): array {
     $oid = (int) $order['id_pesanan'];
+    $itemTexts = array_map(
+        static fn(array $item): string => $item['nama_menu'] . ' x' . (int) $item['jumlah'],
+        $detailsByOrder[$oid] ?? []
+    );
     return [
         '#' . $oid,
         (string) $order['tanggal_pesanan'],
@@ -128,7 +118,7 @@ $rows = array_map(static function (array $order) use ($itemsByOrder): array {
         (string) ($order['alasan_batal'] ?? ''),
         (string) ($order['status_updated_at'] ?? ''),
         (string) (int) $order['total'],
-        implode('; ', $itemsByOrder[$oid] ?? []),
+        implode('; ', $itemTexts),
         (string) ($order['catatan'] ?? ''),
     ];
 }, $orders);

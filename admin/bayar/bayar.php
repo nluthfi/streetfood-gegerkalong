@@ -1,5 +1,5 @@
 <?php
-require_once '../../app/config/app.php';
+require_once '../../app/config/security.php';
 require_admin(['admin']);
 include '../../app/config/database.php';
 include '../../app/views/layout/header.php';

@@ -104,12 +104,10 @@ $detailsByOrder = fetch_order_details_map($koneksi, $orderIds);
 $statusLabels = [
     '' => 'Semua',
     'aktif' => 'Aktif',
-    'baru' => 'Baru',
-    'diproses' => 'Diproses',
-    'dikirim' => 'Dikirim',
-    'selesai' => 'Selesai',
-    'dibatalkan' => 'Dibatalkan',
 ];
+foreach (admin_order_status_meta() as $sKey => $sMeta) {
+    $statusLabels[$sKey] = $sMeta['label'];
+}
 $successMessages = [
     'status' => 'Status pesanan berhasil diperbarui.',
     'bulk_status' => 'Status pesanan terpilih berhasil diperbarui.',

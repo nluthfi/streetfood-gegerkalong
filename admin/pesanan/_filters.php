@@ -322,7 +322,21 @@ function fetch_mitra_delivery_summary(mysqli $db, array $filters): array
 }
 
 /**
- * Fetches detail_pesanan rows keyed by id_pesanan for a list of order IDs.
+ * Returns admin badge labels and CSS classes keyed by canonical order status.
+ */
+function admin_order_status_meta(): array
+{
+    return [
+        'baru' => ['label' => 'Baru', 'class' => 'order-status-baru'],
+        'diproses' => ['label' => 'Diproses', 'class' => 'order-status-diproses'],
+        'dikirim' => ['label' => 'Dikirim', 'class' => 'order-status-diproses'],
+        'selesai' => ['label' => 'Selesai', 'class' => 'order-status-selesai'],
+        'dibatalkan' => ['label' => 'Dibatalkan', 'class' => 'order-status-dibatalkan'],
+    ];
+}
+
+/**
+ * Fetches detail_pesanan rows keyed by id_pesanan for a list of order IDs (chunked for large batches).
  */
 function fetch_order_details_map(mysqli $db, array $orderIds): array
 {
@@ -331,19 +345,21 @@ function fetch_order_details_map(mysqli $db, array $orderIds): array
         return [];
     }
 
-    $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $db->prepare(
-        "SELECT id_pesanan, nama_menu, harga_satuan, jumlah, subtotal
-         FROM detail_pesanan
-         WHERE id_pesanan IN ($placeholders)
-         ORDER BY id_detail ASC"
-    );
-    $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
-    $stmt->execute();
-
     $byOrder = [];
-    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $byOrder[(int) $row['id_pesanan']][] = $row;
+    foreach (array_chunk($ids, 500) as $chunkIds) {
+        $placeholders = implode(',', array_fill(0, count($chunkIds), '?'));
+        $stmt = $db->prepare(
+            "SELECT id_pesanan, nama_menu, harga_satuan, jumlah, subtotal
+             FROM detail_pesanan
+             WHERE id_pesanan IN ($placeholders)
+             ORDER BY id_detail ASC"
+        );
+        $stmt->bind_param(str_repeat('i', count($chunkIds)), ...$chunkIds);
+        $stmt->execute();
+
+        foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+            $byOrder[(int) $row['id_pesanan']][] = $row;
+        }
     }
     return $byOrder;
 }
