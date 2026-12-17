@@ -64,6 +64,15 @@ $editStatusBadge = store_operational_badge(
 );
 $storeRating = !empty($toko['rating']) ? (float) $toko['rating'] : null;
 
+$menuStatStmt = $koneksi->prepare(
+    'SELECT COUNT(*) AS total_cnt, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt FROM menu WHERE id_toko = ?'
+);
+$menuStatStmt->bind_param('i', $id);
+$menuStatStmt->execute();
+$menuStats = $menuStatStmt->get_result()->fetch_assoc() ?: [];
+$editMenuCount = (int) ($menuStats['total_cnt'] ?? 0);
+$editMenuHabisCount = (int) ($menuStats['habis_cnt'] ?? 0);
+
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 ?>
@@ -87,7 +96,7 @@ include '../../app/views/layout/sidebar.php';
                     </a>
                     <?php endif; ?>
                     <a href="<?= e(app_url('admin/menu/menu.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
-                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Menu
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> <?= number_format($editMenuCount) ?> Menu
                     </a>
                     <a href="<?= e(app_url('admin/pesanan/pesanan.php' . $storeScopeParam)) ?>" class="usage-pill text-decoration-none">
                         <i class="fa-solid fa-receipt" aria-hidden="true"></i> Pesanan
@@ -103,6 +112,17 @@ include '../../app/views/layout/sidebar.php';
                     <a href="<?= e(app_url('public/page_menu.php?id_toko=' . $storeTid)) ?>" target="_blank" rel="noopener" class="usage-pill text-decoration-none">
                         <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Lihat Etalase
                     </a>
+                    <?php if ($editMenuCount === 0): ?>
+                    <a href="<?= e(app_url('admin/menu/tambah_menu.php' . $storeScopeParam)) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Belum ada menu
+                    </a>
+                    <?php elseif ($editMenuHabisCount > 0):
+                        $habisHref = 'admin/menu/menu.php?' . http_build_query($storeScopeId === null ? ['toko' => $storeTid, 'status' => 'habis'] : ['status' => 'habis']);
+                    ?>
+                    <a href="<?= e(app_url($habisHref)) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <?= $editMenuHabisCount === $editMenuCount ? 'Semua menu habis' : number_format($editMenuHabisCount) . ' menu habis' ?>
+                    </a>
+                    <?php endif; ?>
                     <?php if ($metode_selected === []): ?>
                     <a href="#metodeSection" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-credit-card" aria-hidden="true"></i> Belum ada metode bayar
