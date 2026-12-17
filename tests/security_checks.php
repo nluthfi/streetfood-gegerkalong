@@ -458,4 +458,12 @@ check_true(
     'store_operational_badge maps paused, out-of-hours, and active stores consistently'
 );
 
+$adminStatusMeta = admin_order_status_meta();
+check_true(
+    array_keys($adminStatusMeta) === ['baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan']
+        && ($adminStatusMeta['baru']['label'] ?? '') === 'Baru'
+        && ($adminStatusMeta['dibatalkan']['class'] ?? '') === 'order-status-dibatalkan',
+    'admin_order_status_meta returns canonical admin labels and badge classes'
+);
+
 echo "All security and validation checks passed.\n";

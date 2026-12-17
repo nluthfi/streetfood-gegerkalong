@@ -2365,6 +2365,81 @@ for (const rel of [
             assert.doesNotThrow(() => new RegExp(`^(?:${pat})$`, 'u'), `${relPath} pattern invalid in u mode: ${pat}`);
         });
     }
+
+    // page_menu.php: external empty-cart sync closes open drawer and pageshow syncs starPickerHint
+    {
+        const starRadio5 = makeElement({ value: '5', checked: true });
+        const starHintEl = makeElement({ id: 'starPickerHint', textContent: 'Pilih jumlah bintang' });
+        const extDrawer = makeElement({ id: 'cartDrawer', classes: ['show'] });
+        const extOverlay = makeElement({ id: 'cartOverlay', classes: ['show'] });
+        const extNotice = makeElement({ id: 'cartSyncNotice', hidden: false, textContent: 'stale' });
+        const extStore = makeStorage({ streetfood_cart_toko_5: JSON.stringify({ 10: { nama: 'X', harga: 1000, foto: '', qty: 1 } }) });
+        const extWinListeners = {};
+        const extIds = {
+            starPickerHint: starHintEl,
+            cartDrawer: extDrawer,
+            cartOverlay: extOverlay,
+            cartSyncNotice: extNotice,
+            cartCount: makeElement(),
+            cartItems: makeElement(),
+            cartTotal: makeElement(),
+            cartTotalDrawer: makeElement(),
+            cartFloat: makeElement(),
+            cartItemsList: makeElement(),
+        };
+        const extCtx = {
+            localStorage: extStore,
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '#cart' },
+                history: { replaceState(_s, _t, u) { extCtx.window.location.hash = u.includes('#') ? u.slice(u.indexOf('#')) : ''; } },
+                addEventListener: (t, fn) => (extWinListeners[t] ||= []).push(fn),
+            },
+            document: {
+                getElementById: id => extIds[id] || null,
+                querySelector: () => null,
+                querySelectorAll: sel => (sel === '.star-picker input[name="rating"]' ? [starRadio5] : []),
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(shareScript, extCtx);
+        assert.equal(starHintEl.textContent, '5 - Sangat bagus');
+        extStore.removeItem('streetfood_cart_toko_5');
+        extWinListeners.pageshow.forEach(fn => fn());
+        assert.equal(extDrawer.classList.contains('show'), false);
+        assert.equal(extOverlay.classList.contains('show'), false);
+        assert.equal(extNotice.hidden, true);
+        assert.equal(extCtx.window.location.hash, '');
+    }
+
+    // pesanan.php: quick_status submit clears stale customValidity on id_mitra select
+    {
+        const qStatusSel = makeElement({ value: 'dikirim' });
+        let qCustomValidity = '';
+        const qMitraSel = makeElement({ value: '' });
+        qMitraSel.setCustomValidity = (msg) => { qCustomValidity = msg; };
+        const qForm = makeElement();
+        qForm.querySelector = sel => (sel === 'select[name="id_mitra"]' ? qMitraSel : null);
+        qStatusSel.closest = sel => (sel === 'form' ? qForm : null);
+        const pesananRaw = extractScripts('admin/pesanan/pesanan.php')[0].replace(/<\?=[\s\S]*?\?>/g, '""');
+        vm.runInNewContext(pesananRaw, {
+            window: { location: { origin: 'https://streetfood.example', href: 'https://streetfood.example/admin/pesanan/pesanan.php' }, addEventListener() {} },
+            document: {
+                getElementById: () => null,
+                querySelectorAll: sel => (sel === '[data-status-select]' ? [qStatusSel] : []),
+                addEventListener() {},
+            },
+            setInterval: () => 0,
+            URL,
+        });
+        assert.ok(qCustomValidity !== '');
+        let qPrevented = false;
+        qForm.dispatchEvent('submit', { submitter: { name: 'quick_status' }, preventDefault() { qPrevented = true; } });
+        assert.equal(qPrevented, false);
+        assert.equal(qCustomValidity, '');
+    }
 }
 
 console.log('All JS behavior checks passed.');

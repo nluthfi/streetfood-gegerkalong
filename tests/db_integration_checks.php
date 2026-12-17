@@ -431,6 +431,14 @@ try {
         $ordHistCheck->get_result()->num_rows === 1,
         'detail_pesanan order-history check detects ordered menu item'
     );
+
+    $detailsMap = fetch_order_details_map($db, [$orderId, $orderId, 0, -5]);
+    db_check_true(
+        count($detailsMap) === 1
+            && isset($detailsMap[$orderId][0])
+            && (int) $detailsMap[$orderId][0]['jumlah'] === $qty,
+        'fetch_order_details_map deduplicates IDs and fetches ordered item details'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

@@ -400,12 +400,16 @@ try {
     );
     e2e_true(
         $cancelledReceiptRes['status'] === 200
+            && str_contains($cancelledReceiptRes['body'], 'Pesanan Dibatalkan')
+            && !str_contains($cancelledReceiptRes['body'], 'Pesanan Berhasil Dibuat')
+            && str_contains($cancelledReceiptRes['body'], 'success-icon is-cancelled')
+            && str_contains($cancelledReceiptRes['body'], 'status-badge-dibatalkan')
             && str_contains($cancelledReceiptRes['body'], 'Status Diperbarui')
             && str_contains($cancelledReceiptRes['body'], 'Alasan Pembatalan')
             && str_contains($cancelledReceiptRes['body'], 'Dibatalkan pelanggan: Salah pilih menu E2E')
             && str_contains($cancelledReceiptRes['body'], 'receipt.js?v=20261217a')
             && str_contains($cancelledReceiptRes['body'], 'style.css?v=20261216a'),
-        'order_success.php displays cancellation details, update timestamp, and synced asset versions'
+        'order_success.php displays status-aware cancellation header, details, update timestamp, and synced asset versions'
     );
     $restoreBaru = $db->prepare("UPDATE pesanan SET status = 'baru', alasan_batal = NULL, status_updated_at = NULL WHERE id_pesanan = ?");
     $restoreBaru->bind_param('i', $createdOrderId);
@@ -1234,8 +1238,9 @@ try {
             e2e_true(
                 $kurirCancelled['status'] === 200
                     && str_contains($kurirCancelled['body'], 'Pesanan dibatalkan:')
-                    && str_contains($kurirCancelled['body'], $cancelReason),
-                'public/kurir.php displays cancellation reason on cancelled orders'
+                    && str_contains($kurirCancelled['body'], $cancelReason)
+                    && str_contains($kurirCancelled['body'], 'telah%20dibatalkan'),
+                'public/kurir.php displays cancellation reason and cancelled WA message on cancelled orders'
             );
         }
     }
@@ -2446,6 +2451,31 @@ try {
     e2e_true(
         $rateLimitedOrder['status'] === 429 && str_contains($rateLimitedOrder['body'], 'Terlalu Banyak Pesanan'),
         'process_order.php enforces 429 rate limit after threshold'
+    );
+
+    $missingStoreCheckout = http_request(
+        $baseUrl . '/public/checkout.php?id_toko=999999&cart=' . rawurlencode($cartPayload),
+        null,
+        $anonJar
+    );
+    e2e_true(
+        $missingStoreCheckout['status'] === 400
+            && str_contains($missingStoreCheckout['body'], 'href="index.php"')
+            && !str_contains($missingStoreCheckout['body'], 'id_toko=999999#cart'),
+        'checkout.php routes nonexistent store error back to Daftar Toko'
+    );
+
+    $pesananQuickCheck = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=baru', null, $adminJar);
+    $faviconRes = http_request($baseUrl . '/public/favicon.svg', null, $anonJar);
+    e2e_true(
+        $pesananQuickCheck['status'] === 200
+            && (!str_contains($pesananQuickCheck['body'], 'name="quick_status"')
+                || str_contains($pesananQuickCheck['body'], 'formnovalidate'))
+            && $faviconRes['status'] === 200
+            && str_contains($faviconRes['body'], '<svg')
+            && str_contains($publicHomePage['body'], 'favicon.svg')
+            && str_contains($dashMenuCsvRes['body'], 'favicon.svg'),
+        'admin pesanan quick_status buttons include formnovalidate and public/admin pages link SVG favicon'
     );
 
     echo "All HTTP E2E checks passed.\n";
