@@ -1398,6 +1398,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         window.addEventListener('pageshow', () => {
             syncCartFromExternalChange();
             syncStoreFavoriteBtn();
+            applyReviewFilterAndSort();
         });
         window.addEventListener('storage', (e) => {
             if (!e || !e.key || e.key === FAV_STORES_KEY) {
@@ -1410,6 +1411,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     }
 
     syncStoreFavoriteBtn();
+    applyReviewFilterAndSort();
     const cartHadSyncNotice = reconcileCartWithLiveMenu();
     updateCartFloat();
     Object.keys(cart).forEach(id => renderQtyControl(id));
