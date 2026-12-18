@@ -247,6 +247,7 @@ try {
             && str_contains($receiptRes['body'], 'printReceiptBtn')
             && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
+            && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'Konfirmasi via WhatsApp'))
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
             && (empty($menuRow['lokasi']) || str_contains($receiptRes['body'], 'id="copyStoreAddressBtn"'))
@@ -402,6 +403,8 @@ try {
         $cancelledReceiptRes['status'] === 200
             && str_contains($cancelledReceiptRes['body'], 'Pesanan Dibatalkan')
             && !str_contains($cancelledReceiptRes['body'], 'Pesanan Berhasil Dibuat')
+            && !str_contains($cancelledReceiptRes['body'], 'Konfirmasi via WhatsApp')
+            && ($expectedStoreTelUrl === null || str_contains($cancelledReceiptRes['body'], 'Chat Toko (WA)'))
             && str_contains($cancelledReceiptRes['body'], 'success-icon is-cancelled')
             && str_contains($cancelledReceiptRes['body'], 'status-badge-dibatalkan')
             && str_contains($cancelledReceiptRes['body'], 'Status Diperbarui')
@@ -1258,6 +1261,18 @@ try {
         $ownerJar
     );
     e2e_true($updateStatus['status'] === 302 && str_contains($updateStatus['location'], 'success=status'), 'store owner updates order status to dikirim');
+
+    $dikirimAdminList = http_request(
+        $baseUrl . '/admin/pesanan/pesanan.php?status=dikirim&q=' . urlencode('#' . $createdOrderId),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $dikirimAdminList['status'] === 200
+            && str_contains($dikirimAdminList['body'], 'order-status-diproses')
+            && !str_contains($dikirimAdminList['body'], 'order-status-dikirim'),
+        'admin/pesanan/pesanan.php styles dikirim order badges using order-status-diproses'
+    );
 
     $trackUpdated = http_request(
         $baseUrl . '/public/cek_pesanan.php',

@@ -104,6 +104,7 @@ for (const rel of [
     'admin/menu/menu.php',
     'admin/pesanan/pesanan.php',
     'admin/auth/users.php',
+    'app/views/layout/footer.php',
 ]) {
     const blocks = extractScripts(rel);
     assert.ok(blocks.length > 0, `expected inline script in ${rel}`);
@@ -2445,6 +2446,41 @@ for (const rel of [
         qForm.dispatchEvent('submit', { submitter: { name: 'quick_status' }, preventDefault() { qPrevented = true; } });
         assert.equal(qPrevented, false);
         assert.equal(qCustomValidity, '');
+    }
+
+    // footer.php: double-submit guard locks valid action forms and skips defaultPrevented submits
+    {
+        const footerScript = extractScripts('app/views/layout/footer.php')[0];
+        const submitBtn = makeElement({ style: {} });
+        const actionForm = makeElement({ dataset: {} });
+        actionForm.querySelectorAll = () => [submitBtn];
+        const invalidForm = makeElement({ dataset: {} });
+        invalidForm.querySelectorAll = () => [];
+        const footerWinListeners = {};
+
+        vm.runInNewContext(footerScript, {
+            window: { addEventListener: (t, fn) => (footerWinListeners[t] ||= []).push(fn) },
+            document: {
+                querySelectorAll: () => [actionForm, invalidForm],
+            },
+        });
+
+        invalidForm.dispatchEvent('submit', { defaultPrevented: true, preventDefault() {} });
+        assert.equal(invalidForm.dataset.submitting, undefined);
+
+        let preventedFirst = false;
+        actionForm.dispatchEvent('submit', { defaultPrevented: false, submitter: submitBtn, preventDefault() { preventedFirst = true; } });
+        assert.equal(preventedFirst, false);
+        assert.equal(actionForm.dataset.submitting, '1');
+        assert.equal(submitBtn.style.opacity, '0.65');
+
+        let preventedSecond = false;
+        actionForm.dispatchEvent('submit', { defaultPrevented: false, submitter: submitBtn, preventDefault() { preventedSecond = true; } });
+        assert.equal(preventedSecond, true);
+
+        (footerWinListeners.pageshow || []).forEach(fn => fn());
+        assert.equal(actionForm.dataset.submitting, undefined);
+        assert.equal(submitBtn.style.opacity, '');
     }
 }
 

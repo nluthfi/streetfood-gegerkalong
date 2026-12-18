@@ -466,4 +466,15 @@ check_true(
     'admin_order_status_meta returns canonical admin labels and badge classes'
 );
 
+check_true(
+    (admin_order_next_quick_action(['status' => 'baru'], false)['status'] ?? '') === 'diproses'
+        && (admin_order_next_quick_action(['status' => 'baru'], true)['label'] ?? '') === 'Proses'
+        && (admin_order_next_quick_action(['status' => 'diproses', 'id_mitra' => 2], false)['status'] ?? '') === 'dikirim'
+        && (admin_order_next_quick_action(['status' => 'diproses', 'id_mitra' => null], false)['status'] ?? '') === 'selesai'
+        && (admin_order_next_quick_action(['status' => 'dikirim', 'id_mitra' => 2], true)['label'] ?? '') === 'Selesai'
+        && admin_order_next_quick_action(['status' => 'selesai'], false) === null
+        && admin_order_next_quick_action(['status' => 'dibatalkan'], false) === null,
+    'admin_order_next_quick_action maps status transitions and terminal states consistently'
+);
+
 echo "All security and validation checks passed.\n";
