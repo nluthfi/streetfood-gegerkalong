@@ -459,10 +459,8 @@ $statusMeta = [
             </div>
 
             <?php
-            $storeWaUrl = whatsapp_url(
-                $order['telepon_toko'] ?? null,
-                "Halo *{$order['nama_toko']}*, saya ingin menanyakan status Pesanan *#{$order['id_pesanan']}* atas nama {$order['nama_pemesan']}."
-            );
+            $storeWaCta = order_store_whatsapp_cta($order, $details);
+            $storeWaUrl = $storeWaCta['url'];
             $reorderItems = build_reorder_items_payload($details);
             ?>
             <div class="track-actions">
@@ -471,7 +469,7 @@ $statusMeta = [
                 </a>
                 <?php if ($storeWaUrl !== null): ?>
                 <a class="track-btn-whatsapp" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">
-                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat Toko (WA)
+                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <?= e($storeWaCta['label']) ?>
                 </a>
                 <?php endif; ?>
                 <?php if ($reorderItems): ?>
@@ -680,11 +678,16 @@ $statusMeta = [
         const autoBar = document.getElementById('trackAutoRefreshBar');
         const autoText = document.getElementById('trackAutoRefreshText');
         const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
+        const PAUSE_KEY = 'streetfood_track_autorefresh_paused';
         let userPaused = false;
         let cancelOpen = false;
         let initialOrderId = idInput ? idInput.value : '';
         let initialPhone = phoneInput ? phoneInput.value : '';
         let refreshTimer = null;
+
+        try {
+            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
+        } catch (_) {}
 
         const isLookupEdited = () =>
             Boolean((idInput && idInput.value !== initialOrderId) || (phoneInput && phoneInput.value !== initialPhone));
@@ -779,6 +782,10 @@ $statusMeta = [
                     initialOrderId = idInput ? idInput.value : '';
                     initialPhone = phoneInput ? phoneInput.value : '';
                 }
+                try {
+                    if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
+                    else sessionStorage.removeItem(PAUSE_KEY);
+                } catch (_) {}
                 syncAutoRefresh();
             });
             syncAutoRefresh();

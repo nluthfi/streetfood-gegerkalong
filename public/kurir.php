@@ -373,9 +373,14 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
     const autoText = typeof document.getElementById === 'function' ? document.getElementById('courierAutoRefreshText') : null;
     const autoBtn = typeof document.getElementById === 'function' ? document.getElementById('toggleCourierRefreshBtn') : null;
     if (autoBar && autoText && autoBtn) {
+        const PAUSE_KEY = 'streetfood_courier_autorefresh_paused';
         let userPaused = false;
         let refreshTimer = null;
         const refreshUrl = (autoBar.dataset && autoBar.dataset.refreshUrl) || '';
+
+        try {
+            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
+        } catch (_) {}
 
         const syncRefresh = () => {
             clearTimeout(refreshTimer);
@@ -394,6 +399,10 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
 
         autoBtn.addEventListener('click', () => {
             userPaused = !userPaused;
+            try {
+                if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
+                else sessionStorage.removeItem(PAUSE_KEY);
+            } catch (_) {}
             syncRefresh();
         });
         syncRefresh();

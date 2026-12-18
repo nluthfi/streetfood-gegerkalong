@@ -663,6 +663,25 @@ function format_order_whatsapp_message(array $order, array $details = [], bool $
 }
 
 /**
+ * Returns status-aware store WhatsApp CTA label and deep-link for customer order receipts/trackers.
+ */
+function order_store_whatsapp_cta(array $order, array $details = []): array
+{
+    $statusLabels = order_status_labels();
+    $statusKey = (string) ($order['status'] ?? 'baru');
+    $statusText = $statusLabels[$statusKey] ?? $statusKey;
+    $label = $statusKey === 'baru' ? 'Konfirmasi via WhatsApp' : 'Chat Toko (WA)';
+    $message = $statusKey === 'baru'
+        ? format_order_whatsapp_message($order, $details, true)
+        : "Halo *{$order['nama_toko']}*, saya ingin menanyakan Pesanan *#{$order['id_pesanan']}* (status: {$statusText}) atas nama {$order['nama_pemesan']}.";
+
+    return [
+        'label' => $label,
+        'url' => whatsapp_url($order['telepon_toko'] ?? null, $message),
+    ];
+}
+
+/**
  * Formats a WhatsApp dispatch message containing the courier confirmation link and optional delivery address.
  */
 function format_courier_dispatch_whatsapp(array $order, string $courierUrl): string

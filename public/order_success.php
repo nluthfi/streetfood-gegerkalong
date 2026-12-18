@@ -51,11 +51,9 @@ $statusMetaMap = [
     'dibatalkan' => ['title' => 'Pesanan Dibatalkan', 'icon' => '✕', 'badge' => 'status-badge-dibatalkan'],
 ];
 $receiptHeader = $statusMetaMap[$statusKey] ?? ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'];
-$storeWaLabel = $statusKey === 'baru' ? 'Konfirmasi via WhatsApp' : 'Chat Toko (WA)';
-$storeWaMessage = $statusKey === 'baru'
-    ? format_order_whatsapp_message($order, $details, true)
-    : "Halo *{$order['nama_toko']}*, saya ingin menanyakan Pesanan *#{$order['id_pesanan']}* (status: {$statusText}) atas nama {$order['nama_pemesan']}.";
-$storeWaUrl = whatsapp_url($order['telepon_toko'] ?? null, $storeWaMessage);
+$storeWaCta = order_store_whatsapp_cta($order, $details);
+$storeWaLabel = $storeWaCta['label'];
+$storeWaUrl = $storeWaCta['url'];
 ?>
 <!doctype html>
 <html lang="id">
