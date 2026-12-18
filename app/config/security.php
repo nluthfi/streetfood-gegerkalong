@@ -738,3 +738,47 @@ function sync_store_rating(mysqli $db, int $storeId): void
     $stmt->bind_param('ii', $storeId, $storeId);
     $stmt->execute();
 }
+
+/**
+ * Loads a public order with store, payment, courier metadata and ordered line items, or null if not found/mismatched.
+ */
+function fetch_public_order_with_details(mysqli $db, int $orderId, ?int $expectedStoreId = null): ?array
+{
+    if ($orderId < 1 || ($expectedStoreId !== null && $expectedStoreId < 1)) {
+        return null;
+    }
+
+    $sql = 'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko,
+                   m.nama_mitra, b.metode_pembayaran
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
+            LEFT JOIN bayar b ON b.id_metode = p.id_metode
+            WHERE p.id_pesanan = ?';
+    if ($expectedStoreId !== null) {
+        $sql .= ' AND p.id_toko = ?';
+    }
+    $stmt = $db->prepare($sql . ' LIMIT 1');
+    if ($expectedStoreId !== null) {
+        $stmt->bind_param('ii', $orderId, $expectedStoreId);
+    } else {
+        $stmt->bind_param('i', $orderId);
+    }
+    $stmt->execute();
+    $order = $stmt->get_result()->fetch_assoc();
+    if (!$order) {
+        return null;
+    }
+
+    $detailStmt = $db->prepare(
+        'SELECT id_menu, nama_menu, harga_satuan, jumlah, subtotal
+         FROM detail_pesanan
+         WHERE id_pesanan = ?
+         ORDER BY id_detail ASC'
+    );
+    $detailStmt->bind_param('i', $orderId);
+    $detailStmt->execute();
+    $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    return ['order' => $order, 'details' => $details];
+}

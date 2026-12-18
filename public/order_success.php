@@ -16,28 +16,13 @@ if (!is_array($recentOrders) || (int) ($recentOrders[$id] ?? 0) !== $toko) {
     exit;
 }
 
-$stmt = $koneksi->prepare(
-    'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko, m.nama_mitra, b.metode_pembayaran
-     FROM pesanan p
-     JOIN toko t ON t.id_toko = p.id_toko
-     LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
-     LEFT JOIN bayar b ON b.id_metode = p.id_metode
-     WHERE p.id_pesanan = ? AND p.id_toko = ?'
-);
-$stmt->bind_param('ii', $id, $toko);
-$stmt->execute();
-$order = $stmt->get_result()->fetch_assoc();
-if (!$order) {
+$bundle = fetch_public_order_with_details($koneksi, (int) $id, (int) $toko);
+if (!$bundle) {
     header('Location: index.php');
     exit;
 }
-
-$detailStmt = $koneksi->prepare(
-    'SELECT id_menu, nama_menu, harga_satuan, jumlah, subtotal FROM detail_pesanan WHERE id_pesanan = ? ORDER BY id_detail ASC'
-);
-$detailStmt->bind_param('i', $id);
-$detailStmt->execute();
-$details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$order = $bundle['order'];
+$details = $bundle['details'];
 $reorderItems = build_reorder_items_payload($details);
 
 $statusLabels = order_status_labels();

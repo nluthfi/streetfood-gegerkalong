@@ -18,42 +18,15 @@ $error = '';
 $successNotice = '';
 $sessionOrderLinks = [];
 
-$loadOrderById = static function (int $orderId) use ($koneksi): ?array {
-    $stmt = $koneksi->prepare(
-        'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko,
-                m.nama_mitra, b.metode_pembayaran
-         FROM pesanan p
-         JOIN toko t ON t.id_toko = p.id_toko
-         LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
-         LEFT JOIN bayar b ON b.id_metode = p.id_metode
-         WHERE p.id_pesanan = ?'
-    );
-    $stmt->bind_param('i', $orderId);
-    $stmt->execute();
-    return $stmt->get_result()->fetch_assoc() ?: null;
-};
-
-$loadOrderDetails = static function (int $orderId) use ($koneksi): array {
-    $detailStmt = $koneksi->prepare(
-        'SELECT id_menu, nama_menu, harga_satuan, jumlah, subtotal
-         FROM detail_pesanan
-         WHERE id_pesanan = ?
-         ORDER BY id_detail ASC'
-    );
-    $detailStmt->bind_param('i', $orderId);
-    $detailStmt->execute();
-    return $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
-};
-
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $prefillId !== '') {
     $recentSessionOrders = $_SESSION['recent_orders'] ?? [];
     $sessionOrderId = (int) $prefillId;
     if (is_array($recentSessionOrders) && isset($recentSessionOrders[$sessionOrderId])) {
-        $found = $loadOrderById($sessionOrderId);
-        if ($found && (int) $found['id_toko'] === (int) $recentSessionOrders[$sessionOrderId]) {
-            $order = $found;
-            $inputPhone = (string) ($found['no_telepon'] ?? '');
-            $details = $loadOrderDetails($sessionOrderId);
+        $bundle = fetch_public_order_with_details($koneksi, $sessionOrderId, (int) $recentSessionOrders[$sessionOrderId]);
+        if ($bundle) {
+            $order = $bundle['order'];
+            $inputPhone = (string) ($order['no_telepon'] ?? '');
+            $details = $bundle['details'];
         }
     }
 }
@@ -78,7 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $validatedPhone = validate_phone(post_text('no_telepon', 30));
 
-            $found = $loadOrderById($orderId);
+            $bundle = fetch_public_order_with_details($koneksi, $orderId);
+            $found = $bundle['order'] ?? null;
 
             if ($found && phones_match($validatedPhone, (string) $found['no_telepon'])) {
                 clear_rate_limit('order_lookup');
@@ -102,11 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
                         $error = 'Pesanan tidak dapat dibatalkan karena statusnya sudah berubah.';
                     }
-                    $found = $loadOrderById($orderId) ?: $found;
+                    $bundle = fetch_public_order_with_details($koneksi, $orderId) ?: $bundle;
                 }
 
-                $order = $found;
-                $details = $loadOrderDetails($orderId);
+                $order = $bundle['order'];
+                $details = $bundle['details'];
             } else {
                 record_rate_attempt('order_lookup', $lookupWindow);
                 $error = 'Pesanan tidak ditemukan atau nomor telepon tidak sesuai.';
