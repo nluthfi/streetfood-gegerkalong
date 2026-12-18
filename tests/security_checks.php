@@ -477,4 +477,41 @@ check_true(
     'admin_order_next_quick_action maps status transitions and terminal states consistently'
 );
 
+$waCtaBaru = order_store_whatsapp_cta(
+    [
+        'id_pesanan' => 91,
+        'nama_toko' => 'Warung Uji',
+        'nama_pemesan' => 'Budi',
+        'no_telepon' => '081234567890',
+        'telepon_toko' => '081298765432',
+        'total' => 25000,
+        'status' => 'baru',
+    ],
+    [['nama_menu' => 'Batagor', 'jumlah' => 1, 'subtotal' => 25000]]
+);
+$waCtaDikirim = order_store_whatsapp_cta([
+    'id_pesanan' => 91,
+    'nama_toko' => 'Warung Uji',
+    'nama_pemesan' => 'Budi',
+    'telepon_toko' => '081298765432',
+    'status' => 'dikirim',
+]);
+$waCtaNoPhone = order_store_whatsapp_cta([
+    'id_pesanan' => 91,
+    'nama_toko' => 'Warung Uji',
+    'nama_pemesan' => 'Budi',
+    'telepon_toko' => '',
+    'status' => 'selesai',
+]);
+check_true(
+    $waCtaBaru['label'] === 'Konfirmasi via WhatsApp'
+        && str_contains((string) $waCtaBaru['url'], 'https://wa.me/6281298765432?text=')
+        && str_contains(rawurldecode((string) $waCtaBaru['url']), 'Batagor')
+        && $waCtaDikirim['label'] === 'Chat Toko (WA)'
+        && str_contains(rawurldecode((string) $waCtaDikirim['url']), 'status: Dalam Pengiriman')
+        && $waCtaNoPhone['label'] === 'Chat Toko (WA)'
+        && $waCtaNoPhone['url'] === null,
+    'order_store_whatsapp_cta builds status-aware labels and messages'
+);
+
 echo "All security and validation checks passed.\n";

@@ -2481,6 +2481,142 @@ for (const rel of [
         (footerWinListeners.pageshow || []).forEach(fn => fn());
         assert.equal(actionForm.dataset.submitting, undefined);
         assert.equal(submitBtn.style.opacity, '');
+        assert.ok(footerScript.includes('proses_user.php') && footerScript.includes('update_hours.php') && footerScript.includes('hapus_'));
+    }
+
+    // page_menu.php: cart drawer renders utensil fallback icon when foto is empty or broken
+    {
+        const cartListEl = makeElement({ id: 'cartItemsList' });
+        const menuEl1 = makeElement({ classes: ['menu-item'], dataset: { id: '1', nama: 'Menu Tanpa Foto', harga: '10000', foto: '', available: '1' } });
+        const menuEl2 = makeElement({ classes: ['menu-item'], dataset: { id: '2', nama: 'Menu Dengan Foto', harga: '15000', foto: 'assets/images/makanan/x.jpg', available: '1' } });
+        const cartCtx = {
+            localStorage: makeStorage({
+                streetfood_cart_toko_5: JSON.stringify({
+                    1: { nama: 'Menu Tanpa Foto', harga: 10000, foto: '', qty: 1 },
+                    2: { nama: 'Menu Dengan Foto', harga: 15000, foto: 'assets/images/makanan/x.jpg', qty: 2 },
+                }),
+            }),
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' },
+                history: { replaceState() {} },
+                addEventListener() {},
+            },
+            document: {
+                getElementById: id => ({
+                    cartItemsList: cartListEl,
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartFloat: makeElement(),
+                    menuFlatList: makeElement({ id: 'menuFlatList', hidden: true }),
+                    menuGroupedList: makeElement({ id: 'menuGroupedList', hidden: false }),
+                    'qty-1': makeElement(),
+                    'qty-2': makeElement(),
+                }[id] || null),
+                querySelector: () => null,
+                querySelectorAll: sel => (sel === '.menu-item' ? [menuEl1, menuEl2] : []),
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(shareScript, cartCtx);
+        cartCtx.renderCartDrawer();
+        assert.ok(cartListEl.innerHTML.includes('<div class="cart-item-img"><i class="fas fa-utensils" aria-hidden="true"></i></div>'));
+        assert.ok(cartListEl.innerHTML.includes('onerror="this.parentElement.innerHTML='));
+    }
+
+    // receipt.js: reorder preserves existing cart foto when incoming foto is blank
+    {
+        const receiptRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+        const reorderEl = makeElement({
+            id: 'reorderBtn',
+            dataset: {
+                storeId: '7',
+                items: JSON.stringify({ 55: { nama: 'Seblak', harga: 12000, foto: '', qty: 1 } }),
+            },
+        });
+        const rStore = makeStorage({
+            streetfood_cart_toko_7: JSON.stringify({
+                55: { nama: 'Seblak', harga: 12000, foto: 'assets/images/makanan/seblak.jpg', qty: 2 },
+            }),
+        });
+        const rCtx = {
+            localStorage: rStore,
+            setTimeout,
+            clearTimeout,
+            window: { location: { origin: 'https://streetfood.example', href: '' } },
+            document: {
+                getElementById: id => (id === 'reorderBtn' ? reorderEl : null),
+                querySelectorAll: () => [],
+            },
+        };
+        vm.runInNewContext(receiptRaw, rCtx);
+        reorderEl.dispatchEvent('click');
+        const savedCart = JSON.parse(rStore.getItem('streetfood_cart_toko_7'));
+        assert.equal(savedCart['55'].qty, 3);
+        assert.equal(savedCart['55'].foto, 'assets/images/makanan/seblak.jpg');
+    }
+
+    // cek_pesanan.php & kurir.php: auto-refresh pause persists in sessionStorage across reloads
+    {
+        const cekRaw = extractScripts('public/cek_pesanan.php')[0].replace(/<\?=[\s\S]*?\?>/g, 'null');
+        const cekSess = makeStorage();
+        const cekAutoBar = makeElement({ id: 'trackAutoRefreshBar', dataset: { orderId: '42' } });
+        const cekAutoText = makeElement({ id: 'trackAutoRefreshText' });
+        const cekAutoBtn = makeElement({ id: 'toggleAutoRefreshBtn' });
+        const runCek = () => vm.runInNewContext(cekRaw, {
+            localStorage: makeStorage(),
+            sessionStorage: cekSess,
+            setTimeout: () => 1,
+            clearTimeout() {},
+            window: { location: { href: '' }, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    trackAutoRefreshBar: cekAutoBar,
+                    trackAutoRefreshText: cekAutoText,
+                    toggleAutoRefreshBtn: cekAutoBtn,
+                    recentOrdersBox: makeElement({ hidden: true }),
+                    recentOrdersList: makeElement(),
+                }[id] || null),
+                querySelectorAll: () => [],
+            },
+        });
+        runCek();
+        assert.equal(cekAutoBtn.textContent, 'Jeda');
+        cekAutoBtn.dispatchEvent('click');
+        assert.equal(cekSess.getItem('streetfood_track_autorefresh_paused'), '1');
+        assert.equal(cekAutoBtn.textContent, 'Lanjutkan');
+        runCek();
+        assert.equal(cekAutoBtn.textContent, 'Lanjutkan');
+        assert.equal(cekAutoText.textContent, 'Pembaruan otomatis dijeda');
+
+        const kurirRaw = extractScripts('public/kurir.php')[0].replace(/<\?=[\s\S]*?\?>/g, '""');
+        const kurirSess = makeStorage({ streetfood_courier_autorefresh_paused: '1' });
+        const kurirBar = makeElement({ id: 'courierAutoRefreshBar', dataset: { refreshUrl: 'kurir.php?token=abc' } });
+        const kurirText = makeElement({ id: 'courierAutoRefreshText' });
+        const kurirBtn = makeElement({ id: 'toggleCourierRefreshBtn' });
+        vm.runInNewContext(kurirRaw, {
+            sessionStorage: kurirSess,
+            setTimeout: () => 1,
+            clearTimeout() {},
+            window: { location: { href: '' }, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    courierAutoRefreshBar: kurirBar,
+                    courierAutoRefreshText: kurirText,
+                    toggleCourierRefreshBtn: kurirBtn,
+                }[id] || null),
+                querySelectorAll: () => [],
+            },
+        });
+        assert.equal(kurirBtn.textContent, 'Lanjutkan');
+        assert.equal(kurirText.textContent, 'Pembaruan otomatis dijeda');
+        kurirBtn.dispatchEvent('click');
+        assert.equal(kurirSess.getItem('streetfood_courier_autorefresh_paused'), null);
+        assert.equal(kurirBtn.textContent, 'Jeda');
     }
 }
 

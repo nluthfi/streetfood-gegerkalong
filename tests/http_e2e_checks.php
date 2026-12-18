@@ -2493,6 +2493,72 @@ try {
         'admin pesanan quick_status buttons include formnovalidate and public/admin pages link SVG favicon'
     );
 
+    // Completed order receipt displays Beri Ulasan CTA and status-aware cek_pesanan WA CTA
+    $db->query("UPDATE pesanan SET status = 'selesai' WHERE id_pesanan = " . (int) $createdOrderId);
+    $completedReceiptRes = http_request($baseUrl . '/public/order_success.php?id=' . $createdOrderId . '&toko=' . $storeId, null, $customerJar);
+    $completedTrackRes = http_request($baseUrl . '/public/cek_pesanan.php?id=' . $createdOrderId, null, $customerJar);
+    e2e_true(
+        $completedReceiptRes['status'] === 200
+            && str_contains($completedReceiptRes['body'], 'page_menu.php?id_toko=' . $storeId . '#reviews')
+            && str_contains($completedReceiptRes['body'], 'Beri Ulasan')
+            && $completedTrackRes['status'] === 200
+            && ($expectedStoreTelUrl === null || (
+                str_contains($completedTrackRes['body'], 'Chat Toko (WA)')
+                && str_contains(rawurldecode($completedTrackRes['body']), 'status: Selesai')
+            )),
+        'completed order shows Beri Ulasan CTA on receipt and status-aware Chat Toko (WA) on cek_pesanan'
+    );
+
+    // Terminal order status tabs and completed rows omit bulk checkboxes
+    $doneOrdersTab = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=selesai&q=' . urlencode('#' . $createdOrderId), null, $adminJar);
+    $allOrdersDoneRow = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . urlencode('#' . $createdOrderId), null, $adminJar);
+    e2e_true(
+        $doneOrdersTab['status'] === 200
+            && !str_contains($doneOrdersTab['body'], 'name="ids[]"')
+            && !str_contains($doneOrdersTab['body'], 'id="bulkOrderForm"')
+            && $allOrdersDoneRow['status'] === 200
+            && !str_contains($allOrdersDoneRow['body'], 'name="ids[]"')
+            && !str_contains($allOrdersDoneRow['body'], 'id="bulkOrderForm"'),
+        'admin pesanan omits bulk checkboxes when only terminal orders are shown'
+    );
+
+    // Not-found redirects preserve return filters and dashboard renders error=notfound alert
+    $missingMenuToggle = http_request(
+        $baseUrl . '/admin/menu/toggle_availability.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'return_status' => 'habis',
+            'return_q' => 'mie',
+        ],
+        $adminJar
+    );
+    $missingMenuDashToggle = http_request(
+        $baseUrl . '/admin/menu/toggle_availability.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'return_to' => 'dashboard',
+        ],
+        $adminJar
+    );
+    $missingEditMenu = http_request($baseUrl . '/admin/menu/edit_menu.php?id=999999&status=habis', null, $adminJar);
+    $dashNotFound = http_request($baseUrl . '/admin/dashboard.php?error=notfound', null, $adminJar);
+    e2e_true(
+        $missingMenuToggle['status'] === 302
+            && str_contains($missingMenuToggle['location'], 'error=notfound')
+            && str_contains($missingMenuToggle['location'], 'status=habis')
+            && str_contains($missingMenuToggle['location'], 'q=mie')
+            && $missingMenuDashToggle['status'] === 302
+            && str_contains($missingMenuDashToggle['location'], 'dashboard.php?error=notfound')
+            && $missingEditMenu['status'] === 302
+            && str_contains($missingEditMenu['location'], 'error=notfound')
+            && str_contains($missingEditMenu['location'], 'status=habis')
+            && $dashNotFound['status'] === 200
+            && str_contains($dashNotFound['body'], 'Data toko atau menu tidak ditemukan.'),
+        'admin notfound redirects preserve return filters and dashboard renders notfound alert'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
