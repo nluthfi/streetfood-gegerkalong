@@ -29,6 +29,14 @@ function app_url(string $path = ''): string
     return app_base_url() . '/' . ltrim($path, '/');
 }
 
+/**
+ * Returns the shared cache-busting query token for public CSS and JS assets.
+ */
+function asset_version(): string
+{
+    return '20261218b';
+}
+
 function e(mixed $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');

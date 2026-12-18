@@ -195,7 +195,7 @@ $statusMeta = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261218a">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= asset_version() ?>">
 </head>
 
 <body>
@@ -794,7 +794,7 @@ $statusMeta = [
         renderRecentOrders();
     })();
     </script>
-    <script src="assets/js/receipt.js?v=20261218a"></script>
+    <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 </body>
 
 </html>

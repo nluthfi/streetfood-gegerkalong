@@ -191,7 +191,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261218a">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= asset_version() ?>">
 </head>
 
 <body>
@@ -694,7 +694,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         </div>
     </div>
 
-    <script src="assets/js/receipt.js?v=20261218a"></script>
+    <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
     <script>
     const STORE_ID = <?= (int) $id_toko ?>;
     const STORE_CAN_ORDER = <?= $closed_reason === null ? 'true' : 'false' ?>;

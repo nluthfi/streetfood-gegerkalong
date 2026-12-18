@@ -63,7 +63,7 @@ $storeWaUrl = $storeWaCta['url'];
     <title>Pesanan #<?= (int)$order['id_pesanan'] ?> - <?= e($order['nama_toko']) ?></title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261218a">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= asset_version() ?>">
     <style>
         .success-wrap{max-width:640px;margin:48px auto;padding:0 20px}
         .success-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 12px 36px rgba(0,0,0,.25)}
@@ -232,7 +232,7 @@ $storeWaUrl = $storeWaCta['url'];
             <?php endif; ?>
             <button type="button" id="printReceiptBtn" class="btn-print-receipt">Cetak / Simpan Struk</button>
             <?php if ($statusKey === 'selesai'): ?>
-            <a class="btn-back-store" href="page_menu.php?id_toko=<?= (int) $toko ?>#reviews">Beri Ulasan</a>
+            <a class="track-btn-review" href="page_menu.php?id_toko=<?= (int) $toko ?>#reviews">★ Beri Ulasan</a>
             <?php endif; ?>
             <a class="btn-back-store" href="cek_pesanan.php?id=<?= (int)$order['id_pesanan'] ?>">Lacak Status Pesanan</a>
             <a class="btn-back-home" href="page_menu.php?id_toko=<?= (int)$toko ?>">Kembali ke Toko</a>
@@ -255,6 +255,6 @@ try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 } catch (_) {}
 </script>
-<script src="assets/js/receipt.js?v=20261218a"></script>
+<script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 </body>
 </html>
