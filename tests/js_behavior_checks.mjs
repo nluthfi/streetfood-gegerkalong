@@ -1098,9 +1098,11 @@ for (const rel of [
     phoneInput.value = '---12';
     phoneInput.dispatchEvent('input');
     assert.notEqual(lookupPhoneValidity, '');
+    assert.equal(autoRefreshText.textContent, 'Pembaruan otomatis dijeda saat mengisi form pencarian');
     phoneInput.value = '081277766655';
     phoneInput.dispatchEvent('input');
     assert.equal(lookupPhoneValidity, '');
+    assert.equal(autoRefreshText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
     assert.equal(list.children.length, 2);
     assert.equal(list.children[0].dataset.orderId, '99');
     assert.equal(list.children[1].dataset.orderId, '42');
@@ -1108,6 +1110,7 @@ for (const rel of [
     list.children[1].dispatchEvent('click');
     assert.equal(idInput.value, '42');
     assert.equal(phoneFocused, true);
+    assert.equal(autoRefreshText.textContent, 'Pembaruan otomatis dijeda saat mengisi form pencarian');
 
     // 7a-2. When enclosing form exists and phone is prefilled, recent chip submits immediately
     let submittedCount = 0;
@@ -1117,6 +1120,9 @@ for (const rel of [
     assert.equal(idInput.value, '99');
     assert.equal(submittedCount, 1);
     delete idInput.closest;
+    idInput.value = '';
+    idInput.dispatchEvent('input');
+    assert.equal(autoRefreshText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
 
     toggleCancelBtn.dispatchEvent('click');
     assert.equal(selfCancelForm.hidden, false);
@@ -1140,7 +1146,7 @@ for (const rel of [
     assert.equal(selfCancelForm.hidden, true);
     assert.equal(toggleCancelBtn.hidden, false);
     assert.equal(autoRefreshText.textContent, 'Memperbarui status otomatis dalam 30 dtk');
-    assert.equal(scheduledRefreshCount, 3);
+    assert.equal(scheduledRefreshCount, 5);
 
     trackCopyBtn.dispatchEvent('click');
     await new Promise(r => setImmediate(r));

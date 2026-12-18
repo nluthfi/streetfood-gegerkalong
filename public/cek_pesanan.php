@@ -657,6 +657,7 @@ $statusMeta = [
                             hint.textContent = 'Pesanan #' + String(item.id) + ' dipilih — masukkan nomor telepon pemesan (min. 6 digit) lalu klik Lacak Pesanan.';
                             hint.hidden = false;
                         }
+                        if (typeof syncAutoRefresh === 'function') syncAutoRefresh();
                         if (phoneInput && typeof phoneInput.focus === 'function') phoneInput.focus();
                     }
                 });
@@ -681,7 +682,12 @@ $statusMeta = [
         const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
         let userPaused = false;
         let cancelOpen = false;
+        let initialOrderId = idInput ? idInput.value : '';
+        let initialPhone = phoneInput ? phoneInput.value : '';
         let refreshTimer = null;
+
+        const isLookupEdited = () =>
+            Boolean((idInput && idInput.value !== initialOrderId) || (phoneInput && phoneInput.value !== initialPhone));
 
         const syncAutoRefresh = () => {
             if (!autoBar || !autoText || !autoToggleBtn) return;
@@ -696,6 +702,10 @@ $statusMeta = [
                 autoText.textContent = 'Pembaruan otomatis dijeda saat membatalkan pesanan';
                 return;
             }
+            if (isLookupEdited()) {
+                autoText.textContent = 'Pembaruan otomatis dijeda saat mengisi form pencarian';
+                return;
+            }
             autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
             if (targetId > 0) {
                 refreshTimer = setTimeout(() => {
@@ -703,6 +713,12 @@ $statusMeta = [
                 }, 30000);
             }
         };
+
+        [idInput, phoneInput].forEach((field) => {
+            if (!field) return;
+            field.addEventListener('input', syncAutoRefresh);
+            field.addEventListener('change', syncAutoRefresh);
+        });
 
         if (toggleCancelBtn && selfCancelForm) {
             const setCancelOpen = (open) => {
@@ -759,6 +775,10 @@ $statusMeta = [
         if (autoBar && autoText && autoToggleBtn) {
             autoToggleBtn.addEventListener('click', () => {
                 userPaused = !userPaused;
+                if (!userPaused) {
+                    initialOrderId = idInput ? idInput.value : '';
+                    initialPhone = phoneInput ? phoneInput.value : '';
+                }
                 syncAutoRefresh();
             });
             syncAutoRefresh();
