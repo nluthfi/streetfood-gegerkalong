@@ -954,6 +954,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
     }
 
     function resetFilter() {
+        clearTimeout(searchTimer);
         state.search = '';
         state.harga = 0;
         state.jam = '';

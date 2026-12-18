@@ -143,8 +143,8 @@ include '../../app/views/layout/sidebar.php';
                     <div class="mb-3">
                         <label for="role" class="form-label">Peran</label>
                         <select id="role" name="role" class="form-select" required>
-                            <option value="toko">Pemilik Toko (UMKM)</option>
-                            <option value="admin">Admin Platform</option>
+                            <option value="toko"<?= $roleFilter !== 'admin' ? ' selected' : '' ?>>Pemilik Toko (UMKM)</option>
+                            <option value="admin"<?= $roleFilter === 'admin' ? ' selected' : '' ?>>Admin Platform</option>
                         </select>
                     </div>
 
