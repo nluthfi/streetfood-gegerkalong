@@ -22,7 +22,24 @@ $inTransaction = false;
 
 try {
     $idToko = post_int('id_toko');
-    $storeStmt = $koneksi->prepare('SELECT jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1');
+    $nama = post_text('nama', 100);
+    $telepon = validate_phone(post_text('telepon', 30));
+    $rawAlamat = post_text('alamat_pengiriman', 255, false);
+    $catatan = post_text('catatan', 500, false);
+    $rawMetode = trim((string) ($_POST['id_metode'] ?? ''));
+    $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
+    $idMetode = $rawMetode !== '' ? post_int('id_metode') : null;
+    $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
+    $alamatPengiriman = ($idMitra !== null && $rawAlamat !== '') ? $rawAlamat : null;
+    $deliveryToken = $idMitra !== null ? generate_delivery_token() : null;
+
+    $cartQty = parse_cart_payload((string) ($_POST['cart'] ?? ''));
+    $ids = array_keys($cartQty);
+
+    $koneksi->begin_transaction();
+    $inTransaction = true;
+
+    $storeStmt = $koneksi->prepare('SELECT jam_buka, jam_tutup, is_paused FROM toko WHERE id_toko = ? LIMIT 1 FOR UPDATE');
     $storeStmt->bind_param('i', $idToko);
     $storeStmt->execute();
     $storeRow = $storeStmt->get_result()->fetch_assoc();
@@ -37,17 +54,6 @@ try {
     if ($closedReason !== null) {
         throw new InvalidArgumentException($closedReason);
     }
-
-    $nama = post_text('nama', 100);
-    $telepon = validate_phone(post_text('telepon', 30));
-    $rawAlamat = post_text('alamat_pengiriman', 255, false);
-    $catatan = post_text('catatan', 500, false);
-    $rawMetode = trim((string) ($_POST['id_metode'] ?? ''));
-    $rawMitra = trim((string) ($_POST['id_mitra'] ?? ''));
-    $idMetode = $rawMetode !== '' ? post_int('id_metode') : null;
-    $idMitra = $rawMitra !== '' ? post_int('id_mitra') : null;
-    $alamatPengiriman = ($idMitra !== null && $rawAlamat !== '') ? $rawAlamat : null;
-    $deliveryToken = $idMitra !== null ? generate_delivery_token() : null;
 
     if ($idMetode !== null) {
         $mStmt = $koneksi->prepare('SELECT 1 FROM metode_toko WHERE id_toko = ? AND id_metode = ? LIMIT 1');
@@ -73,14 +79,11 @@ try {
         }
     }
 
-    $cartQty = parse_cart_payload((string) ($_POST['cart'] ?? ''));
-    $ids = array_keys($cartQty);
-
     $ph = implode(',', array_fill(0, count($ids), '?'));
     $types = str_repeat('i', count($ids)) . 'i';
     $bind = $ids;
     $bind[] = $idToko;
-    $stmt = $koneksi->prepare("SELECT id_menu, nama_menu, harga, id_toko FROM menu WHERE id_menu IN ($ph) AND id_toko = ? AND is_available = 1");
+    $stmt = $koneksi->prepare("SELECT id_menu, nama_menu, harga, id_toko FROM menu WHERE id_menu IN ($ph) AND id_toko = ? AND is_available = 1 FOR UPDATE");
     $stmt->bind_param($types, ...$bind);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -93,8 +96,6 @@ try {
         $total += (int) $r['harga'] * $cartQty[(int) $r['id_menu']];
     }
 
-    $koneksi->begin_transaction();
-    $inTransaction = true;
     $stmt = $koneksi->prepare('INSERT INTO pesanan (id_toko, id_mitra, id_metode, nama_pemesan, no_telepon, alamat_pengiriman, catatan, total, status, delivery_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $status = 'baru';
     $stmt->bind_param('iiissssiss', $idToko, $idMitra, $idMetode, $nama, $telepon, $alamatPengiriman, $catatan, $total, $status, $deliveryToken);
