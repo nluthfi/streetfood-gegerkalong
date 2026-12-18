@@ -32,7 +32,11 @@ try {
     $stmt->execute();
     $old = $stmt->get_result()->fetch_assoc();
     if (!$old) {
-        throw new InvalidArgumentException('Toko tidak ditemukan.');
+        $notFoundTarget = current_user_store_id() !== null
+            ? app_url('admin/dashboard.php?error=notfound')
+            : toko_return_target($_POST, ['error' => 'notfound']);
+        header('Location: ' . $notFoundTarget);
+        exit;
     }
     $uploaded = optional_upload_image('foto_outlet', '../../public/assets/images/pict');
 

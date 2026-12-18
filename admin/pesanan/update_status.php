@@ -14,18 +14,6 @@ try {
         throw new InvalidArgumentException('Status tidak valid.');
     }
 
-    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token, status, alasan_batal FROM pesanan WHERE id_pesanan = ? LIMIT 1');
-    $check->bind_param('i', $id);
-    $check->execute();
-    $existing = $check->get_result()->fetch_assoc();
-    if (!$existing) {
-        throw new InvalidArgumentException('Pesanan tidak ditemukan.');
-    }
-    if (!can_access_store((int) $existing['id_toko'])) {
-        http_response_code(403);
-        exit('Akses ditolak.');
-    }
-
     $returnTo = trim((string) ($_POST['return_to'] ?? ''));
     $returnQuery = order_return_query_from_post($_POST, current_user_store_id());
     $redirectResult = static function (string $key, string $value) use ($returnTo, $returnQuery): never {
@@ -36,6 +24,18 @@ try {
         header('Location: pesanan.php?' . http_build_query(array_merge([$key => $value], $returnQuery)));
         exit;
     };
+
+    $check = $koneksi->prepare('SELECT id_pesanan, id_toko, id_mitra, delivery_token, status, alasan_batal FROM pesanan WHERE id_pesanan = ? LIMIT 1');
+    $check->bind_param('i', $id);
+    $check->execute();
+    $existing = $check->get_result()->fetch_assoc();
+    if (!$existing) {
+        $redirectResult('error', 'notfound');
+    }
+    if (!can_access_store((int) $existing['id_toko'])) {
+        http_response_code(403);
+        exit('Akses ditolak.');
+    }
 
     $existingStatus = (string) ($existing['status'] ?? '');
     if ($quickStatus !== '') {

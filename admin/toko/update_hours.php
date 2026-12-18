@@ -15,7 +15,10 @@ try {
     $stmt->bind_param('i', $id);
     $stmt->execute();
     if (!$stmt->get_result()->fetch_assoc()) {
-        header('Location: ' . app_url('admin/toko/toko.php?error=notfound'));
+        $notFoundTarget = current_user_store_id() !== null
+            ? app_url('admin/dashboard.php?error=notfound')
+            : app_url('admin/toko/toko.php?error=notfound');
+        header('Location: ' . $notFoundTarget);
         exit;
     }
 

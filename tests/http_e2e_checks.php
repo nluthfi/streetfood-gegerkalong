@@ -2555,7 +2555,7 @@ try {
             && str_contains($missingEditMenu['location'], 'error=notfound')
             && str_contains($missingEditMenu['location'], 'status=habis')
             && $dashNotFound['status'] === 200
-            && str_contains($dashNotFound['body'], 'Data toko atau menu tidak ditemukan.'),
+            && str_contains($dashNotFound['body'], 'Data toko, menu, atau pesanan tidak ditemukan.'),
         'admin notfound redirects preserve return filters and dashboard renders notfound alert'
     );
 

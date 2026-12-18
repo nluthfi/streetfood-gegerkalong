@@ -118,6 +118,7 @@ $errorMessages = [
     'status_conflict' => 'Status pesanan sudah berubah sebelum aksi diproses. Periksa status terbaru di daftar.',
     'noselection' => 'Pilih minimal satu pesanan terlebih dahulu.',
     'bulk_noop' => 'Tidak ada pesanan terpilih yang memenuhi syarat perubahan status tersebut.',
+    'notfound' => 'Pesanan tidak ditemukan.',
 ];
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');

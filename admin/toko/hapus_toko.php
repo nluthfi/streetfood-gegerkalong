@@ -13,7 +13,8 @@ try {
     $stmt->execute();
     $toko = $stmt->get_result()->fetch_assoc();
     if (!$toko) {
-        throw new InvalidArgumentException('Toko tidak ditemukan.');
+        header('Location: ' . toko_return_target($_POST, ['error' => 'notfound']));
+        exit;
     }
 
     foreach (['menu' => 'id_toko', 'review' => 'id_toko', 'pesanan' => 'id_toko', 'users' => 'id_toko'] as $table => $column) {

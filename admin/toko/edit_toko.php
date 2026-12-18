@@ -15,7 +15,7 @@ $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
     $fallback = $storeScopeId !== null
         ? app_url('admin/dashboard.php?error=forbidden')
-        : app_url('admin/toko/toko.php?error=notfound');
+        : app_url('admin/toko/toko.php?' . http_build_query(array_merge(['error' => 'notfound'], $returnFilters)));
     header('Location: ' . $fallback);
     exit;
 }
@@ -30,7 +30,10 @@ $stmt->bind_param('i', $id);
 $stmt->execute();
 $toko = $stmt->get_result()->fetch_assoc();
 if (!$toko) {
-    header('Location: ' . app_url('admin/toko/toko.php?error=notfound'));
+    $notFoundUrl = $storeScopeId !== null
+        ? app_url('admin/dashboard.php?error=notfound')
+        : app_url('admin/toko/toko.php?' . http_build_query(array_merge(['error' => 'notfound'], $returnFilters)));
+    header('Location: ' . $notFoundUrl);
     exit;
 }
 

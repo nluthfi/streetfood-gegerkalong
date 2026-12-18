@@ -26,7 +26,8 @@ try {
     $stmt->execute();
     $old = $stmt->get_result()->fetch_assoc();
     if (!$old) {
-        throw new InvalidArgumentException('Menu tidak ditemukan.');
+        header('Location: ' . menu_return_target($_POST, current_user_store_id(), ['error' => 'notfound']));
+        exit;
     }
     if (!can_access_store((int) $old['id_toko'])) {
         http_response_code(403);
