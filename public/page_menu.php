@@ -29,7 +29,8 @@ $mitras = [];
 $stmtMitra = $koneksi->prepare(
     'SELECT m.* FROM toko_mitra tm
      JOIN mitra m ON m.id_mitra = tm.id_mitra
-     WHERE tm.id_toko = ?'
+     WHERE tm.id_toko = ?
+     ORDER BY m.nama_mitra ASC'
 );
 $stmtMitra->bind_param('i', $id_toko);
 $stmtMitra->execute();
@@ -43,7 +44,8 @@ $bayars = [];
 $stmtBayar = $koneksi->prepare(
     'SELECT b.* FROM metode_toko mt
      JOIN bayar b ON b.id_metode = mt.id_metode
-     WHERE mt.id_toko = ?'
+     WHERE mt.id_toko = ?
+     ORDER BY b.metode_pembayaran ASC'
 );
 $stmtBayar->bind_param('i', $id_toko);
 $stmtBayar->execute();

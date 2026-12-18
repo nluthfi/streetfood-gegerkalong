@@ -51,10 +51,11 @@ $statusMetaMap = [
     'dibatalkan' => ['title' => 'Pesanan Dibatalkan', 'icon' => '✕', 'badge' => 'status-badge-dibatalkan'],
 ];
 $receiptHeader = $statusMetaMap[$statusKey] ?? ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'];
-$storeWaUrl = whatsapp_url(
-    $order['telepon_toko'] ?? null,
-    format_order_whatsapp_message($order, $details, true)
-);
+$storeWaLabel = $statusKey === 'baru' ? 'Konfirmasi via WhatsApp' : 'Chat Toko (WA)';
+$storeWaMessage = $statusKey === 'baru'
+    ? format_order_whatsapp_message($order, $details, true)
+    : "Halo *{$order['nama_toko']}*, saya ingin menanyakan Pesanan *#{$order['id_pesanan']}* (status: {$statusText}) atas nama {$order['nama_pemesan']}.";
+$storeWaUrl = whatsapp_url($order['telepon_toko'] ?? null, $storeWaMessage);
 ?>
 <!doctype html>
 <html lang="id">
@@ -224,7 +225,7 @@ $storeWaUrl = whatsapp_url(
 
         <div class="success-actions">
             <?php if ($storeWaUrl !== null): ?>
-            <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>
+            <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener"><?= e($storeWaLabel) ?></a>
             <?php endif; ?>
             <?php if ($reorderItems): ?>
             <button type="button" id="reorderBtn" class="btn-reorder"

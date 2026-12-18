@@ -323,12 +323,12 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
                 </button>
             </form>
             <?php elseif ($statusKey === 'selesai'): ?>
-            <div class="review-alert review-alert-success mb-0">
+            <div class="review-alert review-alert-success" style="margin-bottom:0">
                 <i class="fas fa-circle-check" aria-hidden="true"></i>
                 <span>Pesanan sudah selesai dikirim. Tidak ada tindakan lanjutan.</span>
             </div>
             <?php else: ?>
-            <div class="review-alert review-alert-error mb-0">
+            <div class="review-alert review-alert-error" style="margin-bottom:0">
                 <i class="fas fa-ban" aria-hidden="true"></i>
                 <?php if (!empty($order['alasan_batal'])): ?>
                 <span><strong>Pesanan dibatalkan:</strong> <?= e($order['alasan_batal']) ?></span>

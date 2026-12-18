@@ -158,7 +158,7 @@ try {
             <span>
                 <i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i> <?= e($storeLokasi) ?>
                 <?php if ($checkoutStoreMapsUrl !== null): ?>
-                <a class="courier-map-link ms-1" href="<?= e($checkoutStoreMapsUrl) ?>" target="_blank" rel="noopener">
+                <a class="courier-map-link" href="<?= e($checkoutStoreMapsUrl) ?>" target="_blank" rel="noopener">
                     <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
                 </a>
                 <?php endif; ?>
@@ -248,6 +248,8 @@ try {
                 <option value="<?= (int) $pm['id_metode'] ?>"><?= e($pm['metode_pembayaran']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <?php else: ?>
+            <small class="checkout-pickup-hint">Pembayaran dilakukan langsung saat pengambilan / sesuai kesepakatan dengan toko.</small>
             <?php endif; ?>
             <label for="id_mitra">Pengiriman / Mitra</label>
             <select id="id_mitra" name="id_mitra">
