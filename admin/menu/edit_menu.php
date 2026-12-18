@@ -6,9 +6,13 @@ require_once '../../app/views/layout/alerts.php';
 require_once '../../app/views/layout/media.php';
 require_once __DIR__ . '/_filters.php';
 
+$storeScopeId = current_user_store_id();
+$returnFilters = menu_return_params($_GET, $storeScopeId);
+$notFoundHref = 'menu.php?' . http_build_query(array_merge(['error' => 'notfound'], $returnFilters));
+
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id < 1) {
-    header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+    header('Location: ' . $notFoundHref);
     exit;
 }
 
@@ -17,16 +21,14 @@ $stmt->bind_param('i', $id);
 $stmt->execute();
 $menu = $stmt->get_result()->fetch_assoc();
 if (!$menu) {
-    header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+    header('Location: ' . $notFoundHref);
     exit;
 }
 
-$storeScopeId = current_user_store_id();
 if (!can_access_store((int) $menu['id_toko'])) {
     header('Location: ' . app_url('admin/dashboard.php?error=forbidden'));
     exit;
 }
-$returnFilters = menu_return_params($_GET, $storeScopeId);
 $backHref = 'menu.php' . ($returnFilters ? '?' . http_build_query($returnFilters) : '');
 
 $kategori = mysqli_query($koneksi, 'SELECT * FROM kategori ORDER BY kategori_makanan ASC');

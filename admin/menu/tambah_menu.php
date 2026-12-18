@@ -29,7 +29,7 @@ if ($copyId && $copyId > 0) {
     $copyStmt->execute();
     $copyMenu = $copyStmt->get_result()->fetch_assoc();
     if (!$copyMenu) {
-        header('Location: ' . app_url('admin/menu/menu.php?error=notfound'));
+        header('Location: menu.php?' . http_build_query(array_merge(['error' => 'notfound'], $returnFilters)));
         exit;
     }
     if (!can_access_store((int) $copyMenu['id_toko'])) {

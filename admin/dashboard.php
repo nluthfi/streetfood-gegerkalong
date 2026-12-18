@@ -238,6 +238,7 @@ $errorMessages = [
     'courier_required' => 'Pilih mitra pengiriman di halaman Pesanan sebelum mengubah status menjadi Dikirim.',
     'status_conflict' => 'Status pesanan sudah berubah sebelum aksi diproses. Periksa status terbaru di bawah ini.',
     'store_hours' => 'Format jam operasional atau info toko tidak valid.',
+    'notfound' => 'Data toko atau menu tidak ditemukan.',
 ];
 $pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);
 $pageTitle = ($pendingOrdersCount > 0 ? "({$pendingOrdersCount} Baru) " : '') . 'Dashboard – Street Food';
