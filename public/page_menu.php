@@ -191,7 +191,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261216a">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261218a">
 </head>
 
 <body>
@@ -694,7 +694,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         </div>
     </div>
 
-    <script src="assets/js/receipt.js?v=20261217a"></script>
+    <script src="assets/js/receipt.js?v=20261218a"></script>
     <script>
     const STORE_ID = <?= (int) $id_toko ?>;
     const STORE_CAN_ORDER = <?= $closed_reason === null ? 'true' : 'false' ?>;
@@ -956,7 +956,9 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         list.innerHTML = items.map(([id, item]) =>
             '<div class="cart-item">' +
             '<div class="cart-item-img">' +
-            (item.foto ? '<img src="' + escapeHtml(item.foto) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+            (item.foto
+                ? '<img src="' + escapeHtml(item.foto) + '" alt="" onerror="this.parentElement.innerHTML=\'<i class=\\\'fas fa-utensils\\\' aria-hidden=\\\'true\\\'></i>\'">'
+                : '<i class="fas fa-utensils" aria-hidden="true"></i>') +
             '</div>' +
             '<div class="cart-item-info">' +
             '<h5>' + escapeHtml(item.nama) + '</h5>' +

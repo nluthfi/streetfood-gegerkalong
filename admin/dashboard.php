@@ -1067,7 +1067,7 @@ include '../app/views/layout/sidebar.php';
     </section>
 </main>
 
-<script src="<?= e(app_url('public/assets/js/receipt.js?v=20261217a')) ?>"></script>
+<script src="<?= e(app_url('public/assets/js/receipt.js?v=20261218a')) ?>"></script>
 <script>
 (() => {
     const refreshBar = document.getElementById('dashboardAutoRefreshBar');

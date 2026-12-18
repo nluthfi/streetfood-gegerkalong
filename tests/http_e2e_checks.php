@@ -410,8 +410,8 @@ try {
             && str_contains($cancelledReceiptRes['body'], 'Status Diperbarui')
             && str_contains($cancelledReceiptRes['body'], 'Alasan Pembatalan')
             && str_contains($cancelledReceiptRes['body'], 'Dibatalkan pelanggan: Salah pilih menu E2E')
-            && str_contains($cancelledReceiptRes['body'], 'receipt.js?v=20261217a')
-            && str_contains($cancelledReceiptRes['body'], 'style.css?v=20261216a'),
+            && str_contains($cancelledReceiptRes['body'], 'receipt.js?v=20261218a')
+            && str_contains($cancelledReceiptRes['body'], 'style.css?v=20261218a'),
         'order_success.php displays status-aware cancellation header, details, update timestamp, and synced asset versions'
     );
     $restoreBaru = $db->prepare("UPDATE pesanan SET status = 'baru', alasan_batal = NULL, status_updated_at = NULL WHERE id_pesanan = ?");
@@ -2409,8 +2409,8 @@ try {
         $cekHintRes['status'] === 200
             && str_contains($cekHintRes['body'], 'id="recentOrdersHint"')
             && str_contains($cekHintRes['body'], 'pattern="\s*#?\d+\s*"')
-            && str_contains($cekHintRes['body'], 'receipt.js?v=20261217a')
-            && str_contains($cekHintRes['body'], 'style.css?v=20261216a'),
+            && str_contains($cekHintRes['body'], 'receipt.js?v=20261218a')
+            && str_contains($cekHintRes['body'], 'style.css?v=20261218a'),
         'public/cek_pesanan.php renders #recentOrdersHint, numeric order ID pattern, and synced asset versions'
     );
 

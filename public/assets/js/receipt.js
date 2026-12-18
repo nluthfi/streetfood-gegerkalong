@@ -94,10 +94,11 @@
                     const qty = parseInt(item && item.qty, 10) || 0;
                     if (qty < 1) return;
                     const prev = merged[id] && typeof merged[id] === 'object' ? (parseInt(merged[id].qty, 10) || 0) : 0;
+                    const existingFoto = merged[id] && typeof merged[id] === 'object' ? String(merged[id].foto || '') : '';
                     merged[id] = {
                         nama: String(item.nama || ''),
                         harga: parseInt(item.harga, 10) || 0,
-                        foto: String(item.foto || ''),
+                        foto: String(item.foto || '') || existingFoto,
                         qty: Math.min(99, prev + qty),
                     };
                 });
