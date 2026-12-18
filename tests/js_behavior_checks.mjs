@@ -755,8 +755,17 @@ for (const rel of [
     card3.dataset.rating = '4.9';
     card3.dataset.reviewCount = '1';
 
-    // Search matches store notice text included in data-nama
+    // Search matches store notice text included in data-nama, and resetFilter cancels pending search debounce
     card1.dataset.nama = 'warung yamin jaya promo jumat';
+    ids.searchInput.value = 'promo jumat';
+    ids.searchInput.dispatchEvent('input');
+    ctx.resetFilter();
+    assert.equal(ids.searchInput.value, '');
+    await new Promise(resolve => setTimeout(resolve, 260));
+    assert.equal(ids.countVisible.textContent, 3);
+
+    const styleCssText = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+    assert.match(styleCssText, /\.sort-wrap:hover\{[^}]*background-color:/);
     ids.searchInput.value = 'promo jumat';
     ctx.applyFilters(false);
     assert.equal(ids.countVisible.textContent, 1);

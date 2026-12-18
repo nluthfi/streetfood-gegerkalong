@@ -2500,13 +2500,14 @@ try {
     e2e_true(
         $completedReceiptRes['status'] === 200
             && str_contains($completedReceiptRes['body'], 'page_menu.php?id_toko=' . $storeId . '#reviews')
+            && str_contains($completedReceiptRes['body'], 'class="track-btn-review"')
             && str_contains($completedReceiptRes['body'], 'Beri Ulasan')
             && $completedTrackRes['status'] === 200
             && ($expectedStoreTelUrl === null || (
                 str_contains($completedTrackRes['body'], 'Chat Toko (WA)')
                 && str_contains(rawurldecode($completedTrackRes['body']), 'status: Selesai')
             )),
-        'completed order shows Beri Ulasan CTA on receipt and status-aware Chat Toko (WA) on cek_pesanan'
+        'completed order shows distinct Beri Ulasan CTA on receipt and status-aware Chat Toko (WA) on cek_pesanan'
     );
 
     // Terminal order status tabs and completed rows omit bulk checkboxes
@@ -2543,6 +2544,56 @@ try {
         $adminJar
     );
     $missingEditMenu = http_request($baseUrl . '/admin/menu/edit_menu.php?id=999999&status=habis', null, $adminJar);
+    $missingOrderUpdate = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'status' => 'diproses',
+            'return_status' => 'baru',
+            'return_q' => 'budi',
+        ],
+        $adminJar
+    );
+    $missingOrderDashUpdate = http_request(
+        $baseUrl . '/admin/pesanan/update_status.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'status' => 'diproses',
+            'return_to' => 'dashboard',
+        ],
+        $adminJar
+    );
+    $missingMenuDelete = http_request(
+        $baseUrl . '/admin/menu/hapus_menu.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'return_status' => 'tersedia',
+        ],
+        $adminJar
+    );
+    $missingEditToko = http_request($baseUrl . '/admin/toko/edit_toko.php?id=999999&status=tutup', null, $adminJar);
+    $missingTokoDelete = http_request(
+        $baseUrl . '/admin/toko/hapus_toko.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'return_status' => 'tutup',
+        ],
+        $adminJar
+    );
+    $missingTokoHours = http_request(
+        $baseUrl . '/admin/toko/update_hours.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'id' => '999999',
+            'jam_buka' => '08:00',
+            'jam_tutup' => '21:00',
+        ],
+        $adminJar
+    );
     $dashNotFound = http_request($baseUrl . '/admin/dashboard.php?error=notfound', null, $adminJar);
     e2e_true(
         $missingMenuToggle['status'] === 302
@@ -2554,9 +2605,26 @@ try {
             && $missingEditMenu['status'] === 302
             && str_contains($missingEditMenu['location'], 'error=notfound')
             && str_contains($missingEditMenu['location'], 'status=habis')
+            && $missingOrderUpdate['status'] === 302
+            && str_contains($missingOrderUpdate['location'], 'error=notfound')
+            && str_contains($missingOrderUpdate['location'], 'status=baru')
+            && str_contains($missingOrderUpdate['location'], 'q=budi')
+            && $missingOrderDashUpdate['status'] === 302
+            && str_contains($missingOrderDashUpdate['location'], 'dashboard.php?error=notfound')
+            && $missingMenuDelete['status'] === 302
+            && str_contains($missingMenuDelete['location'], 'error=notfound')
+            && str_contains($missingMenuDelete['location'], 'status=tersedia')
+            && $missingEditToko['status'] === 302
+            && str_contains($missingEditToko['location'], 'error=notfound')
+            && str_contains($missingEditToko['location'], 'status=tutup')
+            && $missingTokoDelete['status'] === 302
+            && str_contains($missingTokoDelete['location'], 'error=notfound')
+            && str_contains($missingTokoDelete['location'], 'status=tutup')
+            && $missingTokoHours['status'] === 302
+            && str_contains($missingTokoHours['location'], 'toko.php?error=notfound')
             && $dashNotFound['status'] === 200
             && str_contains($dashNotFound['body'], 'Data toko, menu, atau pesanan tidak ditemukan.'),
-        'admin notfound redirects preserve return filters and dashboard renders notfound alert'
+        'admin notfound redirects preserve return filters across order, menu, and toko actions and dashboard renders notfound alert'
     );
 
     echo "All HTTP E2E checks passed.\n";

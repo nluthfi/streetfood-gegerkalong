@@ -514,4 +514,9 @@ check_true(
     'order_store_whatsapp_cta builds status-aware labels and messages'
 );
 
+check_true(
+    preg_match('/^[A-Za-z0-9._-]+$/', asset_version()) === 1,
+    'asset_version returns a valid cache-busting token'
+);
+
 echo "All security and validation checks passed.\n";

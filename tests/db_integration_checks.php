@@ -145,6 +145,17 @@ try {
         'order lookup returns expected total, delivery address, courier token, partner, payment method, and status'
     );
 
+    $publicBundle = fetch_public_order_with_details($db, $orderId, $storeId);
+    db_check_true(
+        is_array($publicBundle)
+            && (int) ($publicBundle['order']['id_pesanan'] ?? 0) === $orderId
+            && count($publicBundle['details'] ?? []) === 1
+            && (int) ($publicBundle['details'][0]['jumlah'] ?? 0) === $qty
+            && fetch_public_order_with_details($db, $orderId, $storeId + 999999) === null
+            && fetch_public_order_with_details($db, 99999999) === null,
+        'fetch_public_order_with_details loads matching order and details and rejects mismatched or missing orders'
+    );
+
     $nextStatus = 'dikirim';
     $updateStmt = $db->prepare('UPDATE pesanan SET status = ?, status_updated_at = NOW() WHERE id_pesanan = ?');
     $updateStmt->bind_param('si', $nextStatus, $orderId);
