@@ -500,7 +500,16 @@ include '../../app/views/layout/sidebar.php';
             <?php endforeach; ?>
         </div>
 
-        <?php $showBulkOrders = $orders !== [] && !in_array($statusFilter, ['selesai', 'dibatalkan'], true); ?>
+        <?php
+        $hasActionableOrders = false;
+        foreach ($orders as $orderRow) {
+            if (!in_array((string) ($orderRow['status'] ?? ''), ['selesai', 'dibatalkan'], true)) {
+                $hasActionableOrders = true;
+                break;
+            }
+        }
+        $showBulkOrders = $hasActionableOrders && !in_array($statusFilter, ['selesai', 'dibatalkan'], true);
+        ?>
         <?php if ($showBulkOrders): ?>
         <form id="bulkOrderForm" action="bulk_status.php" method="POST" class="bulk-menu-bar mb-3">
             <?= csrf_field() ?>
@@ -561,9 +570,11 @@ include '../../app/views/layout/sidebar.php';
                         <tr>
                             <?php if ($showBulkOrders): ?>
                             <td class="order-bulk-col">
+                                <?php if (!in_array((string) ($order['status'] ?? ''), ['selesai', 'dibatalkan'], true)): ?>
                                 <input type="checkbox" name="ids[]" value="<?= $oid ?>" form="bulkOrderForm"
                                     class="form-check-input order-bulk-checkbox"
                                     aria-label="Pilih pesanan #<?= $oid ?>">
+                                <?php endif; ?>
                             </td>
                             <?php endif; ?>
                             <td>#<?= $oid ?></td>
