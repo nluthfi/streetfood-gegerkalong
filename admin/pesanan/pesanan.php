@@ -101,11 +101,12 @@ $allToko = $storeScopeId === null
 $orderIds = array_map(static fn(array $o): int => (int) $o['id_pesanan'], $orders);
 $detailsByOrder = fetch_order_details_map($koneksi, $orderIds);
 
+$orderStatusMeta = admin_order_status_meta();
 $statusLabels = [
     '' => 'Semua',
     'aktif' => 'Aktif',
 ];
-foreach (admin_order_status_meta() as $sKey => $sMeta) {
+foreach ($orderStatusMeta as $sKey => $sMeta) {
     $statusLabels[$sKey] = $sMeta['label'];
 }
 $successMessages = [
@@ -163,17 +164,15 @@ $renderOrderReturnFields = static function () use (
 };
 
 $renderQuickStatusBtn = static function (array $orderRow, bool $alignStart = true): void {
-    $align = $alignStart ? ' align-self-start' : '';
-    if ($orderRow['status'] === 'baru') {
-        echo '<button type="submit" name="quick_status" value="diproses" formnovalidate class="btn btn-sm btn-warning fw-semibold' . $align . '">'
-            . '<i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Terima &amp; Proses</button>';
-    } elseif ($orderRow['status'] === 'diproses' && !empty($orderRow['id_mitra'])) {
-        echo '<button type="submit" name="quick_status" value="dikirim" formnovalidate class="btn btn-sm btn-outline-info fw-semibold' . $align . '">'
-            . '<i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim Pesanan</button>';
-    } elseif (in_array($orderRow['status'], ['diproses', 'dikirim'], true)) {
-        echo '<button type="submit" name="quick_status" value="selesai" formnovalidate class="btn btn-sm btn-outline-success fw-semibold' . $align . '">'
-            . '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Tandai Selesai</button>';
+    $quickAction = admin_order_next_quick_action($orderRow, false);
+    if ($quickAction === null) {
+        return;
     }
+    $align = $alignStart ? ' align-self-start' : '';
+    echo '<button type="submit" name="quick_status" value="' . e($quickAction['status']) . '" formnovalidate'
+        . ' class="btn btn-sm ' . e($quickAction['btnClass']) . ' fw-semibold' . $align . '">'
+        . '<i class="fa-solid ' . e($quickAction['icon']) . '" aria-hidden="true"></i> '
+        . e($quickAction['label']) . '</button>';
 };
 
 $renderOrderUpdateForm = static function (array $orderRow, bool $includeQuickBtn = true) use ($allMitra, $renderOrderReturnFields, $renderQuickStatusBtn): void {
@@ -605,8 +604,9 @@ include '../../app/views/layout/sidebar.php';
                             <td>
                                 <div class="d-flex flex-column gap-2">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <span class="order-status-badge order-status-<?= e($order['status']) ?>">
-                                            <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
+                                        <?php $rowStatusMeta = $orderStatusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru']; ?>
+                                        <span class="order-status-badge <?= e($rowStatusMeta['class']) ?>">
+                                            <?= e($rowStatusMeta['label']) ?>
                                         </span>
                                         <?= order_wait_badge_html($order) ?>
                                     </div>
@@ -661,8 +661,9 @@ include '../../app/views/layout/sidebar.php';
             <div class="modal-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <strong><?= e($order['nama_toko']) ?></strong>
-                    <span class="order-status-badge order-status-<?= e($order['status']) ?>">
-                        <?= e($statusLabels[$order['status']] ?? $order['status']) ?>
+                    <?php $modalStatusMeta = $orderStatusMeta[$order['status']] ?? ['label' => $order['status'], 'class' => 'order-status-baru']; ?>
+                    <span class="order-status-badge <?= e($modalStatusMeta['class']) ?>">
+                        <?= e($modalStatusMeta['label']) ?>
                     </span>
                 </div>
                 <?php

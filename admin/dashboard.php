@@ -617,24 +617,15 @@ include '../app/views/layout/sidebar.php';
                         </td>
                         <td>
                             <div class="d-flex gap-1 flex-wrap align-items-center">
-                                <?php if (in_array($order['status'], ['baru', 'diproses', 'dikirim'], true)): ?>
+                                <?php $quickAction = admin_order_next_quick_action($order, true); ?>
+                                <?php if ($quickAction !== null): ?>
                                 <form action="<?= app_url('admin/pesanan/update_status.php') ?>" method="POST" class="d-inline">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= (int) $order['id_pesanan'] ?>">
                                     <input type="hidden" name="return_to" value="dashboard">
-                                    <?php if ($order['status'] === 'baru'): ?>
-                                    <button type="submit" name="quick_status" value="diproses" class="btn btn-sm btn-warning fw-semibold">
-                                        <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Proses
+                                    <button type="submit" name="quick_status" value="<?= e($quickAction['status']) ?>" class="btn btn-sm <?= e($quickAction['btnClass']) ?> fw-semibold">
+                                        <i class="fa-solid <?= e($quickAction['icon']) ?>" aria-hidden="true"></i> <?= e($quickAction['label']) ?>
                                     </button>
-                                    <?php elseif ($order['status'] === 'diproses' && !empty($order['id_mitra'])): ?>
-                                    <button type="submit" name="quick_status" value="dikirim" class="btn btn-sm btn-outline-info fw-semibold">
-                                        <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kirim
-                                    </button>
-                                    <?php else: ?>
-                                    <button type="submit" name="quick_status" value="selesai" class="btn btn-sm btn-outline-success fw-semibold">
-                                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Selesai
-                                    </button>
-                                    <?php endif; ?>
                                 </form>
                                 <?php endif; ?>
                                 <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'):

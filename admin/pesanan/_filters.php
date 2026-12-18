@@ -336,6 +336,40 @@ function admin_order_status_meta(): array
 }
 
 /**
+ * Returns the next quick-status action definition for an order row, or null when terminal/unavailable.
+ */
+function admin_order_next_quick_action(array $orderRow, bool $compact = false): ?array
+{
+    $status = (string) ($orderRow['status'] ?? '');
+    if ($status === 'baru') {
+        return [
+            'status' => 'diproses',
+            'label' => $compact ? 'Proses' : 'Terima & Proses',
+            'icon' => 'fa-fire-burner',
+            'btnClass' => 'btn-warning',
+        ];
+    }
+    if ($status === 'diproses' && !empty($orderRow['id_mitra'])) {
+        return [
+            'status' => 'dikirim',
+            'label' => $compact ? 'Kirim' : 'Kirim Pesanan',
+            'icon' => 'fa-motorcycle',
+            'btnClass' => 'btn-outline-info',
+        ];
+    }
+    if (in_array($status, ['diproses', 'dikirim'], true)) {
+        return [
+            'status' => 'selesai',
+            'label' => $compact ? 'Selesai' : 'Tandai Selesai',
+            'icon' => 'fa-circle-check',
+            'btnClass' => 'btn-outline-success',
+        ];
+    }
+
+    return null;
+}
+
+/**
  * Fetches detail_pesanan rows keyed by id_pesanan for a list of order IDs (chunked for large batches).
  */
 function fetch_order_details_map(mysqli $db, array $orderIds): array
