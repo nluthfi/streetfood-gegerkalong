@@ -14,6 +14,12 @@
         'form[action*="bulk_availability.php"]',
         'form[action*="toggle_availability.php"]',
         'form[action*="toggle_pause.php"]',
+        'form[action*="update_hours.php"]',
+        'form[action*="proses_user.php"]',
+        'form[action*="proses_ubah_password.php"]',
+        'form[action*="proses_tambah.php"]',
+        'form[action*="proses_edit.php"]',
+        'form[action*="hapus_"]',
     ].join(', ');
     const guardedForms = [...document.querySelectorAll(actionSel)];
     guardedForms.forEach((form) => {
