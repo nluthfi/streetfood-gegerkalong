@@ -288,19 +288,30 @@ include '../../app/views/layout/sidebar.php';
             <?php endif; ?>
         </form>
 
-        <?php $showBulkMenus = $menus !== []; ?>
+        <?php
+        $hasAvailableMenus = false;
+        $hasUnavailableMenus = false;
+        foreach ($menus as $menuRow) {
+            if ((int) ($menuRow['is_available'] ?? 1) === 1) {
+                $hasAvailableMenus = true;
+            } else {
+                $hasUnavailableMenus = true;
+            }
+        }
+        $showBulkMenus = $menus !== [];
+        ?>
         <?php if ($showBulkMenus): ?>
         <form id="bulkMenuForm" action="bulk_availability.php" method="POST" class="bulk-menu-bar mb-3">
             <?= csrf_field() ?>
             <?php render_menu_return_fields($activeMenuFilters); ?>
             <span class="bulk-menu-count" id="bulkSelectedCount">0 menu dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
-                <?php if ($statusFilter !== 'tersedia'): ?>
+                <?php if ($hasUnavailableMenus && $statusFilter !== 'tersedia'): ?>
                 <button type="submit" name="availability" value="1" class="btn btn-sm btn-outline-success" data-bulk-btn disabled>
                     <i class="fa-solid fa-check" aria-hidden="true"></i> Tandai Tersedia
                 </button>
                 <?php endif; ?>
-                <?php if ($statusFilter !== 'habis'): ?>
+                <?php if ($hasAvailableMenus && $statusFilter !== 'habis'): ?>
                 <button type="submit" name="availability" value="0" class="btn btn-sm btn-outline-warning" data-bulk-btn disabled>
                     <i class="fa-solid fa-ban" aria-hidden="true"></i> Tandai Habis
                 </button>

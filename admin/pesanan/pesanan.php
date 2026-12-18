@@ -503,10 +503,17 @@ include '../../app/views/layout/sidebar.php';
 
         <?php
         $hasActionableOrders = false;
+        $hasNewOrders = false;
+        $hasDispatchableOrders = false;
         foreach ($orders as $orderRow) {
-            if (!in_array((string) ($orderRow['status'] ?? ''), ['selesai', 'dibatalkan'], true)) {
+            $rowStatus = (string) ($orderRow['status'] ?? '');
+            if (!in_array($rowStatus, ['selesai', 'dibatalkan'], true)) {
                 $hasActionableOrders = true;
-                break;
+            }
+            if ($rowStatus === 'baru') {
+                $hasNewOrders = true;
+            } elseif ($rowStatus === 'diproses' && !empty($orderRow['id_mitra'])) {
+                $hasDispatchableOrders = true;
             }
         }
         $showBulkOrders = $hasActionableOrders && !in_array($statusFilter, ['selesai', 'dibatalkan'], true);
@@ -517,12 +524,12 @@ include '../../app/views/layout/sidebar.php';
             <?php $renderOrderReturnFields(); ?>
             <span class="bulk-menu-count" id="bulkSelectedOrderCount">0 pesanan dipilih</span>
             <div class="d-flex gap-2 flex-wrap">
-                <?php if (!in_array($statusFilter, ['diproses', 'dikirim'], true)): ?>
+                <?php if ($hasNewOrders && !in_array($statusFilter, ['diproses', 'dikirim'], true)): ?>
                 <button type="submit" name="bulk_status" value="diproses" class="btn btn-sm btn-outline-warning" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Tandai Diproses
                 </button>
                 <?php endif; ?>
-                <?php if (!in_array($statusFilter, ['baru', 'dikirim'], true) && $mitraFilter !== 'direct'): ?>
+                <?php if ($hasDispatchableOrders && !in_array($statusFilter, ['baru', 'dikirim'], true) && $mitraFilter !== 'direct'): ?>
                 <button type="submit" name="bulk_status" value="dikirim" class="btn btn-sm btn-outline-info" data-bulk-order-btn disabled>
                     <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Tandai Dikirim
                 </button>
