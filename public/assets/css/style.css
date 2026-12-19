@@ -3989,3 +3989,23 @@ a.meta-item.rating-item:hover {
     border: 1px solid var(--border);
 }
 
+.review-trend-delta {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.review-trend-delta.is-up {
+    background: rgba(34, 197, 94, 0.16);
+    color: #86efac;
+}
+
+.review-trend-delta.is-down {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+}
+

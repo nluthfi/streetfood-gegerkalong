@@ -20,7 +20,7 @@ require_admin();
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="<?= app_url('public/assets/css/style.css?v=' . asset_version()) ?>">
-    <link rel="stylesheet" href="<?= app_url('public/assets/css/form.css?v=20261211a') ?>">
+    <link rel="stylesheet" href="<?= app_url('public/assets/css/form.css?v=' . asset_version()) ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
