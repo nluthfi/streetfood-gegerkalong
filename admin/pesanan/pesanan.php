@@ -763,7 +763,6 @@ include '../../app/views/layout/sidebar.php';
                 <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'):
                     $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
                     $courierWaText = format_courier_dispatch_whatsapp($order, $courierPath);
-                    $courierAddress = trim((string) ($order['alamat_pengiriman'] ?? ''));
                 ?>
                 <div class="courier-copy-box mt-3">
                     <label class="form-label small fw-semibold mb-1" for="courierLink<?= $oid ?>">Tautan Konfirmasi Kurir</label>
@@ -778,11 +777,7 @@ include '../../app/views/layout/sidebar.php';
                         </a>
                         <a href="<?= e(whatsapp_share_url($courierWaText)) ?>" target="_blank" rel="noopener"
                             class="btn btn-sm btn-whatsapp btn-wa-courier"
-                            data-courier-path="<?= e($courierPath) ?>"
-                            data-order-id="<?= $oid ?>"
-                            data-store-name="<?= e($order['nama_toko']) ?>"
-                            data-customer-name="<?= e($order['nama_pemesan']) ?>"
-                            data-address="<?= e($courierAddress) ?>">
+                            data-courier-path="<?= e($courierPath) ?>">
                             <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Kirim ke Kurir
                         </a>
                     </div>
@@ -843,13 +838,11 @@ include '../../app/views/layout/sidebar.php';
 
     document.querySelectorAll('.btn-wa-courier[data-courier-path]').forEach((link) => {
         try {
-            const fullUrl = new URL(link.dataset.courierPath, window.location.origin).href;
-            const address = (link.dataset.address || '').trim();
-            let msg = `Pengantaran Pesanan #${link.dataset.orderId} (${link.dataset.storeName}) untuk ${link.dataset.customerName}: ${fullUrl}`;
-            if (address !== '') {
-                msg += `\nAlamat: ${address}`;
+            const path = link.dataset.courierPath;
+            const fullUrl = new URL(path, window.location.origin).href;
+            if (link.href && path) {
+                link.href = link.href.replace(encodeURIComponent(path), encodeURIComponent(fullUrl));
             }
-            link.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
         } catch (_) {}
     });
 

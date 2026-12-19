@@ -789,15 +789,11 @@ for (const rel of [
     const courierInput = makeElement({
         dataset: { courierPath: '/public/kurir.php?token=abcdef1234567890abcdef1234567890' },
     });
+    const courierWaPath = '/public/kurir.php?token=abcdef1234567890abcdef1234567890';
     const courierWaLink = makeElement({
-        dataset: {
-            courierPath: '/public/kurir.php?token=abcdef1234567890abcdef1234567890',
-            orderId: '12',
-            storeName: 'Warung Tes',
-            customerName: 'Budi',
-        },
+        dataset: { courierPath: courierWaPath },
     });
-    courierWaLink.href = '';
+    courierWaLink.href = 'https://wa.me/?text=' + encodeURIComponent(`Pengantaran Pesanan #12 (Warung Tes) untuk Budi: ${courierWaPath}`);
 
     const refreshBar = makeElement({ id: 'ordersAutoRefreshBar' });
     const refreshText = makeElement({ id: 'ordersAutoRefreshText' });
@@ -1939,18 +1935,13 @@ for (const rel of [
     assert.equal(dynBarRasa.classList.contains('active'), false);
     assert.equal(dynPanelRasa.classList.contains('active'), false);
 
-    // admin/pesanan/pesanan.php: .btn-wa-courier appends delivery address to WhatsApp share URL
+    // admin/pesanan/pesanan.php: .btn-wa-courier upgrades relative courier path in server-rendered WA share URL
+    const pesananWaPath = '/public/kurir.php?token=0123456789abcdef0123456789abcdef';
     const pesananWaEl = makeElement({
         classes: ['btn-wa-courier'],
-        dataset: {
-            courierPath: '/public/kurir.php?token=0123456789abcdef0123456789abcdef',
-            orderId: '55',
-            storeName: 'Warung Rasa',
-            customerName: 'Andi',
-            address: 'Jl. Gegerkalong Tengah 8',
-        },
+        dataset: { courierPath: pesananWaPath },
     });
-    pesananWaEl.href = '';
+    pesananWaEl.href = 'https://wa.me/?text=' + encodeURIComponent(`Pengantaran Pesanan #55 (Warung Rasa) untuk Andi: ${pesananWaPath}\nAlamat: Jl. Gegerkalong Tengah 8`);
     const pesananCtx = {
         URL,
         encodeURIComponent,
