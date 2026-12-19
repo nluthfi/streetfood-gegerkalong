@@ -145,7 +145,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
             <button class="btn-filter" id="btnFilter" type="button" aria-expanded="false" aria-controls="filterPanel" onclick="openFilter()">
                 <i class="fas fa-sliders-h" aria-hidden="true"></i>
                 <span>Filter</span>
-                <div class="filter-dot" id="filterDot"></div>
+                <span class="filter-dot" id="filterDot" aria-hidden="true"></span>
             </button>
             <?php $sessionOrderCount = session_recent_order_count(); ?>
             <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
@@ -927,15 +927,24 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
         document.getElementById('searchClear')?.classList.toggle('show', rawSearch.trim() !== '');
 
         // Filter dot & quick reset button
-        const hasPanelFilter = Boolean(
-            state.harga || state.jam || state.halal || state.kategori.length ||
-            state.mitra.length || state.bayar.length || state.rasa.length
-        );
+        const activePanelCount =
+            (state.harga > 0 ? 1 : 0) +
+            (state.jam ? 1 : 0) +
+            (state.halal ? 1 : 0) +
+            (state.kategori.length > 0 ? 1 : 0) +
+            (state.mitra.length > 0 ? 1 : 0) +
+            (state.bayar.length > 0 ? 1 : 0) +
+            (state.rasa.length > 0 ? 1 : 0);
+        const hasPanelFilter = activePanelCount > 0;
         const hasAnyFilter = Boolean(
             state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickInfo || hasPanelFilter
         );
-        document.getElementById('filterDot').classList.toggle('show', hasPanelFilter);
-        document.getElementById('btnFilter').classList.toggle('active', hasPanelFilter);
+        const filterDot = document.getElementById('filterDot');
+        if (filterDot) {
+            filterDot.textContent = hasPanelFilter ? String(activePanelCount) : '';
+            filterDot.classList.toggle('show', hasPanelFilter);
+        }
+        document.getElementById('btnFilter')?.classList.toggle('active', hasPanelFilter);
         const quickReset = document.getElementById('btnQuickReset');
         if (quickReset) quickReset.hidden = !hasAnyFilter;
 
