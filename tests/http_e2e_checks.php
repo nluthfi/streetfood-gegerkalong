@@ -1404,7 +1404,8 @@ try {
         );
         e2e_true(
             preg_match('/kurir\.php\?token=([a-f0-9]{32})/', $ownerOrdersAfter['body'], $tm) === 1
-                && str_contains($ownerOrdersAfter['body'], 'data-address="' . e($deliveryAddress) . '"')
+                && str_contains($ownerOrdersAfter['body'], 'btn-wa-courier')
+                && str_contains($ownerOrdersAfter['body'], 'data-courier-path=')
                 && str_contains($ownerOrdersAfter['body'], rawurlencode($deliveryAddress)),
             'admin/pesanan/pesanan.php exposes courier confirmation link and WA address dispatch'
         );
@@ -2647,29 +2648,39 @@ try {
         'proses_user handles empty action and long return_q safely, and admin layout links form.css with asset_version()'
     );
 
-    // Storefront SEO/OG meta tags, dialog aria-controls, and auth password visibility toggles
+    // Storefront SEO/OG meta tags, <main> landmarks, noindex on transactional views, dialog aria-controls, and auth password visibility toggles
     $homeSeoRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
     $storeSeoRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $testedStoreId, null, $customerJar);
     $loginViewRes = http_request($baseUrl . '/admin/auth/login.php', null, $customerJar);
     $changePwViewRes = http_request($baseUrl . '/admin/auth/ubah_password.php', null, $adminJar);
+    $checkoutViewRes = http_request($baseUrl . '/public/checkout.php?id_toko=' . $testedStoreId . '&cart=' . urlencode(json_encode([$toggledMenuId => ['qty' => 1]])), null, $customerJar);
+    $trackViewRes = http_request($baseUrl . '/public/cek_pesanan.php', null, $customerJar);
     e2e_true(
         $homeSeoRes['status'] === 200
             && str_contains($homeSeoRes['body'], '<meta name="description"')
             && str_contains($homeSeoRes['body'], 'property="og:title"')
+            && str_contains($homeSeoRes['body'], '<main>')
             && str_contains($homeSeoRes['body'], 'aria-controls="filterPanel"')
             && $storeSeoRes['status'] === 200
             && str_contains($storeSeoRes['body'], '<meta name="description"')
             && str_contains($storeSeoRes['body'], 'property="og:description"')
+            && str_contains($storeSeoRes['body'], '<main class="content">')
             && str_contains($storeSeoRes['body'], 'aria-controls="cartDrawer"')
+            && $checkoutViewRes['status'] === 200
+            && str_contains($checkoutViewRes['body'], '<meta name="robots" content="noindex,nofollow">')
+            && $trackViewRes['status'] === 200
+            && str_contains($trackViewRes['body'], '<meta name="robots" content="noindex,nofollow">')
             && $loginViewRes['status'] === 200
+            && str_contains($loginViewRes['body'], '<meta name="robots" content="noindex,nofollow">')
             && str_contains($loginViewRes['body'], 'login.css?v=' . asset_version())
             && str_contains($loginViewRes['body'], 'id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." autofocus')
             && str_contains($loginViewRes['body'], 'data-toggle-password="password"')
             && $changePwViewRes['status'] === 200
             && str_contains($changePwViewRes['body'], 'data-toggle-password="current_password"')
             && str_contains($changePwViewRes['body'], 'data-toggle-password="new_password"')
-            && str_contains($changePwViewRes['body'], 'data-toggle-password="confirm_password"'),
-        'storefront emits SEO/OG meta tags & dialog ARIA attributes, and auth pages render password toggles & login.css asset_version'
+            && str_contains($changePwViewRes['body'], 'data-toggle-password="confirm_password"')
+            && !str_contains($pesananQuickCheck['body'], 'data-order-id='),
+        'storefront emits SEO/OG meta tags, main landmarks, & dialog ARIA attributes, transactional/auth pages emit noindex & password toggles, and pesanan uses single-source courier WA dispatch'
     );
 
     echo "All HTTP E2E checks passed.\n";

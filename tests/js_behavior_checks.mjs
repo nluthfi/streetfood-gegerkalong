@@ -2920,6 +2920,197 @@ for (const rel of [
         assert.equal(adminPwInput.type, 'text');
         assert.equal(adminPwIcon.className, 'fa-regular fa-eye-slash');
     }
+
+    // index.php: cancelling filterPanel reverts unapplied panel edits and blocks '/' search shortcut while open
+    {
+        const halalDefaultChip = makeElement({ classes: ['chip-opt', 'active'], dataset: { halal: '' } });
+        const halalCertChip = makeElement({ classes: ['chip-opt'], dataset: { halal: 'tersertifikasi' } });
+        const hargaDefaultChip = makeElement({ classes: ['chip-opt', 'active'], dataset: { harga: '0' } });
+        const harga5kChip = makeElement({ classes: ['chip-opt'], dataset: { harga: '5000' } });
+        const panelEl = makeElement({ id: 'filterPanel' });
+        const searchEl = makeElement({ id: 'searchInput', value: '' });
+        let searchFocused = false;
+        searchEl.focus = () => { searchFocused = true; };
+        const storeCard = makeElement({
+            classes: ['store-card'],
+            dataset: {
+                id: '10',
+                order: '0',
+                title: 'warung nonhalal',
+                nama: 'warung nonhalal',
+                halal: 'non halal',
+                jamBuka: '00:00:00',
+                jamTutup: '00:00:00',
+                paused: '0',
+                minHarga: '12000',
+                rating: '4.5',
+                reviewCount: '3',
+            },
+        });
+        const cancelDocListeners = {};
+        const cancelIds = {
+            searchInput: searchEl,
+            searchClear: makeElement({ id: 'searchClear' }),
+            sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+            storesGrid: makeElement({ id: 'storesGrid' }),
+            countVisible: makeElement({ id: 'countVisible' }),
+            emptyState: makeElement({ id: 'emptyState' }),
+            filterDot: makeElement({ id: 'filterDot' }),
+            btnFilter: makeElement({ id: 'btnFilter' }),
+            filterPanel: panelEl,
+            overlay: makeElement({ id: 'overlay' }),
+            statBuka: makeElement({ id: 'statBuka' }),
+            favCountBadge: makeElement({ id: 'favCountBadge' }),
+            'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+            'chip-buka': makeElement({ id: 'chip-buka', classes: ['fchip'] }),
+        };
+        const cancelCtx = {
+            Intl,
+            Date,
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 0,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                body: { style: { overflow: '' } },
+                getElementById: id => cancelIds[id] || null,
+                querySelector: () => null,
+                querySelectorAll(sel) {
+                    if (sel === '.store-card') return [storeCard];
+                    if (sel === '#halalChips .chip-opt') return [halalDefaultChip, halalCertChip];
+                    if (sel === '#hargaChips .chip-opt') return [hargaDefaultChip, harga5kChip];
+                    return [];
+                },
+                addEventListener(type, fn) { (cancelDocListeners[type] ||= []).push(fn); },
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], cancelCtx);
+        cancelCtx.openFilter();
+        assert.equal(panelEl.getAttribute('aria-hidden'), 'false');
+        cancelDocListeners.keydown.forEach(fn => fn({ key: '/', ctrlKey: false, metaKey: false, altKey: false, target: {}, preventDefault() {} }));
+        assert.equal(searchFocused, false);
+        cancelCtx.setHalal(halalCertChip, 'tersertifikasi');
+        cancelCtx.setHarga(harga5kChip, 5000);
+        cancelCtx.closeFilter();
+        assert.equal(panelEl.getAttribute('aria-hidden'), 'true');
+        assert.equal(halalDefaultChip.classList.contains('active'), true);
+        assert.equal(halalCertChip.classList.contains('active'), false);
+        assert.equal(hargaDefaultChip.classList.contains('active'), true);
+        assert.equal(harga5kChip.classList.contains('active'), false);
+        cancelCtx.toggleChip('buka');
+        assert.equal(cancelIds.countVisible.textContent, 1);
+    }
+
+    // page_menu.php: empty cart keeps cartFloat untabbable & hidden, and '/' shortcut is ignored while cartDrawer is open
+    {
+        const cartFloatEl = makeElement({ id: 'cartFloat' });
+        const cartDrawerEl = makeElement({ id: 'cartDrawer' });
+        const searchMenuEl = makeElement({ id: 'searchMenuInput', value: '' });
+        let menuSearchFocused = false;
+        searchMenuEl.focus = () => { menuSearchFocused = true; };
+        const pmDocListeners = {};
+        const pmCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+                history: { replaceState() {} },
+                addEventListener() {},
+            },
+            document: {
+                body: { style: { overflow: '' } },
+                getElementById: id => ({
+                    cartDrawer: cartDrawerEl,
+                    cartOverlay: makeElement(),
+                    cartFloat: cartFloatEl,
+                    cartItemsList: makeElement(),
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    searchMenuInput: searchMenuEl,
+                }[id] || null),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener(type, fn) { (pmDocListeners[type] ||= []).push(fn); },
+            },
+        };
+        const pmSrc = extractScripts('public/page_menu.php')[0]
+            .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+            .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+            .replace(/search: [^\n]*/, 'search: "",')
+            .replace(/rasa: [^\n]*/, 'rasa: "",')
+            .replace(/kat: [^\n]*/, 'kat: 0,')
+            .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+            .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+            .replace(/sort: [^\n]*/, 'sort: "",');
+        vm.runInNewContext(pmSrc, pmCtx);
+        assert.equal(cartFloatEl.tabIndex, -1);
+        assert.equal(cartFloatEl.getAttribute('aria-hidden'), 'true');
+        pmCtx.openCart();
+        assert.equal(cartDrawerEl.getAttribute('aria-hidden'), 'false');
+        pmDocListeners.keydown.forEach(fn => fn({ key: '/', ctrlKey: false, metaKey: false, altKey: false, target: {}, preventDefault() {} }));
+        assert.equal(menuSearchFocused, false);
+        pmCtx.closeCart();
+        assert.equal(cartDrawerEl.getAttribute('aria-hidden'), 'true');
+    }
+
+    // users.php: hidden.bs.modal resets unsubmitted access form & password toggle state
+    {
+        const userSrc = extractScripts('admin/auth/users.php')[0];
+        const roleSel = makeElement({ value: 'toko' });
+        const storeGrp = makeElement();
+        const storeSel = makeElement({ value: '4' });
+        let resetCalled = false;
+        const accessForm = {
+            reset() {
+                resetCalled = true;
+                roleSel.value = 'toko';
+                storeSel.value = '4';
+            },
+            querySelector(sel) {
+                if (sel === '[data-access-role]') return roleSel;
+                if (sel === '[data-access-store-group]') return storeGrp;
+                if (sel === '[data-access-store]') return storeSel;
+                return null;
+            },
+        };
+        const pwInput = makeElement({ id: 'new_password_2' });
+        pwInput.type = 'text';
+        const pwIcon = makeElement();
+        pwIcon.className = 'fa-regular fa-eye-slash';
+        const pwBtn = makeElement({ dataset: { togglePassword: 'new_password_2' } });
+        pwBtn.setAttribute('aria-pressed', 'true');
+        pwBtn.querySelector = sel => (sel === 'i' ? pwIcon : null);
+        const modalEl = makeElement({ classes: ['modal'] });
+        modalEl.querySelector = sel => (sel === 'form' ? accessForm : null);
+        modalEl.querySelectorAll = sel => (sel === '[data-toggle-password]' ? [pwBtn] : []);
+        vm.runInNewContext(userSrc, {
+            document: {
+                getElementById: id => (id === 'new_password_2' ? pwInput : null),
+                querySelectorAll(sel) {
+                    if (sel === '[data-access-form]') return [accessForm];
+                    if (sel === '.modal') return [modalEl];
+                    return [];
+                },
+            },
+        });
+        roleSel.value = 'admin';
+        roleSel.dispatchEvent('change');
+        assert.equal(storeSel.value, '');
+        modalEl.dispatchEvent('hidden.bs.modal');
+        assert.equal(resetCalled, true);
+        assert.equal(storeGrp.style.display, '');
+        assert.equal(storeSel.required, true);
+        assert.equal(storeSel.value, '4');
+        assert.equal(pwInput.type, 'password');
+        assert.equal(pwBtn.getAttribute('aria-pressed'), 'false');
+        assert.equal(pwIcon.className, 'fa-regular fa-eye');
+    }
 }
 
 console.log('All JS behavior checks passed.');
