@@ -1013,9 +1013,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     }
 
     function applyMenuFilters(syncUrl = true) {
-        if (!menuItems.length) return;
-
         const q = menuState.search.trim().toLowerCase();
+        const clearBtn = document.getElementById('searchMenuClear');
+        if (clearBtn) clearBtn.classList.toggle('show', q !== '');
+        if (!menuItems.length) return;
         const flatList = document.getElementById('menuFlatList');
         const groupedList = document.getElementById('menuGroupedList');
         const emptyEl = document.getElementById('emptyMenu');
@@ -1122,8 +1123,6 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
         document.getElementById('chipTerlaris')?.classList.toggle('active', menuState.terlaris);
         document.getElementById('chipTersedia')?.classList.toggle('active', menuState.tersedia);
 
-        const clearBtn = document.getElementById('searchMenuClear');
-        if (clearBtn) clearBtn.classList.toggle('show', q !== '');
         if (countEl) countEl.textContent = String(matching.length);
         if (emptyEl) emptyEl.hidden = matching.length > 0;
         const hasAnyFilter = Boolean(
