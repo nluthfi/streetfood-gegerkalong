@@ -2647,6 +2647,31 @@ try {
         'proses_user handles empty action and long return_q safely, and admin layout links form.css with asset_version()'
     );
 
+    // Storefront SEO/OG meta tags, dialog aria-controls, and auth password visibility toggles
+    $homeSeoRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
+    $storeSeoRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $testedStoreId, null, $customerJar);
+    $loginViewRes = http_request($baseUrl . '/admin/auth/login.php', null, $customerJar);
+    $changePwViewRes = http_request($baseUrl . '/admin/auth/ubah_password.php', null, $adminJar);
+    e2e_true(
+        $homeSeoRes['status'] === 200
+            && str_contains($homeSeoRes['body'], '<meta name="description"')
+            && str_contains($homeSeoRes['body'], 'property="og:title"')
+            && str_contains($homeSeoRes['body'], 'aria-controls="filterPanel"')
+            && $storeSeoRes['status'] === 200
+            && str_contains($storeSeoRes['body'], '<meta name="description"')
+            && str_contains($storeSeoRes['body'], 'property="og:description"')
+            && str_contains($storeSeoRes['body'], 'aria-controls="cartDrawer"')
+            && $loginViewRes['status'] === 200
+            && str_contains($loginViewRes['body'], 'login.css?v=' . asset_version())
+            && str_contains($loginViewRes['body'], 'id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." autofocus')
+            && str_contains($loginViewRes['body'], 'data-toggle-password="password"')
+            && $changePwViewRes['status'] === 200
+            && str_contains($changePwViewRes['body'], 'data-toggle-password="current_password"')
+            && str_contains($changePwViewRes['body'], 'data-toggle-password="new_password"')
+            && str_contains($changePwViewRes['body'], 'data-toggle-password="confirm_password"'),
+        'storefront emits SEO/OG meta tags & dialog ARIA attributes, and auth pages render password toggles & login.css asset_version'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");

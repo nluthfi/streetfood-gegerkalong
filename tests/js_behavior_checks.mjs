@@ -103,6 +103,7 @@ for (const rel of [
     'public/kurir.php',
     'admin/menu/menu.php',
     'admin/pesanan/pesanan.php',
+    'admin/auth/login.php',
     'admin/auth/users.php',
     'app/views/layout/footer.php',
 ]) {
@@ -2737,6 +2738,190 @@ for (const rel of [
         assert.match(headerPhp, /form\.css\?v='\s*\.\s*asset_version\(\)/);
         const bulkStatusPhp = fs.readFileSync(path.join(rootDir, 'admin/pesanan/bulk_status.php'), 'utf8');
         assert.match(bulkStatusPhp, /FOR UPDATE/);
+    }
+
+    // index.php: filter dialog focus, aria-expanded, body overflow, and active panel count badge
+    {
+        let filterTriggerFocused = false;
+        let filterCloseFocused = false;
+        const filterCloseBtn = makeElement({ classes: ['close-btn'] });
+        filterCloseBtn.focus = () => { filterCloseFocused = true; };
+        const filterPanelEl = makeElement({ id: 'filterPanel' });
+        filterPanelEl.querySelector = sel => (sel === '.close-btn' ? filterCloseBtn : null);
+        const filterOverlayEl = makeElement({ id: 'overlay' });
+        const btnFilterEl = makeElement({ id: 'btnFilter' });
+        btnFilterEl.focus = () => { filterTriggerFocused = true; };
+        const filterDotEl = makeElement({ id: 'filterDot' });
+        const halalChip = makeElement({ classes: ['chip-opt'], dataset: { halal: 'tersertifikasi' } });
+        const panelRasa = makeElement({ classes: ['chip-opt', 'cb-rasa'], dataset: { val: 'pedas' } });
+        const dlgBody = { style: { overflow: '' } };
+        const dlgIds = {
+            searchInput: makeElement({ id: 'searchInput', value: '' }),
+            searchClear: makeElement({ id: 'searchClear' }),
+            sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+            storesGrid: makeElement({ id: 'storesGrid' }),
+            countVisible: makeElement({ id: 'countVisible' }),
+            emptyState: makeElement({ id: 'emptyState' }),
+            filterDot: filterDotEl,
+            btnFilter: btnFilterEl,
+            filterPanel: filterPanelEl,
+            overlay: filterOverlayEl,
+            statBuka: makeElement({ id: 'statBuka' }),
+            favCountBadge: makeElement({ id: 'favCountBadge' }),
+            'chip-all': makeElement({ id: 'chip-all', classes: ['fchip', 'active'] }),
+        };
+        const dlgCtx = {
+            Intl,
+            Date,
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 0,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                body: dlgBody,
+                getElementById: id => dlgIds[id] || null,
+                querySelector: () => null,
+                querySelectorAll(sel) {
+                    if (sel === '.cb-rasa') return [panelRasa];
+                    if (sel === '.cb-rasa.active') return panelRasa.classList.contains('active') ? [panelRasa] : [];
+                    return [];
+                },
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], dlgCtx);
+        dlgCtx.closeFilter();
+        assert.equal(filterTriggerFocused, false);
+        dlgCtx.openFilter();
+        assert.equal(filterPanelEl.classList.contains('show'), true);
+        assert.equal(filterOverlayEl.classList.contains('show'), true);
+        assert.equal(btnFilterEl.getAttribute('aria-expanded'), 'true');
+        assert.equal(dlgBody.style.overflow, 'hidden');
+        assert.equal(filterCloseFocused, true);
+        dlgCtx.closeFilter();
+        assert.equal(filterPanelEl.classList.contains('show'), false);
+        assert.equal(btnFilterEl.getAttribute('aria-expanded'), 'false');
+        assert.equal(dlgBody.style.overflow, '');
+        assert.equal(filterTriggerFocused, true);
+
+        dlgCtx.setHalal(halalChip, 'tersertifikasi');
+        dlgCtx.toggleRasaPanel(panelRasa);
+        dlgCtx.applyFilters(false);
+        assert.equal(filterDotEl.classList.contains('show'), true);
+        assert.equal(filterDotEl.textContent, '2');
+        dlgCtx.resetFilter();
+        assert.equal(filterDotEl.classList.contains('show'), false);
+        assert.equal(filterDotEl.textContent, '');
+    }
+
+    // page_menu.php: cart drawer focus management, aria-expanded, and scroll lock
+    {
+        let cartTriggerFocused = false;
+        let cartCloseFocused = false;
+        const cartCloseBtn = makeElement({ classes: ['cart-close'] });
+        cartCloseBtn.focus = () => { cartCloseFocused = true; };
+        const cartDrawerEl = makeElement({ id: 'cartDrawer' });
+        cartDrawerEl.querySelector = sel => (sel === '.cart-close' ? cartCloseBtn : null);
+        const cartOverlayEl = makeElement({ id: 'cartOverlay' });
+        const cartFloatEl = makeElement({ id: 'cartFloat' });
+        cartFloatEl.focus = () => { cartTriggerFocused = true; };
+        const cartBody = { style: { overflow: '' } };
+        const cartDlgCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+                history: { replaceState() {} },
+                addEventListener() {},
+            },
+            document: {
+                body: cartBody,
+                getElementById: id => ({
+                    cartDrawer: cartDrawerEl,
+                    cartOverlay: cartOverlayEl,
+                    cartFloat: cartFloatEl,
+                    cartItemsList: makeElement(),
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                }[id] || null),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener() {},
+            },
+        };
+        const cartPmSrc = extractScripts('public/page_menu.php')[0]
+            .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+            .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+            .replace(/search: [^\n]*/, 'search: "",')
+            .replace(/rasa: [^\n]*/, 'rasa: "",')
+            .replace(/kat: [^\n]*/, 'kat: 0,')
+            .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+            .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+            .replace(/sort: [^\n]*/, 'sort: "",');
+        vm.runInNewContext(cartPmSrc, cartDlgCtx);
+        cartDlgCtx.closeCart();
+        assert.equal(cartTriggerFocused, false);
+        cartDlgCtx.openCart();
+        assert.equal(cartDrawerEl.classList.contains('show'), true);
+        assert.equal(cartFloatEl.getAttribute('aria-expanded'), 'true');
+        assert.equal(cartBody.style.overflow, 'hidden');
+        assert.equal(cartCloseFocused, true);
+        cartDlgCtx.closeCart();
+        assert.equal(cartDrawerEl.classList.contains('show'), false);
+        assert.equal(cartFloatEl.getAttribute('aria-expanded'), 'false');
+        assert.equal(cartBody.style.overflow, '');
+        assert.equal(cartTriggerFocused, true);
+    }
+
+    // login.php & footer.php: password visibility toggle updates type, aria attributes, and icon
+    {
+        const pwInput = makeElement({ id: 'password' });
+        pwInput.type = 'password';
+        const pwIcon = makeElement();
+        pwIcon.className = 'bi bi-eye';
+        const pwBtn = makeElement({ dataset: { togglePassword: 'password' } });
+        pwBtn.querySelector = sel => (sel === 'i' ? pwIcon : null);
+        const loginScript = extractScripts('admin/auth/login.php')[0];
+        vm.runInNewContext(loginScript, {
+            document: {
+                getElementById: id => (id === 'password' ? pwInput : null),
+                querySelectorAll: sel => (sel === '[data-toggle-password]' ? [pwBtn] : []),
+            },
+        });
+        pwBtn.dispatchEvent('click');
+        assert.equal(pwInput.type, 'text');
+        assert.equal(pwBtn.getAttribute('aria-pressed'), 'true');
+        assert.equal(pwBtn.getAttribute('aria-label'), 'Sembunyikan password');
+        assert.equal(pwIcon.className, 'bi bi-eye-slash');
+        pwBtn.dispatchEvent('click');
+        assert.equal(pwInput.type, 'password');
+        assert.equal(pwBtn.getAttribute('aria-pressed'), 'false');
+        assert.equal(pwBtn.getAttribute('aria-label'), 'Tampilkan password');
+        assert.equal(pwIcon.className, 'bi bi-eye');
+
+        const adminPwInput = makeElement({ id: 'new_password' });
+        adminPwInput.type = 'password';
+        const adminPwIcon = makeElement();
+        adminPwIcon.className = 'fa-regular fa-eye';
+        const adminPwBtn = makeElement({ dataset: { togglePassword: 'new_password' } });
+        adminPwBtn.querySelector = sel => (sel === 'i' ? adminPwIcon : null);
+        const footerScript = extractScripts('app/views/layout/footer.php')[0];
+        vm.runInNewContext(footerScript, {
+            window: { addEventListener() {} },
+            document: {
+                getElementById: id => (id === 'new_password' ? adminPwInput : null),
+                querySelectorAll: sel => (sel === '[data-toggle-password]' ? [adminPwBtn] : []),
+            },
+        });
+        adminPwBtn.dispatchEvent('click');
+        assert.equal(adminPwInput.type, 'text');
+        assert.equal(adminPwIcon.className, 'fa-regular fa-eye-slash');
     }
 }
 
