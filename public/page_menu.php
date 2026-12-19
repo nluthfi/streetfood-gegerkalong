@@ -179,6 +179,19 @@ $reviewError = $reviewErrorMessages[(string) ($_GET['review_error'] ?? '')] ?? '
 $rating_text = $toko['rating'] ? number_format((float) $toko['rating'], 1) : '–';
 $totalMenuCount = count($menus);
 $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (int) ($m['is_available'] ?? 1) === 1));
+$metaParts = [];
+if (!empty($toko['lokasi'])) {
+    $metaParts[] = trim((string) $toko['lokasi']);
+}
+if ($hours_label !== '') {
+    $metaParts[] = 'Buka ' . $hours_label;
+}
+if ($toko['rating']) {
+    $metaParts[] = 'Rating ' . $rating_text . ($totalReviews > 0 ? ' (' . number_format($totalReviews) . ' ulasan)' : '');
+}
+$metaParts[] = $totalMenuCount > 0 ? number_format($availableMenuCount) . ' menu tersedia' : 'Profil & ulasan toko';
+$storeMetaTitle = $toko['nama_toko'] . ' – Street Food Gegerkalong';
+$storeMetaDescription = implode(' · ', $metaParts);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -187,6 +200,10 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($toko['nama_toko']) ?> – Menu</title>
+    <meta name="description" content="<?= e($storeMetaDescription) ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= e($storeMetaTitle) ?>">
+    <meta property="og:description" content="<?= e($storeMetaDescription) ?>">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">

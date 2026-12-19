@@ -110,6 +110,7 @@ $all_mitra = $koneksi->query(
 $all_bayar  = $koneksi->query("SELECT * FROM bayar ORDER BY metode_pembayaran");
 $all_kategori = $koneksi->query("SELECT id_kategori, kategori_makanan FROM kategori ORDER BY kategori_makanan ASC");
 $all_rasa_keys = fetch_rasa_keys($koneksi);
+$homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gegerkalong: cek jam buka, status halal, rating, metode pembayaran, dan pesan langsung.';
 ?>
 
 <!DOCTYPE html>
@@ -119,6 +120,10 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Street Food – Daftar Toko</title>
+    <meta name="description" content="<?= e($homeDescription) ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Street Food – Daftar Toko Gegerkalong">
+    <meta property="og:description" content="<?= e($homeDescription) ?>">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
