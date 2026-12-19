@@ -250,7 +250,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         </div>
     </header>
 
-    <div class="content">
+    <main class="content">
         <!-- HERO BANNER -->
         <div class="store-hero">
             <?php $heroFoto = public_asset_url($toko['foto_outlet'] ?? '', 'pict'); ?>
@@ -669,7 +669,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
             <?php endif; ?>
             <?php endif; ?>
         </div>
-    </div>
+    </main>
 
     <!-- FLOATING CART -->
     <div class="cart-float" id="cartFloat" role="button" tabindex="-1" aria-hidden="true" aria-label="Buka keranjang" aria-expanded="false" aria-controls="cartDrawer"

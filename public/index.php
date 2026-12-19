@@ -192,6 +192,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         <?php endif; ?>
     </div>
 
+    <main>
     <!-- Informasi -->
     <div class="hero">
         <h1>🍜 Street Food Gegerkalong</h1>
@@ -341,6 +342,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             </button>
         </div>
     </div>
+    </main>
 
     <!-- FILTER PANEL -->
     <div class="overlay" id="overlay" onclick="closeFilter()"></div>
