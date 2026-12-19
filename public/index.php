@@ -142,7 +142,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
             </button>
         </div>
         <div class="topbar-right">
-            <button class="btn-filter" id="btnFilter" type="button" onclick="openFilter()">
+            <button class="btn-filter" id="btnFilter" type="button" aria-expanded="false" aria-controls="filterPanel" onclick="openFilter()">
                 <i class="fas fa-sliders-h" aria-hidden="true"></i>
                 <span>Filter</span>
                 <div class="filter-dot" id="filterDot"></div>
@@ -944,13 +944,24 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
 
     // buka/tutup panel filter
     function openFilter() {
-        document.getElementById('overlay').classList.add('show');
-        document.getElementById('filterPanel').classList.add('show');
+        document.getElementById('overlay')?.classList.add('show');
+        const panel = document.getElementById('filterPanel');
+        panel?.classList.add('show');
+        document.getElementById('btnFilter')?.setAttribute('aria-expanded', 'true');
+        if (document.body) document.body.style.overflow = 'hidden';
+        const closeBtn = panel && typeof panel.querySelector === 'function' ? panel.querySelector('.close-btn') : null;
+        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
     }
 
     function closeFilter() {
-        document.getElementById('overlay').classList.remove('show');
-        document.getElementById('filterPanel').classList.remove('show');
+        const panel = document.getElementById('filterPanel');
+        const wasOpen = Boolean(panel && panel.classList.contains('show'));
+        document.getElementById('overlay')?.classList.remove('show');
+        panel?.classList.remove('show');
+        const btn = document.getElementById('btnFilter');
+        btn?.setAttribute('aria-expanded', 'false');
+        if (document.body) document.body.style.overflow = '';
+        if (wasOpen && btn && typeof btn.focus === 'function') btn.focus();
     }
 
     function resetFilter() {

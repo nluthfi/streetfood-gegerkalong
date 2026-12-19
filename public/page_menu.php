@@ -655,7 +655,7 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
     </div>
 
     <!-- FLOATING CART -->
-    <div class="cart-float" id="cartFloat" role="button" tabindex="0" aria-label="Buka keranjang"
+    <div class="cart-float" id="cartFloat" role="button" tabindex="0" aria-label="Buka keranjang" aria-expanded="false" aria-controls="cartDrawer"
         onclick="openCart()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCart();}">
         <div class="cart-float-left">
             <div class="cart-count-badge" id="cartCount">0</div>
@@ -978,14 +978,25 @@ $availableMenuCount = count(array_filter($menus, static fn(array $m): bool => (i
 
     function openCart() {
         renderCartDrawer();
-        document.getElementById('cartOverlay').classList.add('show');
-        document.getElementById('cartDrawer').classList.add('show');
+        document.getElementById('cartOverlay')?.classList.add('show');
+        const drawer = document.getElementById('cartDrawer');
+        drawer?.classList.add('show');
+        document.getElementById('cartFloat')?.setAttribute('aria-expanded', 'true');
+        if (document.body) document.body.style.overflow = 'hidden';
+        const closeBtn = drawer && typeof drawer.querySelector === 'function' ? drawer.querySelector('.cart-close') : null;
+        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
     }
 
     function closeCart() {
+        const drawer = document.getElementById('cartDrawer');
+        const wasOpen = Boolean(drawer && drawer.classList.contains('show'));
         document.getElementById('cartOverlay')?.classList.remove('show');
-        document.getElementById('cartDrawer')?.classList.remove('show');
+        drawer?.classList.remove('show');
+        const trigger = document.getElementById('cartFloat');
+        trigger?.setAttribute('aria-expanded', 'false');
+        if (document.body) document.body.style.overflow = '';
         clearCartHash();
+        if (wasOpen && trigger && typeof trigger.focus === 'function') trigger.focus();
     }
 
     // Instant menu search, rasa filter, category filter, and sort
