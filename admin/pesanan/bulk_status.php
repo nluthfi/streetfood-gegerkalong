@@ -64,6 +64,7 @@ try {
             $missingTypes .= 'i';
             $missingValues[] = $storeScopeId;
         }
+        $missingSql .= ' FOR UPDATE';
         $missingStmt = $koneksi->prepare($missingSql);
         $missingStmt->bind_param($missingTypes, ...$missingValues);
         $missingStmt->execute();
