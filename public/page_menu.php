@@ -672,7 +672,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
     </div>
 
     <!-- FLOATING CART -->
-    <div class="cart-float" id="cartFloat" role="button" tabindex="0" aria-label="Buka keranjang" aria-expanded="false" aria-controls="cartDrawer"
+    <div class="cart-float" id="cartFloat" role="button" tabindex="-1" aria-hidden="true" aria-label="Buka keranjang" aria-expanded="false" aria-controls="cartDrawer"
         onclick="openCart()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCart();}">
         <div class="cart-float-left">
             <div class="cart-count-badge" id="cartCount">0</div>
@@ -686,7 +686,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
 
     <!-- CART DRAWER -->
     <div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
-    <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-label="Keranjang belanja">
+    <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keranjang belanja">
         <div class="cart-drawer-handle"></div>
         <div class="cart-drawer-header">
             <h3>🛒 Keranjang</h3>
@@ -841,7 +841,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
             }
         }
         const el = document.getElementById('cartFloat');
-        count > 0 ? el.classList.add('visible') : el.classList.remove('visible');
+        el.classList.toggle('visible', count > 0);
+        el.tabIndex = count > 0 ? 0 : -1;
+        el.setAttribute('aria-hidden', count > 0 ? 'false' : 'true');
         syncCategoryCartCounts(count);
     }
 
@@ -998,6 +1000,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         document.getElementById('cartOverlay')?.classList.add('show');
         const drawer = document.getElementById('cartDrawer');
         drawer?.classList.add('show');
+        drawer?.setAttribute('aria-hidden', 'false');
         document.getElementById('cartFloat')?.setAttribute('aria-expanded', 'true');
         if (document.body) document.body.style.overflow = 'hidden';
         const closeBtn = drawer && typeof drawer.querySelector === 'function' ? drawer.querySelector('.cart-close') : null;
@@ -1009,11 +1012,12 @@ $storeMetaDescription = implode(' · ', $metaParts);
         const wasOpen = Boolean(drawer && drawer.classList.contains('show'));
         document.getElementById('cartOverlay')?.classList.remove('show');
         drawer?.classList.remove('show');
+        drawer?.setAttribute('aria-hidden', 'true');
         const trigger = document.getElementById('cartFloat');
         trigger?.setAttribute('aria-expanded', 'false');
         if (document.body) document.body.style.overflow = '';
         clearCartHash();
-        if (wasOpen && trigger && typeof trigger.focus === 'function') trigger.focus();
+        if (wasOpen && trigger && trigger.tabIndex !== -1 && typeof trigger.focus === 'function') trigger.focus();
     }
 
     // Instant menu search, rasa filter, category filter, and sort
@@ -1398,6 +1402,8 @@ $storeMetaDescription = implode(' · ', $metaParts);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeCart();
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const drawer = document.getElementById('cartDrawer');
+            if (drawer && drawer.classList.contains('show')) return;
             const tag = e.target && e.target.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
             const searchEl = document.getElementById('searchMenuInput');

@@ -581,13 +581,18 @@ body {
     border-left: 1px solid var(--border);
     z-index: 201;
     overflow-y: auto;
-    transition: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    visibility: hidden;
+    pointer-events: none;
+    transition: right 0.28s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.28s;
     display: flex;
     flex-direction: column;
 }
 
 .filter-panel.show {
     right: 0;
+    visibility: visible;
+    pointer-events: auto;
+    transition: right 0.28s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0s;
 }
 
 .filter-header {
@@ -1303,7 +1308,9 @@ body {
     cursor: pointer;
     z-index: 200;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-    transition: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s linear 0.35s;
     min-width: 320px;
     max-width: 480px;
     width: calc(100% - 320px);
@@ -1311,6 +1318,9 @@ body {
 
 .cart-float.visible {
     transform: translateX(-50%) translateY(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s linear 0s;
 }
 
 .cart-float-left {
@@ -1375,7 +1385,9 @@ body {
     background: var(--sidebar);
     border-radius: 20px 20px 0 0;
     z-index: 301;
-    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    visibility: hidden;
+    pointer-events: none;
+    transition: bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.3s;
     max-height: 80vh;
     display: flex;
     flex-direction: column;
@@ -1383,6 +1395,9 @@ body {
 
 .cart-drawer.show {
     bottom: 0;
+    visibility: visible;
+    pointer-events: auto;
+    transition: bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0s;
 }
 
 .cart-drawer-handle {

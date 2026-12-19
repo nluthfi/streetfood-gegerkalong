@@ -2828,11 +2828,15 @@ for (const rel of [
         const cartFloatEl = makeElement({ id: 'cartFloat' });
         cartFloatEl.focus = () => { cartTriggerFocused = true; };
         const cartBody = { style: { overflow: '' } };
+        const cartDlgStorage = makeStorage({
+            streetfood_cart_toko_2: JSON.stringify({ 1: { nama: 'Seblak', harga: 15000, foto: '', qty: 1 } }),
+        });
+        const cartMenuItem = makeElement({ dataset: { id: '1', nama: 'Seblak', harga: '15000', foto: '', available: '1', katId: '1' } });
         const cartDlgCtx = {
             URLSearchParams,
             setTimeout,
             clearTimeout,
-            localStorage: makeStorage(),
+            localStorage: cartDlgStorage,
             window: {
                 location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
                 history: { replaceState() {} },
@@ -2849,9 +2853,11 @@ for (const rel of [
                     cartItems: makeElement(),
                     cartTotal: makeElement(),
                     cartTotalDrawer: makeElement(),
+                    menuFlatList: makeElement(),
+                    menuGroupedList: makeElement(),
                 }[id] || null),
                 querySelector: () => null,
-                querySelectorAll: () => [],
+                querySelectorAll: sel => (sel === '.menu-item' ? [cartMenuItem] : []),
                 addEventListener() {},
             },
         };

@@ -344,7 +344,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     <!-- FILTER PANEL -->
     <div class="overlay" id="overlay" onclick="closeFilter()"></div>
-    <div class="filter-panel" id="filterPanel" role="dialog" aria-modal="true" aria-label="Filter daftar toko">
+    <div class="filter-panel" id="filterPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Filter daftar toko">
         <div class="filter-header">
             <h3><i class="fas fa-sliders-h" style="margin-right:8px;color:var(--accent)" aria-hidden="true"></i>Filter</h3>
             <div class="filter-header-right">
@@ -580,22 +580,24 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     setInterval(updateAllStatus, 30000);
 
     // fungsi filter
+    const pendingPanel = { harga: 0, jam: '', halal: '' };
+
     function setHarga(btn, val) {
         document.querySelectorAll('#hargaChips .chip-opt').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.harga = val;
+        if (btn) btn.classList.add('active');
+        pendingPanel.harga = val;
     }
 
     function setJam(btn, val) {
         document.querySelectorAll('#jamChips .chip-opt').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.jam = val;
+        if (btn) btn.classList.add('active');
+        pendingPanel.jam = val;
     }
 
     function setHalal(btn, val) {
         document.querySelectorAll('#halalChips .chip-opt').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.halal = val;
+        if (btn) btn.classList.add('active');
+        pendingPanel.halal = val;
     }
 
     function toggleKategori(btn) {
@@ -768,6 +770,10 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         const rawSearch = document.getElementById('searchInput').value;
         state.search = rawSearch.trim().toLowerCase();
         state.sort = document.getElementById('sortSelect').value;
+
+        state.harga = pendingPanel.harga;
+        state.jam = pendingPanel.jam;
+        state.halal = pendingPanel.halal;
 
         // collect filter selections
         state.kategori = [...document.querySelectorAll('.cb-kategori.active')].map(b => b.dataset.val);
@@ -956,11 +962,31 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         if (syncUrl) syncStoreUrl();
     }
 
+    function syncFilterPanelToState() {
+        pendingPanel.harga = state.harga;
+        pendingPanel.jam = state.jam;
+        pendingPanel.halal = state.halal;
+        document.querySelectorAll('#hargaChips .chip-opt').forEach(b => {
+            b.classList.toggle('active', String((b.dataset && b.dataset.harga) ?? '') === String(state.harga));
+        });
+        document.querySelectorAll('#jamChips .chip-opt').forEach(b => {
+            b.classList.toggle('active', String((b.dataset && b.dataset.jam) ?? '') === state.jam);
+        });
+        document.querySelectorAll('#halalChips .chip-opt').forEach(b => {
+            b.classList.toggle('active', String((b.dataset && b.dataset.halal) ?? '') === state.halal);
+        });
+        document.querySelectorAll('.cb-kategori').forEach(b => b.classList.toggle('active', state.kategori.includes(b.dataset.val)));
+        document.querySelectorAll('.cb-mitra').forEach(cb => { cb.checked = state.mitra.includes(cb.value); });
+        document.querySelectorAll('.cb-bayar').forEach(b => b.classList.toggle('active', state.bayar.includes(b.dataset.val)));
+        document.querySelectorAll('.cb-rasa').forEach(b => b.classList.toggle('active', state.rasa.includes(b.dataset.val)));
+    }
+
     // buka/tutup panel filter
     function openFilter() {
         document.getElementById('overlay')?.classList.add('show');
         const panel = document.getElementById('filterPanel');
         panel?.classList.add('show');
+        panel?.setAttribute('aria-hidden', 'false');
         document.getElementById('btnFilter')?.setAttribute('aria-expanded', 'true');
         if (document.body) document.body.style.overflow = 'hidden';
         const closeBtn = panel && typeof panel.querySelector === 'function' ? panel.querySelector('.close-btn') : null;
@@ -972,6 +998,8 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         const wasOpen = Boolean(panel && panel.classList.contains('show'));
         document.getElementById('overlay')?.classList.remove('show');
         panel?.classList.remove('show');
+        panel?.setAttribute('aria-hidden', 'true');
+        syncFilterPanelToState();
         const btn = document.getElementById('btnFilter');
         btn?.setAttribute('aria-expanded', 'false');
         if (document.body) document.body.style.overflow = '';
@@ -984,6 +1012,9 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         state.harga = 0;
         state.jam = '';
         state.halal = '';
+        pendingPanel.harga = 0;
+        pendingPanel.jam = '';
+        pendingPanel.halal = '';
         state.kategori = [];
         state.mitra = [];
         state.bayar = [];
@@ -1055,6 +1086,8 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeFilter();
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const panel = document.getElementById('filterPanel');
+            if (panel && panel.classList.contains('show')) return;
             const tag = e.target && e.target.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
             const searchEl = document.getElementById('searchInput');
