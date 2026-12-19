@@ -4,7 +4,7 @@ require_admin(['admin']);
 verify_csrf();
 require '../../app/config/database.php';
 
-$action = post_text('action', 20);
+$action = trim((string) ($_POST['action'] ?? ''));
 
 $redirectUsers = static function (array $flash): never {
     $query = $flash;
@@ -20,7 +20,7 @@ $redirectUsers = static function (array $flash): never {
     if ($returnToko !== false && $returnToko !== null && $returnToko > 0) {
         $query['toko'] = $returnToko;
     }
-    $returnQ = post_text('return_q', 100, false);
+    $returnQ = mb_substr(trim((string) ($_POST['return_q'] ?? '')), 0, 100);
     if ($returnQ !== '') {
         $query['q'] = $returnQ;
     }
