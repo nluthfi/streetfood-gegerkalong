@@ -34,7 +34,7 @@ function app_url(string $path = ''): string
  */
 function asset_version(): string
 {
-    return '20261219a';
+    return '20261219b';
 }
 
 function e(mixed $value): string

@@ -136,8 +136,13 @@ include '../../app/views/layout/sidebar.php';
 
                     <div class="mb-3">
                         <label for="password" class="form-label">Password</label>
-                        <input type="password" id="password" name="password" class="form-control"
-                            minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>
+                        <div class="password-field-wrap">
+                            <input type="password" id="password" name="password" class="form-control"
+                                minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>
+                            <button type="button" class="password-toggle-btn" data-toggle-password="password" aria-label="Tampilkan password" aria-pressed="false">
+                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -347,8 +352,13 @@ include '../../app/views/layout/sidebar.php';
                     <input type="hidden" name="id_user" value="<?= $uid ?>">
                     <?php $renderUserReturnFields(); ?>
                     <label for="new_password_<?= $uid ?>" class="form-label">Password Baru</label>
-                    <input type="password" id="new_password_<?= $uid ?>" name="new_password" class="form-control"
-                        minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>
+                    <div class="password-field-wrap">
+                        <input type="password" id="new_password_<?= $uid ?>" name="new_password" class="form-control"
+                            minlength="8" maxlength="72" placeholder="Minimal 8 karakter" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="new_password_<?= $uid ?>" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
                 <div class="modal-footer border-0">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>

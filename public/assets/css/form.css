@@ -998,6 +998,34 @@ footer {
     font-weight: 700;
 }
 
+.password-field-wrap {
+    position: relative;
+}
+
+.password-field-wrap .form-control {
+    padding-right: 46px;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 6px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 4;
+    transition: color 0.18s ease;
+}
+
+.password-toggle-btn:hover,
+.password-toggle-btn:focus-visible {
+    color: var(--accent);
+}
+
 @media (max-width: 768px) {
     .table-scroll .custom-table {
         min-width: 620px;

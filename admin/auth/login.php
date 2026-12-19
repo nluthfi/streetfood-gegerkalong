@@ -25,7 +25,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
     <link rel="icon" type="image/svg+xml" href="<?= app_url('public/favicon.svg') ?>">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="<?= app_url('public/assets/auth/login.css?v=20260909') ?>">
+    <link rel="stylesheet" href="<?= app_url('public/assets/auth/login.css?v=' . asset_version()) ?>">
 </head>
 <body>
 
@@ -53,7 +53,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                     <label for="username" class="form-label text-light-gray small fw-medium mb-2">Username</label>
                     <div class="input-group-kustom">
                         <i class="bi bi-person-fill input-icon"></i>
-                        <input type="text" class="form-control-kustom" id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." required>
+                        <input type="text" class="form-control-kustom" id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." autofocus required>
                     </div>
                 </div>
 
@@ -61,7 +61,10 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                     <label for="password" class="form-label text-light-gray small fw-medium mb-2">Password</label>
                     <div class="input-group-kustom">
                         <i class="bi bi-lock-fill input-icon"></i>
-                        <input type="password" class="form-control-kustom" id="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi..." required>
+                        <input type="password" class="form-control-kustom has-toggle" id="password" name="password" autocomplete="current-password" placeholder="Masukkan kata sandi..." required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
                     </div>
                 </div>
                 <button type="submit" class="btn-accent-kustom w-100 fw-bold py-3 mb-2">Masuk</button>
@@ -77,5 +80,19 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.dataset.togglePassword);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+    });
+    </script>
 </body>
 </html>

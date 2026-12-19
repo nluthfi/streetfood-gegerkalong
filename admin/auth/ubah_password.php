@@ -34,21 +34,36 @@ $errorMessages = [
 
                 <div class="mb-3">
                     <label for="current_password" class="form-label">Password Saat Ini</label>
-                    <input type="password" id="current_password" name="current_password" class="form-control"
-                        autocomplete="current-password" autofocus required>
+                    <div class="password-field-wrap">
+                        <input type="password" id="current_password" name="current_password" class="form-control"
+                            autocomplete="current-password" autofocus required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="current_password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="mb-3">
                     <label for="new_password" class="form-label">Password Baru</label>
-                    <input type="password" id="new_password" name="new_password" class="form-control"
-                        autocomplete="new-password" minlength="8" maxlength="72" required>
+                    <div class="password-field-wrap">
+                        <input type="password" id="new_password" name="new_password" class="form-control"
+                            autocomplete="new-password" minlength="8" maxlength="72" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="new_password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <div class="form-text">Minimal 8 karakter (maksimal 72 byte).</div>
                 </div>
 
                 <div class="mb-3">
                     <label for="confirm_password" class="form-label">Konfirmasi Password Baru</label>
-                    <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                        autocomplete="new-password" minlength="8" maxlength="72" required>
+                    <div class="password-field-wrap">
+                        <input type="password" id="confirm_password" name="confirm_password" class="form-control"
+                            autocomplete="new-password" minlength="8" maxlength="72" required>
+                        <button type="button" class="password-toggle-btn" data-toggle-password="confirm_password" aria-label="Tampilkan password" aria-pressed="false">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="form-action">
