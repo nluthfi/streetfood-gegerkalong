@@ -450,6 +450,17 @@ try {
             && (int) $detailsMap[$orderId][0]['jumlah'] === $qty,
         'fetch_order_details_map deduplicates IDs and fetches ordered item details'
     );
+
+    // 12. Verify bulk_status FOR UPDATE token lock pattern executes cleanly in transaction
+    $bulkLockStmt = $db->prepare(
+        "SELECT id_pesanan FROM pesanan WHERE id_pesanan IN (?) AND status = 'diproses' AND id_mitra IS NOT NULL AND (delivery_token IS NULL OR delivery_token = '') FOR UPDATE"
+    );
+    $bulkLockStmt->bind_param('i', $orderId);
+    $bulkLockStmt->execute();
+    db_check_true(
+        is_array($bulkLockStmt->get_result()->fetch_all(MYSQLI_ASSOC)),
+        'bulk_status FOR UPDATE token lookup executes cleanly inside transaction'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

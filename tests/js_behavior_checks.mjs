@@ -2627,6 +2627,117 @@ for (const rel of [
         assert.equal(kurirSess.getItem('streetfood_courier_autorefresh_paused'), null);
         assert.equal(kurirBtn.textContent, 'Jeda');
     }
+
+    // index.php: toggleRasaPanel does not prematurely activate topbar rasa chip before applyFilters
+    {
+        const panelRasaBtn = makeElement({ classes: ['chip-opt', 'cb-rasa'], dataset: { val: 'pedas' } });
+        const topbarRasaChip = makeElement({ id: 'chip-rasa-pedas', classes: ['fchip'], dataset: { rasaChip: 'pedas' } });
+        const chipAllEl = makeElement({ id: 'chip-all', classes: ['fchip', 'active'] });
+        const rasaIds = {
+            searchInput: makeElement({ id: 'searchInput', value: '' }),
+            searchClear: makeElement({ id: 'searchClear' }),
+            sortSelect: makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] }),
+            storesGrid: makeElement({ id: 'storesGrid' }),
+            countVisible: makeElement({ id: 'countVisible' }),
+            emptyState: makeElement({ id: 'emptyState' }),
+            filterDot: makeElement({ id: 'filterDot' }),
+            btnFilter: makeElement({ id: 'btnFilter' }),
+            statBuka: makeElement({ id: 'statBuka' }),
+            favCountBadge: makeElement({ id: 'favCountBadge' }),
+            'chip-all': chipAllEl,
+            'chip-rasa-pedas': topbarRasaChip,
+        };
+        const rasaCtx = {
+            Intl,
+            Date,
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 0,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                getElementById: id => rasaIds[id] || null,
+                querySelector: () => null,
+                querySelectorAll(sel) {
+                    if (sel === '.cb-rasa') return [panelRasaBtn];
+                    if (sel === '.cb-rasa.active') return panelRasaBtn.classList.contains('active') ? [panelRasaBtn] : [];
+                    if (sel === '.fchip[data-rasa-chip]') return [topbarRasaChip];
+                    return [];
+                },
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], rasaCtx);
+        rasaCtx.toggleRasaPanel(panelRasaBtn);
+        assert.equal(panelRasaBtn.classList.contains('active'), true);
+        assert.equal(topbarRasaChip.classList.contains('active'), false);
+        assert.equal(chipAllEl.classList.contains('active'), true);
+        rasaCtx.applyFilters(false);
+        assert.equal(topbarRasaChip.classList.contains('active'), true);
+        assert.equal(chipAllEl.classList.contains('active'), false);
+    }
+
+    // page_menu.php: searchMenuClear toggles even when store has zero menu items
+    {
+        const emptySearchInput = makeElement({ id: 'searchMenuInput', value: '' });
+        const emptySearchClear = makeElement({ id: 'searchMenuClear' });
+        const emptyPmCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' },
+                history: { replaceState() {} },
+                addEventListener() {},
+            },
+            document: {
+                getElementById: id => ({
+                    searchMenuInput: emptySearchInput,
+                    searchMenuClear: emptySearchClear,
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartFloat: makeElement(),
+                    cartItemsList: makeElement(),
+                }[id] || null),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener() {},
+            },
+        };
+        const pmSrc = extractScripts('public/page_menu.php')[0]
+            .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+            .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+            .replace(/search: [^\n]*/, 'search: "",')
+            .replace(/rasa: [^\n]*/, 'rasa: "",')
+            .replace(/kat: [^\n]*/, 'kat: 0,')
+            .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+            .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+            .replace(/sort: [^\n]*/, 'sort: "",');
+        vm.runInNewContext(pmSrc, emptyPmCtx);
+        emptySearchInput.value = 'bakso';
+        emptySearchInput.dispatchEvent('input');
+        assert.equal(emptySearchClear.classList.contains('show'), true);
+        emptySearchClear.dispatchEvent('click');
+        assert.equal(emptySearchClear.classList.contains('show'), false);
+    }
+
+    // CSS & layout assertions: review-trend-delta styled, duplicate .topbar removed, header form.css uses asset_version()
+    {
+        const cssText = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+        assert.match(cssText, /\.review-trend-delta\s*\{/);
+        assert.match(cssText, /\.review-trend-delta\.is-up\s*\{/);
+        assert.match(cssText, /\.review-trend-delta\.is-down\s*\{/);
+        assert.equal((cssText.match(/^\.topbar\s*\{/gm) || []).length, 1);
+        assert.equal((cssText.match(/^\.status-buka\s*\{/gm) || []).length, 1);
+        const headerPhp = fs.readFileSync(path.join(rootDir, 'app/views/layout/header.php'), 'utf8');
+        assert.match(headerPhp, /form\.css\?v='\s*\.\s*asset_version\(\)/);
+        const bulkStatusPhp = fs.readFileSync(path.join(rootDir, 'admin/pesanan/bulk_status.php'), 'utf8');
+        assert.match(bulkStatusPhp, /FOR UPDATE/);
+    }
 }
 
 console.log('All JS behavior checks passed.');

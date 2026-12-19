@@ -2627,6 +2627,26 @@ try {
         'admin notfound redirects preserve return filters across order, menu, and toko actions and dashboard renders notfound alert'
     );
 
+    // proses_user.php handles empty/unknown action and oversized return_q safely without HTTP 500; admin header uses asset_version() for form.css
+    $emptyUserAction = http_request(
+        $baseUrl . '/admin/auth/proses_user.php',
+        [
+            'csrf_token' => extract_csrf($pesananQuickCheck['body'], 'pesanan'),
+            'action' => '',
+            'return_role' => 'toko',
+            'return_q' => str_repeat('x', 130),
+        ],
+        $adminJar
+    );
+    e2e_true(
+        $emptyUserAction['status'] === 302
+            && str_contains($emptyUserAction['location'], 'users.php?')
+            && str_contains($emptyUserAction['location'], 'error=notfound')
+            && str_contains($emptyUserAction['location'], 'role=toko')
+            && str_contains($dashNotFound['body'], 'form.css?v=' . asset_version()),
+        'proses_user handles empty action and long return_q safely, and admin layout links form.css with asset_version()'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
