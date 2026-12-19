@@ -373,7 +373,7 @@ include '../../app/views/layout/sidebar.php';
 <script>
 (() => {
     const bindRoleStoreToggle = (roleSelect, storeGroup, storeSelect) => {
-        if (!roleSelect || !storeGroup || !storeSelect) return;
+        if (!roleSelect || !storeGroup || !storeSelect) return null;
         const sync = () => {
             const isToko = roleSelect.value === 'toko';
             storeGroup.style.display = isToko ? '' : 'none';
@@ -382,6 +382,7 @@ include '../../app/views/layout/sidebar.php';
         };
         roleSelect.addEventListener('change', sync);
         sync();
+        return sync;
     };
 
     bindRoleStoreToggle(
@@ -391,12 +392,37 @@ include '../../app/views/layout/sidebar.php';
     );
 
     if (typeof document.querySelectorAll === 'function') {
+        const accessSyncByForm = new Map();
         document.querySelectorAll('[data-access-form]').forEach((form) => {
-            bindRoleStoreToggle(
+            const syncFn = bindRoleStoreToggle(
                 form.querySelector('[data-access-role]'),
                 form.querySelector('[data-access-store-group]'),
                 form.querySelector('[data-access-store]')
             );
+            if (syncFn) accessSyncByForm.set(form, syncFn);
+        });
+
+        document.querySelectorAll('.modal').forEach((modal) => {
+            modal.addEventListener('hidden.bs.modal', () => {
+                const form = typeof modal.querySelector === 'function' ? modal.querySelector('form') : null;
+                if (form) {
+                    if (typeof form.reset === 'function') form.reset();
+                    const syncFn = accessSyncByForm.get(form);
+                    if (syncFn) syncFn();
+                }
+                if (typeof modal.querySelectorAll === 'function') {
+                    modal.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+                        const input = btn.dataset && btn.dataset.togglePassword
+                            ? document.getElementById(btn.dataset.togglePassword)
+                            : null;
+                        if (input) input.type = 'password';
+                        btn.setAttribute('aria-pressed', 'false');
+                        btn.setAttribute('aria-label', 'Tampilkan password');
+                        const icon = typeof btn.querySelector === 'function' ? btn.querySelector('i') : null;
+                        if (icon) icon.className = 'fa-regular fa-eye';
+                    });
+                }
+            });
         });
     }
 })();
