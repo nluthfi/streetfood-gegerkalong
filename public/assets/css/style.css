@@ -3347,6 +3347,59 @@ body {
         border-color: #d1d5db !important;
         background: transparent !important;
     }
+
+    .status-badge-baru,
+    .order-status-baru {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+        border-color: #d97706 !important;
+    }
+
+    .status-badge-diproses,
+    .order-status-diproses {
+        background: #dbeafe !important;
+        color: #1e40af !important;
+        border-color: #3b82f6 !important;
+    }
+
+    .status-badge-selesai,
+    .order-status-selesai {
+        background: #dcfce7 !important;
+        color: #166534 !important;
+        border-color: #22c55e !important;
+    }
+
+    .status-badge-dibatalkan,
+    .order-status-dibatalkan {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+        border-color: #ef4444 !important;
+    }
+
+    .track-stepper {
+        background: #f8fafc !important;
+        border-color: #d1d5db !important;
+    }
+
+    .track-step {
+        color: #4b5563 !important;
+    }
+
+    .track-step.is-done {
+        color: #111827 !important;
+    }
+
+    .track-step-dot {
+        background: #ffffff !important;
+        border-color: #9ca3af !important;
+        color: #4b5563 !important;
+    }
+
+    .track-step.is-done .track-step-dot {
+        background: #fef3c7 !important;
+        border-color: #b45309 !important;
+        color: #92400e !important;
+    }
 }
 
 .btn-reorder {
