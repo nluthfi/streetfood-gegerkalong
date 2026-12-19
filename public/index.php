@@ -603,7 +603,6 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
 
     function toggleRasaPanel(btn) {
         btn.classList.toggle('active');
-        syncRasaChipsBar();
     }
 
     function toggleRasaChip(val) {
@@ -770,6 +769,7 @@ $all_rasa_keys = fetch_rasa_keys($koneksi);
         state.bayar = [...document.querySelectorAll('.cb-bayar.active')].map(b => b.dataset.val);
         state.mitra = [...document.querySelectorAll('.cb-mitra:checked')].map(b => b.value);
         state.rasa = [...document.querySelectorAll('.cb-rasa.active')].map(b => b.dataset.val);
+        syncRasaChipsBar();
 
         const cards = [...allCards()];
         let visible = [];
