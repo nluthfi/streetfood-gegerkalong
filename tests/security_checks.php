@@ -325,9 +325,9 @@ render_admin_pagination(2, 3, static fn(int $p): string => "pesanan.php?page={$p
 $multiPageNav = ob_get_clean();
 check_true(
     str_contains($multiPageNav, 'aria-label="Navigasi uji"')
-        && str_contains($multiPageNav, '<li class="page-item active"><a class="page-link" href="pesanan.php?page=2&amp;q=a&amp;b">2</a></li>')
-        && str_contains($multiPageNav, 'pesanan.php?page=3&amp;q=a&amp;b'),
-    'render_admin_pagination renders escaped links and marks active page'
+        && str_contains($multiPageNav, '<li class="page-item active"><a class="page-link" href="pesanan.php?page=2&amp;q=a&amp;b" aria-current="page">2</a></li>')
+        && str_contains($multiPageNav, '<li class="page-item"><a class="page-link" href="pesanan.php?page=3&amp;q=a&amp;b">3</a></li>'),
+    'render_admin_pagination renders escaped links and marks active page with aria-current'
 );
 
 check_true(csv_safe_cell("=SUM(A1)\n+1") === "'=SUM(A1) +1", 'csv_safe_cell neutralizes formula prefixes and newlines');
@@ -517,6 +517,16 @@ check_true(
 check_true(
     preg_match('/^[A-Za-z0-9._-]+$/', asset_version()) === 1,
     'asset_version returns a valid cache-busting token'
+);
+
+check_true(
+    public_order_status_badge('baru') === 'status-badge-baru'
+        && public_order_status_badge('diproses') === 'status-badge-diproses'
+        && public_order_status_badge('dikirim') === 'status-badge-diproses'
+        && public_order_status_badge('selesai') === 'status-badge-selesai'
+        && public_order_status_badge('dibatalkan') === 'status-badge-dibatalkan'
+        && public_order_status_badge('unknown') === 'status-badge-baru',
+    'public_order_status_badge maps all public order statuses and falls back safely'
 );
 
 echo "All security and validation checks passed.\n";

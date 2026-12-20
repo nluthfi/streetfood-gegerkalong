@@ -56,6 +56,7 @@ function makeElement(opts = {}) {
         parentElement: opts.parentElement || null,
         setAttribute(k, v) { attributes[k] = String(v); },
         getAttribute(k) { return attributes[k] ?? null; },
+        removeAttribute(k) { delete attributes[k]; },
         appendChild(child) {
             const idx = children.indexOf(child);
             if (idx !== -1) children.splice(idx, 1);
@@ -3110,6 +3111,211 @@ for (const rel of [
         assert.equal(pwInput.type, 'password');
         assert.equal(pwBtn.getAttribute('aria-pressed'), 'false');
         assert.equal(pwIcon.className, 'fa-regular fa-eye');
+    }
+
+    // cek_pesanan.php: self-cancel form focuses reason on open, resets input/chips & restores focus on dismiss/Escape
+    {
+        const toggleCancelBtn = makeElement({ id: 'toggleSelfCancelBtn' });
+        const closeCancelBtn = makeElement({ id: 'closeSelfCancelBtn' });
+        const selfCancelForm = makeElement({ id: 'selfCancelForm', hidden: true });
+        const reasonInput = makeElement({ id: 'selfCancelReason', value: '' });
+        const chip1 = makeElement({ classes: ['cancel-reason-chip'], dataset: { reason: 'Salah pilih menu' } });
+        let focusedTarget = null;
+        toggleCancelBtn.focus = () => { focusedTarget = 'toggle'; };
+        reasonInput.focus = () => { focusedTarget = 'reason'; };
+        const docListeners = {};
+        const cekSrc = extractScripts('public/cek_pesanan.php')[0]
+            .replace(/const verifiedOrder = [\s\S]*?;/, 'const verifiedOrder = null;');
+        vm.runInNewContext(cekSrc, {
+            localStorage: makeStorage(),
+            sessionStorage: makeStorage(),
+            setTimeout,
+            clearTimeout,
+            window: { location: { href: '' }, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    toggleSelfCancelBtn: toggleCancelBtn,
+                    closeSelfCancelBtn: closeCancelBtn,
+                    selfCancelForm,
+                    selfCancelReason: reasonInput,
+                }[id] || null),
+                querySelectorAll: sel => (sel === '.cancel-reason-chip[data-reason]' ? [chip1] : []),
+                addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
+            },
+        });
+        toggleCancelBtn.dispatchEvent('click');
+        assert.equal(selfCancelForm.hidden, false);
+        assert.equal(focusedTarget, 'reason');
+        chip1.dispatchEvent('click');
+        assert.equal(reasonInput.value, 'Salah pilih menu');
+        assert.equal(chip1.classList.contains('is-selected'), true);
+        assert.equal(chip1.getAttribute('aria-pressed'), 'true');
+        closeCancelBtn.dispatchEvent('click');
+        assert.equal(selfCancelForm.hidden, true);
+        assert.equal(reasonInput.value, '');
+        assert.equal(chip1.classList.contains('is-selected'), false);
+        assert.equal(chip1.getAttribute('aria-pressed'), 'false');
+        assert.equal(focusedTarget, 'toggle');
+        toggleCancelBtn.dispatchEvent('click');
+        reasonInput.value = 'Ubah jadwal';
+        docListeners.keydown.forEach(fn => fn({ key: 'Escape' }));
+        assert.equal(selfCancelForm.hidden, true);
+        assert.equal(reasonInput.value, '');
+        assert.equal(focusedTarget, 'toggle');
+    }
+
+    // index.php & page_menu.php: filter chips sync aria-pressed, category nav syncs aria-current, and whitespace-only forms stay unlocked
+    {
+        const chipAll = makeElement({ id: 'chip-all', classes: ['fchip', 'active'] });
+        const chipBuka = makeElement({ id: 'chip-buka', classes: ['fchip'] });
+        const harga0 = makeElement({ classes: ['chip-opt', 'active'], dataset: { harga: '0' } });
+        const harga5k = makeElement({ classes: ['chip-opt'], dataset: { harga: '5000' } });
+        const ids = {
+            'chip-all': chipAll,
+            'chip-buka': chipBuka,
+            searchInput: makeElement({ value: '' }),
+            sortSelect: makeElement({ value: '' }),
+            storesGrid: makeElement(),
+            countVisible: makeElement(),
+            emptyState: makeElement(),
+            statBuka: makeElement(),
+        };
+        const idxCtx = {
+            URLSearchParams,
+            Intl,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 1,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                getElementById: id => ids[id] || null,
+                querySelectorAll(sel) {
+                    if (sel === '.fchip, .chip-opt') return [chipAll, chipBuka, harga0, harga5k];
+                    if (sel === '#hargaChips .chip-opt') return [harga0, harga5k];
+                    return [];
+                },
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], idxCtx);
+        assert.equal(chipAll.getAttribute('aria-pressed'), 'true');
+        assert.equal(chipBuka.getAttribute('aria-pressed'), 'false');
+        idxCtx.toggleChip('buka');
+        assert.equal(chipAll.getAttribute('aria-pressed'), 'false');
+        assert.equal(chipBuka.getAttribute('aria-pressed'), 'true');
+        idxCtx.setHarga(harga5k, 5000);
+        assert.equal(harga5k.getAttribute('aria-pressed'), 'true');
+        assert.equal(harga0.getAttribute('aria-pressed'), 'false');
+
+        const kat0 = makeElement({ classes: ['kat-nav-item', 'active'], dataset: { kat: '0' }, querySelector: () => makeElement() });
+        const kat1 = makeElement({ classes: ['kat-nav-item'], dataset: { kat: '1' }, querySelector: () => makeElement() });
+        const rasaAll = makeElement({ classes: ['rasa-chip', 'active'], dataset: { rasa: '' } });
+        const chipTersedia = makeElement({ id: 'chipTersedia', classes: ['rasa-chip'] });
+        const menuItem1 = makeElement({
+            classes: ['menu-item'],
+            dataset: { id: '1', nama: 'Mie', title: 'mie', search: 'mie', rasa: '', katId: '1', harga: '10000', available: '1', order: '0' },
+        });
+        const reviewForm = makeElement({ id: 'reviewForm' });
+        const reviewSubmitBtn = makeElement({ id: 'reviewSubmitBtn', textContent: 'Kirim Ulasan' });
+        const reviewName = makeElement({ id: 'nama_pengulas', value: '   ' });
+        const reviewComment = makeElement({ id: 'komentar', value: 'Enak' });
+        let reviewValidity = '';
+        let reviewReportCalled = false;
+        reviewName.setCustomValidity = msg => { reviewValidity = msg; };
+        reviewComment.setCustomValidity = () => {};
+        reviewForm.reportValidity = () => { reviewReportCalled = true; };
+        const pmSrc2 = extractScripts('public/page_menu.php')[0]
+            .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
+            .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+            .replace(/search: [^\n]*/, 'search: "",')
+            .replace(/rasa: [^\n]*/, 'rasa: "",')
+            .replace(/kat: [^\n]*/, 'kat: 0,')
+            .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+            .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+            .replace(/sort: [^\n]*/, 'sort: "",');
+        const pmCtx2 = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: { location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=2', hash: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    katNav: makeElement(),
+                    menuFlatList: makeElement(),
+                    menuGroupedList: makeElement(),
+                    emptyMenu: makeElement(),
+                    visibleMenuCount: makeElement(),
+                    chipTersedia,
+                    cartFloat: makeElement(),
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    reviewForm,
+                    reviewSubmitBtn,
+                    nama_pengulas: reviewName,
+                    komentar: reviewComment,
+                    'kat-list-1': makeElement(),
+                }[id] || null),
+                querySelector: sel => (sel === '.menu-item[data-id="1"]' ? menuItem1 : null),
+                querySelectorAll(sel) {
+                    if (sel === '.menu-item') return [menuItem1];
+                    if (sel === '.kat-nav-item') return [kat0, kat1];
+                    if (sel === '.rasa-chip' || sel === '.rasa-chip[data-rasa]') return [rasaAll, chipTersedia];
+                    return [];
+                },
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(pmSrc2, pmCtx2);
+        assert.equal(kat0.getAttribute('aria-current'), 'true');
+        assert.equal(kat1.getAttribute('aria-current'), null);
+        assert.equal(rasaAll.getAttribute('aria-pressed'), 'true');
+        assert.equal(chipTersedia.getAttribute('aria-pressed'), 'false');
+        pmCtx2.selectKategori(1);
+        assert.equal(kat0.getAttribute('aria-current'), null);
+        assert.equal(kat1.getAttribute('aria-current'), 'true');
+        pmCtx2.toggleTersedia();
+        assert.equal(chipTersedia.getAttribute('aria-pressed'), 'true');
+        let reviewPrevented = false;
+        reviewForm.dispatchEvent('submit', { preventDefault() { reviewPrevented = true; } });
+        assert.equal(reviewPrevented, true);
+        assert.equal(reviewReportCalled, true);
+        assert.equal(reviewSubmitBtn.disabled, false);
+        assert.notEqual(reviewValidity, '');
+
+        const coForm = makeElement({ id: 'checkoutForm' });
+        const coBtn = makeElement({ id: 'checkoutSubmitBtn', textContent: 'Buat Pesanan' });
+        const coName = makeElement({ id: 'nama', value: '   ' });
+        const coTel = makeElement({ id: 'telepon', value: '08123456789' });
+        let coNameValidity = '';
+        let coReportCalled = false;
+        coName.setCustomValidity = msg => { coNameValidity = msg; };
+        coTel.setCustomValidity = () => {};
+        coForm.reportValidity = () => { coReportCalled = true; };
+        vm.runInNewContext(extractScripts('public/checkout.php')[0], {
+            localStorage: makeStorage(),
+            window: { addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    id_mitra: makeElement({ value: '' }),
+                    deliveryAddressGroup: makeElement(),
+                    alamat_pengiriman: makeElement(),
+                    checkoutForm: coForm,
+                    checkoutSubmitBtn: coBtn,
+                    nama: coName,
+                    telepon: coTel,
+                }[id] || null),
+            },
+        });
+        let coPrevented = false;
+        coForm.dispatchEvent('submit', { preventDefault() { coPrevented = true; } });
+        assert.equal(coPrevented, true);
+        assert.equal(coReportCalled, true);
+        assert.equal(coBtn.disabled, false);
+        assert.notEqual(coNameValidity, '');
     }
 }
 

@@ -2683,6 +2683,28 @@ try {
         'storefront emits SEO/OG meta tags, main landmarks, & dialog ARIA attributes, transactional/auth pages emit noindex & password toggles, and pesanan uses single-source courier WA dispatch'
     );
 
+    // Admin noindex meta, active status-tab aria-current, and focus-visible CSS rules
+    $adminOrdersView = http_request($baseUrl . '/admin/pesanan/pesanan.php?status=baru', null, $adminJar);
+    $adminMenuView = http_request($baseUrl . '/admin/menu/menu.php?status=tersedia', null, $adminJar);
+    $adminTokoView = http_request($baseUrl . '/admin/toko/toko.php?status=aktif', null, $adminJar);
+    $adminReviewView = http_request($baseUrl . '/admin/ulasan/ulasan.php?rating=high', null, $adminJar);
+    $styleCssRes = http_request($baseUrl . '/public/assets/css/style.css?v=' . asset_version(), null, $customerJar);
+    e2e_true(
+        str_contains($dashNotFound['body'], '<meta name="robots" content="noindex,nofollow">')
+            && $adminOrdersView['status'] === 200
+            && str_contains($adminOrdersView['body'], 'class="status-tab active" aria-current="page"')
+            && $adminMenuView['status'] === 200
+            && str_contains($adminMenuView['body'], 'class="status-tab active" aria-current="page"')
+            && $adminTokoView['status'] === 200
+            && str_contains($adminTokoView['body'], 'class="status-tab active" aria-current="page"')
+            && $adminReviewView['status'] === 200
+            && str_contains($adminReviewView['body'], 'class="status-tab active" aria-current="page"')
+            && $styleCssRes['status'] === 200
+            && str_contains($styleCssRes['body'], '.store-card-link:focus-visible')
+            && str_contains($homeSeoRes['body'], 'style.css?v=' . asset_version()),
+        'admin pages emit noindex & aria-current on active status tabs, and storefront CSS includes focus-visible rings'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");
