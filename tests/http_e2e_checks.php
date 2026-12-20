@@ -2334,9 +2334,9 @@ try {
     e2e_true(
         $storeWithReviewPage['status'] === 200
             && str_contains($storeWithReviewPage['body'], 'id="btnReviewQuickReset"')
-            && str_contains($storeWithReviewPage['body'], 'pattern="\s*#?\d*\s*"')
+            && str_contains($storeWithReviewPage['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
             && $publicHomePage['status'] === 200
-            && str_contains($publicHomePage['body'], 'pattern="\s*#?\d*\s*"'),
+            && str_contains($publicHomePage['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"'),
         'page_menu.php renders quick review filter reset button and public topbars validate quick-order input pattern'
     );
 
@@ -2409,7 +2409,7 @@ try {
     e2e_true(
         $cekHintRes['status'] === 200
             && str_contains($cekHintRes['body'], 'id="recentOrdersHint"')
-            && str_contains($cekHintRes['body'], 'pattern="\s*#?\d+\s*"')
+            && str_contains($cekHintRes['body'], 'pattern="\s*#?[1-9]\d*\s*"')
             && str_contains($cekHintRes['body'], 'receipt.js?v=' . asset_version())
             && str_contains($cekHintRes['body'], 'style.css?v=' . asset_version()),
         'public/cek_pesanan.php renders #recentOrdersHint, numeric order ID pattern, and synced asset versions'
@@ -2702,14 +2702,21 @@ try {
             && str_contains($adminReviewView['body'], 'class="status-tab active" aria-current="page"')
             && $styleCssRes['status'] === 200
             && str_contains($styleCssRes['body'], '.store-card-link:focus-visible')
+            && str_contains($styleCssRes['body'], '.cart-close:focus-visible')
+            && str_contains($styleCssRes['body'], '.btn-checkout:focus-visible')
             && str_contains($homeSeoRes['body'], 'style.css?v=' . asset_version())
+            && str_contains($homeSeoRes['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
             && str_contains($homeSeoRes['body'], 'id="filterPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Filter daftar toko" inert')
+            && str_contains($storeSeoRes['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
             && str_contains($storeSeoRes['body'], 'id="cartDrawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keranjang belanja" inert')
             && str_contains($storeSeoRes['body'], 'aria-label="Tambah ')
+            && str_contains($trackViewRes['body'], 'pattern="\s*#?[1-9]\d*\s*"')
+            && str_contains($adminOrdersView['body'], 'id="toggleOrdersRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false"')
+            && str_contains($adminMenuView['body'], 'data-available=')
             && str_contains($loginViewRes['body'], 'id="loginSubmitBtn"')
             && $loginCssRes['status'] === 200
             && str_contains($loginCssRes['body'], '.btn-accent-kustom:focus-visible'),
-        'admin pages emit noindex & aria-current on active status tabs, storefront emits inert dialogs & item ARIA labels, and auth/storefront CSS include focus-visible rings'
+        'admin pages emit noindex, aria-current, & bulk availability metadata, storefront emits inert dialogs, non-zero order patterns, & item ARIA labels, and auth/storefront CSS include focus-visible rings'
     );
 
     echo "All HTTP E2E checks passed.\n";

@@ -102,11 +102,14 @@ for (const rel of [
     'public/order_success.php',
     'public/cek_pesanan.php',
     'public/kurir.php',
+    'admin/dashboard.php',
     'admin/menu/menu.php',
     'admin/pesanan/pesanan.php',
     'admin/auth/login.php',
+    'admin/auth/ubah_password.php',
     'admin/auth/users.php',
     'app/views/layout/footer.php',
+    'app/views/layout/media.php',
 ]) {
     const blocks = extractScripts(rel);
     assert.ok(blocks.length > 0, `expected inline script in ${rel}`);
@@ -3610,6 +3613,218 @@ for (const rel of [
         toggleChip.dispatchEvent('click');
         assert.equal(toggleReasonInput.value, '');
         assert.equal(toggleChip.getAttribute('aria-pressed'), 'false');
+
+        // page_menu.php: cart drawer focus restoration on renderCartDrawer/clearCart & empty-state focus fallback
+        let closeFocusCount = 0;
+        let plusFocusCount = 0;
+        let menuSearchFocusCount = 0;
+        let reviewFilterFocusCount = 0;
+        const drawerCloseEl = makeElement({ classes: ['cart-close'] });
+        drawerCloseEl.focus = () => { closeFocusCount += 1; };
+        const newPlusBtnEl = makeElement({ classes: ['btn-qty', 'btn-qty-plus'] });
+        newPlusBtnEl.focus = () => { plusFocusCount += 1; };
+        const cartDrawerFocusEl = makeElement({ id: 'cartDrawer', classes: ['cart-drawer', 'show'] });
+        cartDrawerFocusEl.querySelector = sel => (sel === '.cart-close' ? drawerCloseEl : null);
+        const activeQtyPlusBtn = makeElement({ classes: ['btn-qty', 'btn-qty-plus'] });
+        activeQtyPlusBtn.closest = sel => (sel === '.cart-item[data-cart-id]' ? { dataset: { cartId: '77' } } : null);
+        const drawerListFocusEl = makeElement({ id: 'cartItemsList' });
+        drawerListFocusEl.querySelector = sel => (sel.includes('data-cart-id="77"') ? newPlusBtnEl : null);
+        const cartClearFocusBtn = makeElement({ id: 'cartClearBtn' });
+        cartClearFocusBtn.closest = sel => (sel === '#cartDrawer' ? cartDrawerFocusEl : null);
+        const menuSearchInputEl = makeElement({ id: 'searchMenuInput', value: 'x' });
+        menuSearchInputEl.focus = () => { menuSearchFocusCount += 1; };
+        const emptyMenuResetBtn = makeElement({ classes: ['btn-reset-inline'] });
+        emptyMenuResetBtn.closest = sel => (sel === '#emptyMenu' ? {} : null);
+        const reviewRatingFilterEl = makeElement({ id: 'reviewRatingFilter', value: '5' });
+        reviewRatingFilterEl.focus = () => { reviewFilterFocusCount += 1; };
+        const emptyReviewResetBtn = makeElement({ classes: ['btn-reset-inline'] });
+        emptyReviewResetBtn.closest = sel => (sel === '#emptyFilteredReviews' ? {} : null);
+        const focusDoc = {
+            body: { style: {} },
+            activeElement: activeQtyPlusBtn,
+            getElementById: id => ({
+                cartDrawer: cartDrawerFocusEl,
+                cartItemsList: drawerListFocusEl,
+                cartClearBtn: cartClearFocusBtn,
+                cartCount: makeElement(),
+                cartItems: makeElement(),
+                cartTotal: makeElement(),
+                cartTotalDrawer: makeElement(),
+                cartFloat: makeElement(),
+                checkoutButton: makeElement(),
+                searchMenuInput: menuSearchInputEl,
+                reviewRatingFilter: reviewRatingFilterEl,
+                reviewSortSelect: makeElement({ value: 'newest' }),
+                menuFlatList: makeElement(),
+                menuGroupedList: makeElement(),
+                'kat-list-1': makeElement(),
+            }[id] || null),
+            querySelector: sel => (sel === '.menu-item[data-id="77"]' ? menuEl77 : null),
+            querySelectorAll: sel => (sel === '.menu-item' ? [menuEl77] : []),
+            addEventListener() {},
+        };
+        const focusPmCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage({
+                streetfood_cart_toko_5: JSON.stringify({ '77': { nama: 'Mie Ayam', harga: 15000, foto: '', qty: 2 } }),
+            }),
+            window: { location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: focusDoc,
+        };
+        vm.runInNewContext(emptyPmSrc, focusPmCtx);
+        focusPmCtx.renderCartDrawer();
+        assert.equal(plusFocusCount, 1);
+        assert.match(drawerListFocusEl.innerHTML, /data-cart-id="77"/);
+        focusDoc.activeElement = cartClearFocusBtn;
+        focusPmCtx.clearCart();
+        assert.equal(closeFocusCount, 1);
+        focusDoc.activeElement = emptyMenuResetBtn;
+        focusPmCtx.resetMenuFilters();
+        assert.equal(menuSearchFocusCount, 1);
+        focusDoc.activeElement = emptyReviewResetBtn;
+        focusPmCtx.resetReviewFilters();
+        assert.equal(reviewFilterFocusCount, 1);
+
+        // index.php: resetFilter from #emptyState moves focus to #searchInput
+        let homeSearchFocusCount = 0;
+        const homeSearchInput = makeElement({ id: 'searchInput', value: 'bakmi' });
+        homeSearchInput.focus = () => { homeSearchFocusCount += 1; };
+        const homeEmptyResetBtn = makeElement({ classes: ['btn-reset-inline'] });
+        homeEmptyResetBtn.closest = sel => (sel === '#emptyState' ? {} : null);
+        const homeFocusCtx = {
+            Intl,
+            URLSearchParams,
+            setTimeout,
+            setInterval: () => 0,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                activeElement: homeEmptyResetBtn,
+                getElementById: id => ({
+                    searchInput: homeSearchInput,
+                    sortSelect: makeElement({ value: '' }),
+                    storesGrid: makeElement(),
+                    countVisible: makeElement(),
+                    emptyState: makeElement(),
+                    'chip-all': makeElement(),
+                    'chip-buka': makeElement(),
+                    'chip-halal': makeElement(),
+                    'chip-rating': makeElement(),
+                }[id] || null),
+                querySelectorAll: () => [],
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], homeFocusCtx);
+        homeFocusCtx.resetFilter();
+        assert.equal(homeSearchFocusCount, 1);
+
+        // Auto-refresh aria-pressed sync on cek_pesanan.php, kurir.php, dashboard.php, and pesanan.php
+        const cekAutoBtn = makeElement({ id: 'toggleAutoRefreshBtn', textContent: 'Jeda' });
+        const cekAutoBar = makeElement({ id: 'trackAutoRefreshBar', dataset: { orderId: '12' } });
+        vm.runInNewContext(toggleCekScript, {
+            localStorage: makeStorage(),
+            sessionStorage: makeStorage(),
+            setTimeout: () => 1,
+            clearTimeout() {},
+            window: { location: {}, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    trackAutoRefreshBar: cekAutoBar,
+                    trackAutoRefreshText: makeElement({ id: 'trackAutoRefreshText' }),
+                    toggleAutoRefreshBtn: cekAutoBtn,
+                }[id] || null),
+                querySelectorAll: () => [],
+                addEventListener() {},
+            },
+        });
+        assert.equal(cekAutoBtn.getAttribute('aria-pressed'), 'false');
+        cekAutoBtn.dispatchEvent('click');
+        assert.equal(cekAutoBtn.getAttribute('aria-pressed'), 'true');
+
+        const kurirAutoBtn = makeElement({ id: 'toggleCourierRefreshBtn', textContent: 'Jeda' });
+        const kurirScript = extractScripts('public/kurir.php')[0];
+        vm.runInNewContext(kurirScript, {
+            sessionStorage: makeStorage(),
+            setTimeout: () => 1,
+            clearTimeout() {},
+            window: { location: {}, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    courierAutoRefreshBar: makeElement({ dataset: { refreshUrl: 'kurir.php?token=abc' } }),
+                    courierAutoRefreshText: makeElement(),
+                    toggleCourierRefreshBtn: kurirAutoBtn,
+                }[id] || null),
+                querySelectorAll: () => [],
+                addEventListener() {},
+            },
+        });
+        assert.equal(kurirAutoBtn.getAttribute('aria-pressed'), 'false');
+        kurirAutoBtn.dispatchEvent('click');
+        assert.equal(kurirAutoBtn.getAttribute('aria-pressed'), 'true');
+
+        const dashAutoBtn = makeElement({ id: 'toggleDashboardRefreshBtn', textContent: 'Jeda' });
+        vm.runInNewContext(extractScripts('admin/dashboard.php')[0], {
+            URL,
+            sessionStorage: makeStorage(),
+            setInterval: () => 1,
+            window: { location: { href: 'https://streetfood.example/admin/dashboard.php' } },
+            document: {
+                getElementById: id => ({
+                    dashboardAutoRefreshBar: makeElement(),
+                    dashboardAutoRefreshText: makeElement(),
+                    toggleDashboardRefreshBtn: dashAutoBtn,
+                }[id] || null),
+                querySelectorAll: () => [],
+            },
+        });
+        assert.equal(dashAutoBtn.getAttribute('aria-pressed'), 'false');
+        dashAutoBtn.dispatchEvent('click');
+        assert.equal(dashAutoBtn.getAttribute('aria-pressed'), 'true');
+
+        // Bulk eligibility edge case: diproses without courier keeps Tandai Dikirim disabled
+        const noCourierBox = makeElement({ checked: true, dataset: { status: 'diproses', hasMitra: '0' } });
+        const dispatchBtnOnly = makeElement({ value: 'dikirim', disabled: true });
+        const selesaiBtnOnly = makeElement({ value: 'selesai', disabled: true });
+        const ordersRefreshBtn = makeElement({ id: 'toggleOrdersRefreshBtn', textContent: 'Jeda' });
+        vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], {
+            URL,
+            encodeURIComponent,
+            setTimeout,
+            setInterval: () => 1,
+            sessionStorage: makeStorage(),
+            window: { location: { origin: 'https://streetfood.example', href: 'https://streetfood.example/admin/pesanan/pesanan.php' } },
+            document: {
+                getElementById: id => ({
+                    ordersAutoRefreshBar: makeElement(),
+                    ordersAutoRefreshText: makeElement(),
+                    toggleOrdersRefreshBtn: ordersRefreshBtn,
+                    selectAllOrders: makeElement(),
+                    bulkSelectedOrderCount: makeElement(),
+                }[id] || null),
+                addEventListener() {},
+                querySelectorAll: sel => {
+                    if (sel === '.order-bulk-checkbox') return [noCourierBox];
+                    if (sel === '[data-bulk-order-btn]') return [dispatchBtnOnly, selesaiBtnOnly];
+                    return [];
+                },
+            },
+        });
+        assert.equal(dispatchBtnOnly.disabled, true);
+        assert.equal(selesaiBtnOnly.disabled, false);
+        assert.equal(ordersRefreshBtn.getAttribute('aria-pressed'), 'false');
+        ordersRefreshBtn.dispatchEvent('click');
+        assert.equal(ordersRefreshBtn.getAttribute('aria-pressed'), 'true');
+
+        // CSS focus-visible ring coverage for dialogs, drawers, checkout, and tracking controls
+        const styleCssFocus = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+        for (const sel of ['.recent-order-chip:focus-visible', '.cart-close:focus-visible', '.btn-checkout:focus-visible', '.track-auto-refresh-btn:focus-visible', '.btn-apply:focus-visible']) {
+            assert.ok(styleCssFocus.includes(sel), `expected ${sel} in style.css`);
+        }
+        assert.doesNotMatch(styleCssFocus, /\.recent-order-chip:focus-visible\s*\{[^}]*outline:\s*none/);
     }
 }
 
