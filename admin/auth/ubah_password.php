@@ -81,4 +81,33 @@ $errorMessages = [
     </div>
 </main>
 
+<script>
+(() => {
+    const form = document.querySelector('form[action="proses_ubah_password.php"]');
+    const currentInput = document.getElementById('current_password');
+    const newInput = document.getElementById('new_password');
+    const confirmInput = document.getElementById('confirm_password');
+    if (!form || !currentInput || !newInput || !confirmInput) return;
+
+    const syncPasswordMatch = () => {
+        if (typeof newInput.setCustomValidity === 'function') {
+            const sameAsCurrent = newInput.value !== '' && currentInput.value !== '' && newInput.value === currentInput.value;
+            newInput.setCustomValidity(sameAsCurrent ? 'Password baru harus berbeda dari password saat ini.' : '');
+        }
+        if (typeof confirmInput.setCustomValidity === 'function') {
+            const mismatch = confirmInput.value !== '' && confirmInput.value !== newInput.value;
+            confirmInput.setCustomValidity(mismatch ? 'Konfirmasi password baru tidak cocok.' : '');
+        }
+    };
+    [currentInput, newInput, confirmInput].forEach((input) => input.addEventListener('input', syncPasswordMatch));
+    form.addEventListener('submit', (e) => {
+        syncPasswordMatch();
+        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+            e.preventDefault();
+            if (typeof form.reportValidity === 'function') form.reportValidity();
+        }
+    });
+})();
+</script>
+
 <?php include '../../app/views/layout/footer.php'; ?>

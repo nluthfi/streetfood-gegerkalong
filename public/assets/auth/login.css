@@ -134,6 +134,11 @@ body {
 .btn-accent-kustom:active {
     transform: translateY(0);
 }
+.btn-accent-kustom:focus-visible,
+.text-secondary-gray:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
 
 /* Merapikan Desain Checkbox Bawaan Browser */
 .kustom-checkbox {

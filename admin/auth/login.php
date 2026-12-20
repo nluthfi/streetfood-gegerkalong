@@ -68,7 +68,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                         </button>
                     </div>
                 </div>
-                <button type="submit" class="btn-accent-kustom w-100 fw-bold py-3 mb-2">Masuk</button>
+                <button type="submit" id="loginSubmitBtn" class="btn-accent-kustom w-100 fw-bold py-3 mb-2">Masuk</button>
             </form>
 
             <div class="mt-3">
@@ -82,18 +82,64 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-    document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const input = document.getElementById(btn.dataset.togglePassword);
-            if (!input) return;
-            const show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-            btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
-            const icon = btn.querySelector('i');
-            if (icon) icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    (() => {
+        const loginForm = typeof document.querySelector === 'function'
+            ? document.querySelector('form[action="proses_login.php"]')
+            : null;
+        const usernameInput = typeof document.getElementById === 'function'
+            ? document.getElementById('username')
+            : null;
+        const submitBtn = typeof document.getElementById === 'function'
+            ? document.getElementById('loginSubmitBtn')
+            : null;
+
+        const syncUsernameValidity = () => {
+            if (!usernameInput || typeof usernameInput.setCustomValidity !== 'function') return true;
+            const raw = usernameInput.value || '';
+            const invalid = raw !== '' && raw.trim() === '';
+            usernameInput.setCustomValidity(invalid ? 'Username tidak boleh hanya spasi.' : '');
+            return !invalid;
+        };
+        if (usernameInput) {
+            usernameInput.addEventListener('input', syncUsernameValidity);
+            syncUsernameValidity();
+        }
+        if (loginForm && submitBtn) {
+            const defaultLabel = submitBtn.textContent;
+            loginForm.addEventListener('submit', (e) => {
+                if (submitBtn.disabled) {
+                    e.preventDefault();
+                    return;
+                }
+                if (!syncUsernameValidity()) {
+                    e.preventDefault();
+                    if (typeof loginForm.reportValidity === 'function') loginForm.reportValidity();
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Memproses...';
+            });
+            if (typeof window.addEventListener === 'function') {
+                window.addEventListener('pageshow', () => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = defaultLabel;
+                });
+            }
+        }
+
+        document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.togglePassword);
+                if (!input) return;
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+                const icon = btn.querySelector('i');
+                if (icon) icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
         });
-    });
+    })();
     </script>
 </body>
 </html>
