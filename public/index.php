@@ -1025,6 +1025,8 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     }
 
     function resetFilter() {
+        const activeEl = document.activeElement;
+        const fromEmpty = Boolean(activeEl && typeof activeEl.closest === 'function' && activeEl.closest('#emptyState'));
         clearTimeout(searchTimer);
         state.search = '';
         state.harga = 0;
@@ -1057,6 +1059,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         document.querySelectorAll('.fchip').forEach(b => b.classList.remove('active'));
         document.getElementById('chip-all')?.classList.add('active');
         applyFilters(true);
+        if (fromEmpty && searchEl && typeof searchEl.focus === 'function') searchEl.focus();
     }
 
     // delay search & clear button

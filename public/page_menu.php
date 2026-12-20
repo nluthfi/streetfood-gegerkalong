@@ -946,6 +946,12 @@ $storeMetaDescription = implode(' · ', $metaParts);
     }
 
     function clearCart() {
+        const drawer = document.getElementById('cartDrawer');
+        const activeEl = document.activeElement;
+        const wasFocusedInDrawer = Boolean(
+            drawer && drawer.classList.contains('show') && activeEl &&
+            (activeEl.id === 'cartClearBtn' || (typeof activeEl.closest === 'function' && activeEl.closest('#cartDrawer')))
+        );
         const ids = Object.keys(cart);
         cart = {};
         persistCart();
@@ -954,6 +960,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
         clearCartHash();
         updateCartFloat();
         renderCartDrawer();
+        if (wasFocusedInDrawer && typeof drawer.querySelector === 'function') {
+            const closeBtn = drawer.querySelector('.cart-close');
+            if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+        }
     }
 
     function persistCart() {
@@ -970,15 +980,30 @@ $storeMetaDescription = implode(' · ', $metaParts);
 
     function renderCartDrawer() {
         const list = document.getElementById('cartItemsList');
+        const drawer = document.getElementById('cartDrawer');
+        const drawerOpen = Boolean(drawer && drawer.classList.contains('show'));
+        const activeEl = document.activeElement;
+        let focusRestore = null;
+        if (drawerOpen && activeEl && typeof activeEl.closest === 'function') {
+            const itemEl = activeEl.closest('.cart-item[data-cart-id]');
+            if (itemEl && itemEl.dataset && itemEl.dataset.cartId) {
+                const selector = activeEl.classList && activeEl.classList.contains('btn-qty-minus') ? '.btn-qty-minus' : '.btn-qty-plus';
+                focusRestore = { id: itemEl.dataset.cartId, selector };
+            }
+        }
         const items = Object.entries(cart);
         if (items.length === 0) {
             list.innerHTML =
                 '<div style="text-align:center;padding:40px;color:var(--text-muted)"><i class="fas fa-shopping-cart" aria-hidden="true" style="font-size:36px;opacity:.3;display:block;margin-bottom:12px"></i><p>Keranjang masih kosong</p></div>';
+            if (focusRestore && drawer && typeof drawer.querySelector === 'function') {
+                const closeBtn = drawer.querySelector('.cart-close');
+                if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+            }
             return;
         }
         list.innerHTML = items.map(([id, item]) => {
             const safeName = escapeHtml(item.nama || 'menu');
-            return '<div class="cart-item">' +
+            return '<div class="cart-item" data-cart-id="' + id + '">' +
             '<div class="cart-item-img">' +
             (item.foto
                 ? '<img src="' + escapeHtml(item.foto) + '" alt="" onerror="this.parentElement.innerHTML=\'<i class=\\\'fas fa-utensils\\\' aria-hidden=\\\'true\\\'></i>\'">'
@@ -998,6 +1023,11 @@ $storeMetaDescription = implode(' · ', $metaParts);
             '</div>' +
             '</div>';
         }).join('');
+        if (focusRestore && typeof list.querySelector === 'function') {
+            const target = list.querySelector('.cart-item[data-cart-id="' + focusRestore.id + '"] ' + focusRestore.selector)
+                || (drawer && typeof drawer.querySelector === 'function' ? drawer.querySelector('.cart-close') : null);
+            if (target && typeof target.focus === 'function') target.focus();
+        }
     }
 
     function openCart() {
@@ -1220,6 +1250,8 @@ $storeMetaDescription = implode(' · ', $metaParts);
     }
 
     function resetMenuFilters() {
+        const activeEl = document.activeElement;
+        const fromEmpty = Boolean(activeEl && typeof activeEl.closest === 'function' && activeEl.closest('#emptyMenu'));
         menuState.search = '';
         menuState.rasa = '';
         menuState.kat = 0;
@@ -1231,6 +1263,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         const sortSelect = document.getElementById('menuSortSelect');
         if (sortSelect) sortSelect.value = '';
         applyMenuFilters();
+        if (fromEmpty && input && typeof input.focus === 'function') input.focus();
     }
 
     const searchInput = document.getElementById('searchMenuInput');
@@ -1284,9 +1317,11 @@ $storeMetaDescription = implode(' · ', $metaParts);
     };
     if (reviewNameInput) {
         reviewNameInput.addEventListener('input', () => syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.'));
+        syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
     }
     if (reviewCommentInput) {
         reviewCommentInput.addEventListener('input', () => syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.'));
+        syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
     }
     if (reviewForm && reviewSubmitBtn) {
         const defaultReviewLabel = reviewSubmitBtn.textContent;
@@ -1379,6 +1414,8 @@ $storeMetaDescription = implode(' · ', $metaParts);
     }
 
     function resetReviewFilters() {
+        const activeEl = document.activeElement;
+        const fromEmpty = Boolean(activeEl && typeof activeEl.closest === 'function' && activeEl.closest('#emptyFilteredReviews'));
         const ratingEl = document.getElementById('reviewRatingFilter');
         const sortEl = document.getElementById('reviewSortSelect');
         const btn = document.getElementById('toggleReviewsBtn');
@@ -1386,6 +1423,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         if (sortEl) sortEl.value = 'newest';
         if (btn) btn.dataset.expanded = btn.dataset.defaultExpanded === '1' ? '1' : '0';
         applyReviewFilterAndSort();
+        if (fromEmpty && ratingEl && typeof ratingEl.focus === 'function') ratingEl.focus();
     }
 
     function toggleMoreReviews() {
@@ -1504,6 +1542,8 @@ $storeMetaDescription = implode(' · ', $metaParts);
             syncCartFromExternalChange();
             syncStoreFavoriteBtn();
             syncStarPickerHint();
+            syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
+            syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
             applyReviewFilterAndSort();
         });
         window.addEventListener('storage', (e) => {
