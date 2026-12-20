@@ -321,6 +321,17 @@ try {
         });
     }
 
+    const syncNonBlankValidity = (input, message) => {
+        if (!input || typeof input.setCustomValidity !== 'function') return true;
+        const raw = input.value || '';
+        const invalid = raw !== '' && raw.trim() === '';
+        input.setCustomValidity(invalid ? message : '');
+        return !invalid;
+    };
+    if (namaInput) {
+        namaInput.addEventListener('input', () => syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.'));
+        syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
+    }
     const syncPhoneValidity = () => {
         if (!telInput || typeof telInput.setCustomValidity !== 'function') return true;
         const raw = (telInput.value || '').trim();
@@ -341,7 +352,9 @@ try {
                 e.preventDefault();
                 return;
             }
-            if (!syncPhoneValidity()) {
+            const nameValid = syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
+            const phoneValid = syncPhoneValidity();
+            if (!nameValid || !phoneValid) {
                 e.preventDefault();
                 if (typeof checkoutForm.reportValidity === 'function') checkoutForm.reportValidity();
                 return;

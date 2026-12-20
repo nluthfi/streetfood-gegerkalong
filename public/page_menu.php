@@ -1258,11 +1258,33 @@ $storeMetaDescription = implode(' · ', $metaParts);
 
     const reviewForm = document.getElementById('reviewForm');
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
+    const reviewNameInput = document.getElementById('nama_pengulas');
+    const reviewCommentInput = document.getElementById('komentar');
+    const syncReviewTextValidity = (input, message) => {
+        if (!input || typeof input.setCustomValidity !== 'function') return true;
+        const raw = input.value || '';
+        const invalid = raw !== '' && raw.trim() === '';
+        input.setCustomValidity(invalid ? message : '');
+        return !invalid;
+    };
+    if (reviewNameInput) {
+        reviewNameInput.addEventListener('input', () => syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.'));
+    }
+    if (reviewCommentInput) {
+        reviewCommentInput.addEventListener('input', () => syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.'));
+    }
     if (reviewForm && reviewSubmitBtn) {
         const defaultReviewLabel = reviewSubmitBtn.textContent;
         reviewForm.addEventListener('submit', (e) => {
             if (reviewSubmitBtn.disabled) {
                 e.preventDefault();
+                return;
+            }
+            const nameOk = syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
+            const commentOk = syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
+            if (!nameOk || !commentOk) {
+                e.preventDefault();
+                if (typeof reviewForm.reportValidity === 'function') reviewForm.reportValidity();
                 return;
             }
             reviewSubmitBtn.disabled = true;
