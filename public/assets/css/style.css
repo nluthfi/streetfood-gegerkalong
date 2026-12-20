@@ -3984,3 +3984,37 @@ a.meta-item.rating-item:hover {
     color: #fca5a5;
 }
 
+.store-card-link:focus-visible,
+.store-fav-btn:focus-visible,
+.hero-fav-btn:focus-visible,
+.fchip:focus-visible,
+.chip-opt:focus-visible,
+.btn-filter:focus-visible,
+.btn-nav-link:focus-visible,
+.btn-login:focus-visible,
+.back-btn:focus-visible,
+.rasa-chip:focus-visible,
+.kat-nav-item:focus-visible,
+.btn-add:focus-visible,
+.btn-qty:focus-visible,
+.btn-copy-code:focus-visible,
+.btn-reorder:focus-visible,
+.btn-print-receipt:focus-visible,
+.btn-whatsapp-public:focus-visible,
+.track-btn-primary:focus-visible,
+.track-btn-secondary:focus-visible,
+.track-btn-review:focus-visible,
+.track-btn-whatsapp:focus-visible,
+.btn-track-submit:focus-visible,
+.btn-cancel-toggle:focus-visible,
+.cancel-reason-chip:focus-visible,
+.review-dist-item:focus-visible,
+.btn-reset-sm:focus-visible,
+.btn-reset-inline:focus-visible,
+.courier-map-link:focus-visible,
+.hero-wa-link:focus-visible,
+.cart-float:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
