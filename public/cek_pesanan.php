@@ -699,28 +699,44 @@ $statusMeta = [
         });
 
         if (toggleCancelBtn && selfCancelForm) {
+            const reasonInput = document.getElementById('selfCancelReason');
+            const chips = typeof document.querySelectorAll === 'function'
+                ? [...document.querySelectorAll('.cancel-reason-chip[data-reason]')]
+                : [];
+            const syncCancelChips = () => {
+                if (!reasonInput) return;
+                const current = reasonInput.value.trim();
+                chips.forEach((c) => {
+                    const matched = current !== '' && current === (c.dataset.reason || '');
+                    c.classList.toggle('is-selected', matched);
+                    c.setAttribute('aria-pressed', matched ? 'true' : 'false');
+                });
+            };
             const setCancelOpen = (open) => {
+                const wasOpen = cancelOpen;
                 selfCancelForm.hidden = !open;
                 toggleCancelBtn.hidden = open;
                 toggleCancelBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
                 cancelOpen = Boolean(open);
                 syncAutoRefresh();
+                if (open) {
+                    if (reasonInput && typeof reasonInput.focus === 'function') reasonInput.focus();
+                } else {
+                    if (reasonInput) reasonInput.value = '';
+                    syncCancelChips();
+                    if (wasOpen && typeof toggleCancelBtn.focus === 'function') toggleCancelBtn.focus();
+                }
             };
             toggleCancelBtn.addEventListener('click', () => setCancelOpen(true));
             if (closeCancelBtn) {
                 closeCancelBtn.addEventListener('click', () => setCancelOpen(false));
             }
-            const reasonInput = document.getElementById('selfCancelReason');
-            if (reasonInput && typeof document.querySelectorAll === 'function') {
-                const chips = [...document.querySelectorAll('.cancel-reason-chip[data-reason]')];
-                const syncCancelChips = () => {
-                    const current = reasonInput.value.trim();
-                    chips.forEach((c) => {
-                        const matched = current !== '' && current === (c.dataset.reason || '');
-                        c.classList.toggle('is-selected', matched);
-                        c.setAttribute('aria-pressed', matched ? 'true' : 'false');
-                    });
-                };
+            if (typeof document.addEventListener === 'function') {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && cancelOpen) setCancelOpen(false);
+                });
+            }
+            if (reasonInput) {
                 chips.forEach((chip) => {
                     chip.addEventListener('click', () => {
                         reasonInput.value = chip.dataset.reason || '';
