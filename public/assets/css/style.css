@@ -3035,7 +3035,6 @@ body {
 .recent-order-chip:focus-visible {
     border-color: var(--accent);
     background: rgba(240, 165, 0, 0.1);
-    outline: none;
 }
 
 .recent-orders-hint {
@@ -3990,13 +3989,21 @@ a.meta-item.rating-item:hover {
 .fchip:focus-visible,
 .chip-opt:focus-visible,
 .btn-filter:focus-visible,
+.close-btn:focus-visible,
+.filter-reset:focus-visible,
+.btn-cancel:focus-visible,
+.btn-apply:focus-visible,
 .btn-nav-link:focus-visible,
 .btn-login:focus-visible,
 .back-btn:focus-visible,
+.search-clear:focus-visible,
 .rasa-chip:focus-visible,
 .kat-nav-item:focus-visible,
 .btn-add:focus-visible,
 .btn-qty:focus-visible,
+.cart-close:focus-visible,
+.cart-clear-btn:focus-visible,
+.btn-checkout:focus-visible,
 .btn-copy-code:focus-visible,
 .btn-reorder:focus-visible,
 .btn-print-receipt:focus-visible,
@@ -4007,11 +4014,22 @@ a.meta-item.rating-item:hover {
 .track-btn-whatsapp:focus-visible,
 .btn-track-submit:focus-visible,
 .btn-cancel-toggle:focus-visible,
+.btn-cancel-confirm:focus-visible,
+.btn-cancel-dismiss:focus-visible,
 .cancel-reason-chip:focus-visible,
+.recent-order-chip:focus-visible,
+.recent-orders-clear:focus-visible,
+.track-auto-refresh-btn:focus-visible,
 .review-dist-item:focus-visible,
+.btn-more-reviews:focus-visible,
 .btn-reset-sm:focus-visible,
 .btn-reset-inline:focus-visible,
+.checkout-edit-cart-link:focus-visible,
+.checkout-actions a:focus-visible,
+.checkout-actions button:focus-visible,
 .courier-map-link:focus-visible,
+.courier-call-link:focus-visible,
+.hero-tel-link:focus-visible,
 .hero-wa-link:focus-visible,
 .cart-float:focus-visible {
     outline: 2px solid var(--accent);
