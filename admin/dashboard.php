@@ -355,7 +355,7 @@ include '../app/views/layout/sidebar.php';
             <i class="fa-solid fa-rotate" aria-hidden="true"></i>
             <span id="dashboardAutoRefreshText">Memperbarui ringkasan &amp; pesanan otomatis dalam 30 dtk</span>
         </span>
-        <button type="button" id="toggleDashboardRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+        <button type="button" id="toggleDashboardRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false">Jeda</button>
     </div>
 
     <div class="dashboard-stats">
@@ -1079,6 +1079,9 @@ include '../app/views/layout/sidebar.php';
     } catch (_) {}
 
     const renderRefreshState = () => {
+        if (typeof refreshBtn.setAttribute === 'function') {
+            refreshBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+        }
         if (userPaused) {
             refreshText.textContent = 'Auto-refresh dijeda';
             refreshBtn.textContent = 'Lanjutkan';

@@ -342,7 +342,7 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
         <?php if (in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
         <div class="track-auto-refresh" id="courierAutoRefreshBar" data-refresh-url="kurir.php?token=<?= urlencode($token) ?>" role="status">
             <span><i class="fas fa-rotate" aria-hidden="true"></i> <span id="courierAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
-            <button type="button" id="toggleCourierRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+            <button type="button" id="toggleCourierRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false">Jeda</button>
         </div>
         <?php endif; ?>
     </section>
@@ -386,6 +386,9 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
         const syncRefresh = () => {
             clearTimeout(refreshTimer);
             autoBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
+            if (typeof autoBtn.setAttribute === 'function') {
+                autoBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+            }
             if (userPaused) {
                 autoText.textContent = 'Pembaruan otomatis dijeda';
                 return;

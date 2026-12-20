@@ -318,7 +318,7 @@ include '../../app/views/layout/sidebar.php';
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
                 <span id="ordersAutoRefreshText">Memperbarui daftar pesanan otomatis dalam 30 dtk</span>
             </span>
-            <button type="button" id="toggleOrdersRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+            <button type="button" id="toggleOrdersRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false">Jeda</button>
         </div>
 
         <div class="order-summary-strip" aria-label="Ringkasan penjualan sesuai filter">
@@ -880,6 +880,9 @@ include '../../app/views/layout/sidebar.php';
         } catch (_) {}
 
         renderRefreshState = () => {
+            if (typeof refreshBtn.setAttribute === 'function') {
+                refreshBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+            }
             if (userPaused) {
                 refreshText.textContent = 'Auto-refresh dijeda';
                 refreshBtn.textContent = 'Lanjutkan';

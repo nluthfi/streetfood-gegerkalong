@@ -212,7 +212,7 @@ $statusMeta = [
                     <label for="id_pesanan">Nomor Pesanan</label>
                     <input id="id_pesanan" name="id_pesanan" type="text" inputmode="numeric"
                         placeholder="Contoh: 12 atau #12" maxlength="15"
-                        pattern="\s*#?\d+\s*" title="Masukkan ID pesanan berupa angka (contoh: 12 atau #12)"
+                        pattern="\s*#?[1-9]\d*\s*" title="Masukkan ID pesanan berupa angka positif (contoh: 12 atau #12)"
                         value="<?= e($inputOrderId) ?>" required>
                 </div>
                 <div class="track-field">
@@ -456,7 +456,7 @@ $statusMeta = [
             <?php if (in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
             <div class="track-auto-refresh" id="trackAutoRefreshBar" data-order-id="<?= (int) $order['id_pesanan'] ?>" role="status">
                 <span><i class="fas fa-rotate" aria-hidden="true"></i> <span id="trackAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
-                <button type="button" id="toggleAutoRefreshBtn" class="track-auto-refresh-btn">Jeda</button>
+                <button type="button" id="toggleAutoRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false">Jeda</button>
             </div>
             <?php endif; ?>
             <?php if ($statusKey === 'baru'): ?>
@@ -659,6 +659,9 @@ $statusMeta = [
             const targetId = parseInt(autoBar.dataset.orderId || '0', 10);
             clearTimeout(refreshTimer);
             autoToggleBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
+            if (typeof autoToggleBtn.setAttribute === 'function') {
+                autoToggleBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+            }
             if (userPaused) {
                 autoText.textContent = 'Pembaruan otomatis dijeda';
                 return;
