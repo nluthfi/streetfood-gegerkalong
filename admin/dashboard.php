@@ -629,14 +629,7 @@ include '../app/views/layout/sidebar.php';
                                     </button>
                                 </form>
                                 <?php endif; ?>
-                                <?php if (!empty($order['id_mitra']) && !empty($order['delivery_token']) && $order['status'] !== 'dibatalkan'):
-                                    $dashCourierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
-                                ?>
-                                <a href="<?= e($dashCourierPath) ?>" target="_blank" rel="noopener" class="courier-map-link" title="Buka halaman konfirmasi kurir">
-                                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kurir
-                                </a>
-                                <button type="button" class="btn-copy-code btn-copy-courier" data-courier-path="<?= e($dashCourierPath) ?>" title="Salin tautan konfirmasi kurir" aria-label="Salin tautan kurir pesanan #<?= $oid ?>">Salin</button>
-                                <?php endif; ?>
+                                <?php render_order_courier_quick_links($order); ?>
                                 <a href="<?= e($orderHref) ?>" class="btn btn-sm btn-outline-secondary">Detail</a>
                             </div>
                         </td>

@@ -490,3 +490,26 @@ function render_order_customer_summary(array $order, ?string $waUrl): void
             . '<i class="fa-regular fa-note-sticky" aria-hidden="true"></i> ' . e($shortNote) . '</small>';
     }
 }
+
+/**
+ * Renders quick courier confirmation link and 1-click copy button when an active order has a courier token.
+ */
+function render_order_courier_quick_links(array $order, bool $wrapBlock = false): void
+{
+    if (empty($order['id_mitra']) || empty($order['delivery_token']) || ($order['status'] ?? '') === 'dibatalkan') {
+        return;
+    }
+
+    $oid = (int) ($order['id_pesanan'] ?? 0);
+    $courierPath = app_url('public/kurir.php?token=' . urlencode((string) $order['delivery_token']));
+    if ($wrapBlock) {
+        echo '<div class="order-courier-quick d-flex align-items-center gap-1 flex-wrap mt-1">';
+    }
+    echo '<a href="' . e($courierPath) . '" target="_blank" rel="noopener" class="courier-map-link" title="Buka halaman konfirmasi kurir">'
+        . '<i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Kurir</a>' . "\n"
+        . '<button type="button" class="btn-copy-code btn-copy-courier" data-courier-path="' . e($courierPath) . '"'
+        . ' title="Salin tautan konfirmasi kurir" aria-label="Salin tautan kurir pesanan #' . $oid . '">Salin</button>';
+    if ($wrapBlock) {
+        echo '</div>';
+    }
+}
