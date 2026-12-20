@@ -8,6 +8,20 @@
 <script>
 (() => {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const nonBlankSel = 'input[type="text"][required], input[type="search"][required], input:not([type])[required], textarea[required]';
+    const syncNonBlankField = (field) => {
+        if (!field || !field.required || field.disabled || field.hidden || typeof field.setCustomValidity !== 'function') {
+            return true;
+        }
+        const raw = field.value || '';
+        const invalid = raw !== '' && raw.trim() === '';
+        field.setCustomValidity(invalid ? 'Isian tidak boleh hanya spasi.' : '');
+        return !invalid;
+    };
+    document.querySelectorAll(nonBlankSel).forEach((field) => {
+        field.addEventListener('input', () => syncNonBlankField(field));
+    });
+
     const actionSel = [
         'form[action*="update_status.php"]',
         'form[action*="bulk_status.php"]',
@@ -25,6 +39,14 @@
     guardedForms.forEach((form) => {
         form.addEventListener('submit', (e) => {
             if (e && e.defaultPrevented) return;
+            if (typeof form.querySelectorAll === 'function') {
+                const fields = [...form.querySelectorAll(nonBlankSel)];
+                if (fields.some((field) => !syncNonBlankField(field))) {
+                    e.preventDefault();
+                    if (typeof form.reportValidity === 'function') form.reportValidity();
+                    return;
+                }
+            }
             if (form.dataset && form.dataset.submitting === '1') {
                 e.preventDefault();
                 return;
