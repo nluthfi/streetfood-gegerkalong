@@ -346,7 +346,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     <!-- FILTER PANEL -->
     <div class="overlay" id="overlay" onclick="closeFilter()"></div>
-    <div class="filter-panel" id="filterPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Filter daftar toko">
+    <div class="filter-panel" id="filterPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Filter daftar toko" inert>
         <div class="filter-header">
             <h3><i class="fas fa-sliders-h" style="margin-right:8px;color:var(--accent)" aria-hidden="true"></i>Filter</h3>
             <div class="filter-header-right">
@@ -1001,6 +1001,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     function openFilter() {
         document.getElementById('overlay')?.classList.add('show');
         const panel = document.getElementById('filterPanel');
+        if (panel) panel.inert = false;
         panel?.classList.add('show');
         panel?.setAttribute('aria-hidden', 'false');
         document.getElementById('btnFilter')?.setAttribute('aria-expanded', 'true');
@@ -1015,6 +1016,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         document.getElementById('overlay')?.classList.remove('show');
         panel?.classList.remove('show');
         panel?.setAttribute('aria-hidden', 'true');
+        if (panel) panel.inert = true;
         syncFilterPanelToState();
         const btn = document.getElementById('btnFilter');
         btn?.setAttribute('aria-expanded', 'false');
@@ -1101,6 +1103,24 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeFilter();
+        if (e.key === 'Tab') {
+            const panel = document.getElementById('filterPanel');
+            if (panel && panel.classList.contains('show') && typeof panel.querySelectorAll === 'function') {
+                const focusable = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+                    .filter(el => !el.hidden);
+                if (focusable.length) {
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        if (typeof last.focus === 'function') last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        if (typeof first.focus === 'function') first.focus();
+                    }
+                }
+            }
+        }
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             const panel = document.getElementById('filterPanel');
             if (panel && panel.classList.contains('show')) return;

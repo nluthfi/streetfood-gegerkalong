@@ -686,7 +686,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
 
     <!-- CART DRAWER -->
     <div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
-    <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keranjang belanja">
+    <div class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keranjang belanja" inert>
         <div class="cart-drawer-handle"></div>
         <div class="cart-drawer-header">
             <h3>🛒 Keranjang</h3>
@@ -999,6 +999,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         renderCartDrawer();
         document.getElementById('cartOverlay')?.classList.add('show');
         const drawer = document.getElementById('cartDrawer');
+        if (drawer) drawer.inert = false;
         drawer?.classList.add('show');
         drawer?.setAttribute('aria-hidden', 'false');
         document.getElementById('cartFloat')?.setAttribute('aria-expanded', 'true');
@@ -1013,11 +1014,17 @@ $storeMetaDescription = implode(' · ', $metaParts);
         document.getElementById('cartOverlay')?.classList.remove('show');
         drawer?.classList.remove('show');
         drawer?.setAttribute('aria-hidden', 'true');
+        if (drawer) drawer.inert = true;
         const trigger = document.getElementById('cartFloat');
         trigger?.setAttribute('aria-expanded', 'false');
         if (document.body) document.body.style.overflow = '';
         clearCartHash();
-        if (wasOpen && trigger && trigger.tabIndex !== -1 && typeof trigger.focus === 'function') trigger.focus();
+        if (wasOpen) {
+            const fallback = trigger && trigger.tabIndex !== -1
+                ? trigger
+                : (typeof document.querySelector === 'function' ? document.querySelector('.back-btn') : null);
+            if (fallback && typeof fallback.focus === 'function') fallback.focus();
+        }
     }
 
     // Instant menu search, rasa filter, category filter, and sort
@@ -1048,7 +1055,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
         const q = menuState.search.trim().toLowerCase();
         const clearBtn = document.getElementById('searchMenuClear');
         if (clearBtn) clearBtn.classList.toggle('show', q !== '');
-        if (!menuItems.length) return;
+        if (!menuItems.length) {
+            if (syncUrl) syncMenuUrl();
+            return;
+        }
         const flatList = document.getElementById('menuFlatList');
         const groupedList = document.getElementById('menuGroupedList');
         const emptyEl = document.getElementById('emptyMenu');
@@ -1429,6 +1439,24 @@ $storeMetaDescription = implode(' · ', $metaParts);
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeCart();
+        if (e.key === 'Tab') {
+            const drawer = document.getElementById('cartDrawer');
+            if (drawer && drawer.classList.contains('show') && typeof drawer.querySelectorAll === 'function') {
+                const focusable = [...drawer.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+                    .filter(el => !el.hidden);
+                if (focusable.length) {
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        if (typeof last.focus === 'function') last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        if (typeof first.focus === 'function') first.focus();
+                    }
+                }
+            }
+        }
         if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
             const drawer = document.getElementById('cartDrawer');
             if (drawer && drawer.classList.contains('show')) return;
