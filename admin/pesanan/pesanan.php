@@ -578,9 +578,12 @@ include '../../app/views/layout/sidebar.php';
                         <tr>
                             <?php if ($showBulkOrders): ?>
                             <td class="order-bulk-col">
-                                <?php if (!in_array((string) ($order['status'] ?? ''), ['selesai', 'dibatalkan'], true)): ?>
+                                <?php $orderBulkStatus = (string) ($order['status'] ?? ''); ?>
+                                <?php if (!in_array($orderBulkStatus, ['selesai', 'dibatalkan'], true)): ?>
                                 <input type="checkbox" name="ids[]" value="<?= $oid ?>" form="bulkOrderForm"
                                     class="form-check-input order-bulk-checkbox"
+                                    data-status="<?= e($orderBulkStatus) ?>"
+                                    data-has-mitra="<?= !empty($order['id_mitra']) ? '1' : '0' ?>"
                                     aria-label="Pilih pesanan #<?= $oid ?>">
                                 <?php endif; ?>
                             </td>
@@ -852,9 +855,17 @@ include '../../app/views/layout/sidebar.php';
     const bulkOrderButtons = Array.from(document.querySelectorAll('[data-bulk-order-btn]'));
     if (selectAllOrders && bulkOrderCountEl) {
         const syncBulkOrders = () => {
-            const checked = orderBulkBoxes.filter((b) => b.checked).length;
+            const checkedBoxes = orderBulkBoxes.filter((b) => b.checked);
+            const checked = checkedBoxes.length;
             bulkOrderCountEl.textContent = `${checked} pesanan dipilih`;
-            bulkOrderButtons.forEach((btn) => { btn.disabled = checked === 0; });
+            const eligibleByAction = {
+                diproses: checkedBoxes.some((b) => b.dataset && b.dataset.status === 'baru'),
+                dikirim: checkedBoxes.some((b) => b.dataset && b.dataset.status === 'diproses' && b.dataset.hasMitra === '1'),
+                selesai: checkedBoxes.some((b) => b.dataset && ['baru', 'diproses', 'dikirim'].includes(b.dataset.status || '')),
+            };
+            bulkOrderButtons.forEach((btn) => {
+                btn.disabled = checked === 0 || !eligibleByAction[btn.value];
+            });
             selectAllOrders.checked = orderBulkBoxes.length > 0 && checked === orderBulkBoxes.length;
             selectAllOrders.indeterminate = checked > 0 && checked < orderBulkBoxes.length;
             hasBulkSelection = checked > 0;

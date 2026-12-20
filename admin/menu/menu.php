@@ -352,6 +352,7 @@ include '../../app/views/layout/sidebar.php';
                             <td>
                                 <input type="checkbox" name="ids[]" value="<?= $mid ?>" form="bulkMenuForm"
                                     class="form-check-input menu-bulk-checkbox"
+                                    data-available="<?= $isAvailable ? '1' : '0' ?>"
                                     aria-label="Pilih <?= e($row['nama_menu']) ?>">
                             </td>
                             <?php endif; ?>
@@ -524,9 +525,16 @@ include '../../app/views/layout/sidebar.php';
     if (!selectAll || !countEl) return;
 
     const sync = () => {
-        const checked = boxes.filter((b) => b.checked).length;
+        const checkedBoxes = boxes.filter((b) => b.checked);
+        const checked = checkedBoxes.length;
         countEl.textContent = `${checked} menu dipilih`;
-        buttons.forEach((btn) => { btn.disabled = checked === 0; });
+        const canEnableAvail = checkedBoxes.some((b) => b.dataset && b.dataset.available === '0');
+        const canDisableAvail = checkedBoxes.some((b) => b.dataset && b.dataset.available === '1');
+        buttons.forEach((btn) => {
+            if (btn.value === '1') btn.disabled = !canEnableAvail;
+            else if (btn.value === '0') btn.disabled = !canDisableAvail;
+            else btn.disabled = checked === 0;
+        });
         selectAll.checked = boxes.length > 0 && checked === boxes.length;
         selectAll.indeterminate = checked > 0 && checked < boxes.length;
     };

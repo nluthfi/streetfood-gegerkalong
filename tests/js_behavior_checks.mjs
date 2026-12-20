@@ -546,11 +546,11 @@ for (const rel of [
 // 4. admin/menu/menu.php: bulk checkbox select-all, indeterminate, count, and buttons
 {
     const selectAll = makeElement({ id: 'selectAllMenus' });
-    const box1 = makeElement({ classes: ['menu-bulk-checkbox'] });
-    const box2 = makeElement({ classes: ['menu-bulk-checkbox'] });
+    const box1 = makeElement({ classes: ['menu-bulk-checkbox'], dataset: { available: '0' } });
+    const box2 = makeElement({ classes: ['menu-bulk-checkbox'], dataset: { available: '1' } });
     const countEl = makeElement({ id: 'bulkSelectedCount' });
-    const btn1 = makeElement({ disabled: true });
-    const btn2 = makeElement({ disabled: true });
+    const btn1 = makeElement({ value: '1', disabled: true });
+    const btn2 = makeElement({ value: '0', disabled: true });
 
     const ctx = {
         document: {
@@ -573,12 +573,15 @@ for (const rel of [
     assert.equal(selectAll.indeterminate, true);
     assert.equal(selectAll.checked, false);
     assert.equal(btn1.disabled, false);
+    assert.equal(btn2.disabled, true);
 
     selectAll.checked = true;
     selectAll.dispatchEvent('change');
     assert.equal(box2.checked, true);
     assert.equal(countEl.textContent, '2 menu dipilih');
     assert.equal(selectAll.indeterminate, false);
+    assert.equal(btn1.disabled, false);
+    assert.equal(btn2.disabled, false);
 
     selectAll.checked = false;
     selectAll.dispatchEvent('change');
@@ -800,10 +803,11 @@ for (const rel of [
     const refreshText = makeElement({ id: 'ordersAutoRefreshText' });
     const refreshBtn = makeElement({ id: 'toggleOrdersRefreshBtn' });
     const selectAllOrders = makeElement({ id: 'selectAllOrders', checked: false, indeterminate: false });
-    const bulkOrderBox1 = makeElement({ checked: false });
-    const bulkOrderBox2 = makeElement({ checked: false });
+    const bulkOrderBox1 = makeElement({ checked: false, dataset: { status: 'baru', hasMitra: '0' } });
+    const bulkOrderBox2 = makeElement({ checked: false, dataset: { status: 'diproses', hasMitra: '1' } });
     const bulkSelectedOrderCount = makeElement({ id: 'bulkSelectedOrderCount', textContent: '0 pesanan dipilih' });
-    const bulkOrderBtn = makeElement({ disabled: true });
+    const bulkOrderBtn = makeElement({ value: 'selesai', disabled: true });
+    const bulkDispatchBtn = makeElement({ value: 'dikirim', disabled: true });
     const filterSearchInput = makeElement({ value: '' });
     const starDistBtn5 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '5' } });
     const starDistBtn2 = makeElement({ classes: ['review-dist-item'], dataset: { starFilter: '2' } });
@@ -842,7 +846,7 @@ for (const rel of [
                 if (sel === '.btn-wa-courier[data-courier-path]') return [courierWaLink];
                 if (sel === '.btn-copy-courier') return [];
                 if (sel === '.order-bulk-checkbox') return [bulkOrderBox1, bulkOrderBox2];
-                if (sel === '[data-bulk-order-btn]') return [bulkOrderBtn];
+                if (sel === '[data-bulk-order-btn]') return [bulkOrderBtn, bulkDispatchBtn];
                 if (sel.includes('.custom-table form select') && sel.includes('#ordersFilterForm')) return [statusSelect, reasonInput, filterSearchInput];
                 return [];
             },
@@ -877,16 +881,19 @@ for (const rel of [
     bulkOrderBox1.dispatchEvent('change');
     assert.equal(bulkSelectedOrderCount.textContent, '1 pesanan dipilih');
     assert.equal(bulkOrderBtn.disabled, false);
+    assert.equal(bulkDispatchBtn.disabled, true);
     assert.equal(selectAllOrders.indeterminate, true);
     assert.match(refreshText.textContent, /pesanan dipilih/);
     selectAllOrders.checked = true;
     selectAllOrders.dispatchEvent('change');
     assert.equal(bulkOrderBox2.checked, true);
     assert.equal(bulkSelectedOrderCount.textContent, '2 pesanan dipilih');
+    assert.equal(bulkDispatchBtn.disabled, false);
     selectAllOrders.checked = false;
     selectAllOrders.dispatchEvent('change');
     assert.equal(bulkSelectedOrderCount.textContent, '0 pesanan dipilih');
     assert.equal(bulkOrderBtn.disabled, true);
+    assert.equal(bulkDispatchBtn.disabled, true);
     assert.equal(refreshText.textContent, 'Memperbarui daftar pesanan otomatis dalam 30 dtk');
 
     intervals[0]();
