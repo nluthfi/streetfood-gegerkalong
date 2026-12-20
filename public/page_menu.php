@@ -1132,7 +1132,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
             katNav.hidden = matching.length === 0 && menuState.kat === 0;
             document.querySelectorAll('.kat-nav-item').forEach(btn => {
                 const kId = parseInt(btn.dataset.kat || '0', 10);
-                btn.classList.toggle('active', kId === menuState.kat);
+                const isActiveKat = kId === menuState.kat;
+                btn.classList.toggle('active', isActiveKat);
+                if (isActiveKat) btn.setAttribute('aria-current', 'true');
+                else if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-current');
                 if (kId > 0) {
                     const hasMatchingWithoutKatFilter = menuItems.some(item => {
                         const haystack = item.dataset.search || '';
@@ -1154,6 +1157,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         });
         document.getElementById('chipTerlaris')?.classList.toggle('active', menuState.terlaris);
         document.getElementById('chipTersedia')?.classList.toggle('active', menuState.tersedia);
+        document.querySelectorAll('.rasa-chip').forEach(btn => {
+            btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+        });
 
         if (countEl) countEl.textContent = String(matching.length);
         if (emptyEl) emptyEl.hidden = matching.length > 0;

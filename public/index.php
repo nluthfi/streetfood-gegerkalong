@@ -584,34 +584,46 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     // fungsi filter
     const pendingPanel = { harga: 0, jam: '', halal: '' };
 
+    function syncFilterAriaPressed() {
+        document.querySelectorAll('.fchip, .chip-opt').forEach(btn => {
+            btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+        });
+    }
+
     function setHarga(btn, val) {
         document.querySelectorAll('#hargaChips .chip-opt').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         pendingPanel.harga = val;
+        syncFilterAriaPressed();
     }
 
     function setJam(btn, val) {
         document.querySelectorAll('#jamChips .chip-opt').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         pendingPanel.jam = val;
+        syncFilterAriaPressed();
     }
 
     function setHalal(btn, val) {
         document.querySelectorAll('#halalChips .chip-opt').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         pendingPanel.halal = val;
+        syncFilterAriaPressed();
     }
 
     function toggleKategori(btn) {
         btn.classList.toggle('active');
+        syncFilterAriaPressed();
     }
 
     function toggleBayar(btn) {
         btn.classList.toggle('active');
+        syncFilterAriaPressed();
     }
 
     function toggleRasaPanel(btn) {
         btn.classList.toggle('active');
+        syncFilterAriaPressed();
     }
 
     function toggleRasaChip(val) {
@@ -960,6 +972,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         document.getElementById('btnFilter')?.classList.toggle('active', hasPanelFilter);
         const quickReset = document.getElementById('btnQuickReset');
         if (quickReset) quickReset.hidden = !hasAnyFilter;
+        syncFilterAriaPressed();
 
         if (syncUrl) syncStoreUrl();
     }
@@ -981,6 +994,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         document.querySelectorAll('.cb-mitra').forEach(cb => { cb.checked = state.mitra.includes(cb.value); });
         document.querySelectorAll('.cb-bayar').forEach(b => b.classList.toggle('active', state.bayar.includes(b.dataset.val)));
         document.querySelectorAll('.cb-rasa').forEach(b => b.classList.toggle('active', state.rasa.includes(b.dataset.val)));
+        syncFilterAriaPressed();
     }
 
     // buka/tutup panel filter
