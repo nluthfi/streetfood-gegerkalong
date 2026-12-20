@@ -529,4 +529,23 @@ check_true(
     'public_order_status_badge maps all public order statuses and falls back safely'
 );
 
+require_once __DIR__ . '/../admin/pesanan/_filters.php';
+ob_start();
+render_order_courier_quick_links(['id_pesanan' => 42, 'id_mitra' => 3, 'delivery_token' => 'abc123', 'status' => 'diproses'], true);
+$wrappedCourierHtml = ob_get_clean();
+ob_start();
+render_order_courier_quick_links(['id_pesanan' => 42, 'id_mitra' => 3, 'delivery_token' => 'abc123', 'status' => 'dibatalkan'], false);
+$cancelledCourierHtml = ob_get_clean();
+ob_start();
+render_order_courier_quick_links(['id_pesanan' => 42, 'id_mitra' => null, 'delivery_token' => null, 'status' => 'diproses'], false);
+$directCourierHtml = ob_get_clean();
+check_true(
+    str_contains($wrappedCourierHtml, 'order-courier-quick')
+        && str_contains($wrappedCourierHtml, 'kurir.php?token=abc123')
+        && str_contains($wrappedCourierHtml, 'aria-label="Salin tautan kurir pesanan #42"')
+        && $cancelledCourierHtml === ''
+        && $directCourierHtml === '',
+    'render_order_courier_quick_links outputs wrapped/inline courier controls only for active courier orders'
+);
+
 echo "All security and validation checks passed.\n";

@@ -3317,6 +3317,293 @@ for (const rel of [
         assert.equal(coBtn.disabled, false);
         assert.notEqual(coNameValidity, '');
     }
+
+    // 25. Auth login/password inline checks, admin footer non-blank guard, modal Tab trap/inert, empty-store URL sync, item ARIA labels, and cancel chip toggle
+    {
+        const loginForm = makeElement();
+        const usernameInput = makeElement({ id: 'username', value: '   ' });
+        const loginSubmitBtn = makeElement({ id: 'loginSubmitBtn', textContent: 'Masuk' });
+        let loginValidity = '';
+        let loginReported = false;
+        usernameInput.setCustomValidity = msg => { loginValidity = msg; };
+        loginForm.reportValidity = () => { loginReported = true; };
+        const loginWinListeners = {};
+        vm.runInNewContext(extractScripts('admin/auth/login.php')[0], {
+            window: { addEventListener: (t, fn) => (loginWinListeners[t] ||= []).push(fn) },
+            document: {
+                getElementById: id => ({ username: usernameInput, loginSubmitBtn }[id] || null),
+                querySelector: sel => (sel === 'form[action="proses_login.php"]' ? loginForm : null),
+                querySelectorAll: () => [],
+            },
+        });
+        assert.notEqual(loginValidity, '');
+        let blankLoginPrevented = false;
+        loginForm.dispatchEvent('submit', { preventDefault() { blankLoginPrevented = true; } });
+        assert.equal(blankLoginPrevented, true);
+        assert.equal(loginReported, true);
+        assert.equal(loginSubmitBtn.disabled, false);
+
+        usernameInput.value = 'admin1';
+        usernameInput.dispatchEvent('input');
+        assert.equal(loginValidity, '');
+        let validLoginPrevented = false;
+        loginForm.dispatchEvent('submit', { preventDefault() { validLoginPrevented = true; } });
+        assert.equal(validLoginPrevented, false);
+        assert.equal(loginSubmitBtn.disabled, true);
+        assert.equal(loginSubmitBtn.textContent, 'Memproses...');
+        let doubleLoginPrevented = false;
+        loginForm.dispatchEvent('submit', { preventDefault() { doubleLoginPrevented = true; } });
+        assert.equal(doubleLoginPrevented, true);
+        (loginWinListeners.pageshow || []).forEach(fn => fn());
+        assert.equal(loginSubmitBtn.disabled, false);
+        assert.equal(loginSubmitBtn.textContent, 'Masuk');
+
+        const pwForm = makeElement();
+        const curPw = makeElement({ id: 'current_password', value: 'Secret123' });
+        const newPw = makeElement({ id: 'new_password', value: 'Secret123' });
+        const confPw = makeElement({ id: 'confirm_password', value: 'Mismatch99' });
+        let newPwMsg = '';
+        let confPwMsg = '';
+        let pwFormValid = true;
+        newPw.setCustomValidity = msg => { newPwMsg = msg; };
+        confPw.setCustomValidity = msg => { confPwMsg = msg; };
+        pwForm.checkValidity = () => pwFormValid;
+        pwForm.reportValidity = () => {};
+        vm.runInNewContext(extractScripts('admin/auth/ubah_password.php')[0], {
+            document: {
+                getElementById: id => ({ current_password: curPw, new_password: newPw, confirm_password: confPw }[id] || null),
+                querySelector: sel => (sel === 'form[action="proses_ubah_password.php"]' ? pwForm : null),
+            },
+        });
+        pwFormValid = false;
+        let pwPrevented = false;
+        pwForm.dispatchEvent('submit', { preventDefault() { pwPrevented = true; } });
+        assert.equal(pwPrevented, true);
+        assert.notEqual(newPwMsg, '');
+        assert.notEqual(confPwMsg, '');
+        newPw.value = 'NewSecret456';
+        confPw.value = 'NewSecret456';
+        confPw.dispatchEvent('input');
+        assert.equal(newPwMsg, '');
+        assert.equal(confPwMsg, '');
+
+        const footerForm = makeElement({ dataset: {} });
+        const blankAdminField = makeElement({ value: '   ' });
+        blankAdminField.required = true;
+        let adminFieldValidity = '';
+        let adminFormReported = false;
+        blankAdminField.setCustomValidity = msg => { adminFieldValidity = msg; };
+        footerForm.querySelectorAll = () => [blankAdminField];
+        footerForm.reportValidity = () => { adminFormReported = true; };
+        vm.runInNewContext(extractScripts('app/views/layout/footer.php')[0], {
+            window: { addEventListener() {} },
+            document: {
+                querySelectorAll(sel) {
+                    if (sel.includes('textarea[required]') && !sel.includes('update_status')) return [blankAdminField];
+                    if (sel.includes('proses_tambah.php')) return [footerForm];
+                    return [];
+                },
+            },
+        });
+        let footerBlocked = false;
+        footerForm.dispatchEvent('submit', { preventDefault() { footerBlocked = true; } });
+        assert.equal(footerBlocked, true);
+        assert.equal(adminFormReported, true);
+        assert.notEqual(adminFieldValidity, '');
+        assert.equal(footerForm.dataset.submitting, undefined);
+
+        // filterPanel inert + Tab trap
+        const firstFilterBtn = makeElement();
+        const lastFilterBtn = makeElement();
+        let firstFilterFocused = false;
+        let lastFilterFocused = false;
+        firstFilterBtn.focus = () => { firstFilterFocused = true; };
+        lastFilterBtn.focus = () => { lastFilterFocused = true; };
+        const filterPanelEl = makeElement({ id: 'filterPanel', classes: [] });
+        filterPanelEl.inert = true;
+        filterPanelEl.querySelector = () => firstFilterBtn;
+        filterPanelEl.querySelectorAll = () => [firstFilterBtn, lastFilterBtn];
+        const filterDocListeners = {};
+        const filterTrapCtx = {
+            Intl,
+            Date,
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            setInterval: () => 0,
+            localStorage: makeStorage(),
+            window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                body: { style: {} },
+                activeElement: firstFilterBtn,
+                getElementById: id => ({
+                    filterPanel: filterPanelEl,
+                    overlay: makeElement(),
+                    btnFilter: makeElement(),
+                    searchInput: makeElement({ value: '' }),
+                    sortSelect: makeElement({ value: '' }),
+                    storesGrid: makeElement(),
+                    countVisible: makeElement(),
+                    emptyState: makeElement(),
+                    'chip-all': makeElement(),
+                }[id] || null),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener: (t, fn) => (filterDocListeners[t] ||= []).push(fn),
+            },
+        };
+        vm.runInNewContext(extractScripts('public/index.php')[0], filterTrapCtx);
+        filterTrapCtx.openFilter();
+        assert.equal(filterPanelEl.inert, false);
+        let tabShiftPrevented = false;
+        (filterDocListeners.keydown || []).forEach(fn => fn({ key: 'Tab', shiftKey: true, preventDefault() { tabShiftPrevented = true; } }));
+        assert.equal(tabShiftPrevented, true);
+        assert.equal(lastFilterFocused, true);
+        filterTrapCtx.document.activeElement = lastFilterBtn;
+        let tabFwdPrevented = false;
+        (filterDocListeners.keydown || []).forEach(fn => fn({ key: 'Tab', shiftKey: false, preventDefault() { tabFwdPrevented = true; } }));
+        assert.equal(tabFwdPrevented, true);
+        assert.equal(firstFilterFocused, true);
+        filterTrapCtx.closeFilter();
+        assert.equal(filterPanelEl.inert, true);
+
+        // page_menu empty-store search URL sync, cart inert + Tab trap + back-btn fallback, and per-item ARIA labels
+        const emptyReplacedUrls = [];
+        const cartCloseBtn = makeElement({ classes: ['cart-close'] });
+        const cartCheckoutBtn = makeElement({ id: 'checkoutButton' });
+        let cartCloseFocusCount = 0;
+        let backBtnFocused = false;
+        cartCloseBtn.focus = () => { cartCloseFocusCount++; };
+        const backBtnEl = makeElement({ classes: ['back-btn'] });
+        backBtnEl.focus = () => { backBtnFocused = true; };
+        const cartDrawerEl2 = makeElement({ id: 'cartDrawer' });
+        cartDrawerEl2.inert = true;
+        cartDrawerEl2.querySelector = sel => (sel === '.cart-close' ? cartCloseBtn : null);
+        cartDrawerEl2.querySelectorAll = () => [cartCloseBtn, cartCheckoutBtn];
+        const cartFloatEl2 = makeElement({ id: 'cartFloat' });
+        const emptyPmDocListeners = {};
+        const emptyPmSrc = extractScripts('public/page_menu.php')[0]
+            .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 5;')
+            .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+            .replace(/search: [^\n]*/, 'search: "",')
+            .replace(/rasa: [^\n]*/, 'rasa: "",')
+            .replace(/kat: [^\n]*/, 'kat: 0,')
+            .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+            .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+            .replace(/sort: [^\n]*/, 'sort: "",');
+        const emptyPmCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage(),
+            window: {
+                location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' },
+                history: { replaceState(_s, _t, u) { emptyReplacedUrls.push(u); } },
+                addEventListener() {},
+            },
+            document: {
+                body: { style: {} },
+                activeElement: cartCheckoutBtn,
+                getElementById: id => ({
+                    cartDrawer: cartDrawerEl2,
+                    cartOverlay: makeElement(),
+                    cartFloat: cartFloatEl2,
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartItemsList: makeElement(),
+                    checkoutButton: cartCheckoutBtn,
+                    searchMenuClear: makeElement(),
+                }[id] || null),
+                querySelector: sel => (sel === '.back-btn' ? backBtnEl : null),
+                querySelectorAll: () => [],
+                addEventListener: (t, fn) => (emptyPmDocListeners[t] ||= []).push(fn),
+            },
+        };
+        vm.runInNewContext(emptyPmSrc, emptyPmCtx);
+        vm.runInNewContext("menuState.search = 'bakso'; applyMenuFilters(true);", emptyPmCtx);
+        assert.ok(emptyReplacedUrls.some(u => u.includes('search_menu=bakso')));
+        emptyPmCtx.openCart();
+        assert.equal(cartDrawerEl2.inert, false);
+        let cartTabPrevented = false;
+        (emptyPmDocListeners.keydown || []).forEach(fn => fn({ key: 'Tab', shiftKey: false, preventDefault() { cartTabPrevented = true; } }));
+        assert.equal(cartTabPrevented, true);
+        assert.equal(cartCloseFocusCount >= 2, true);
+        emptyPmCtx.closeCart();
+        assert.equal(cartDrawerEl2.inert, true);
+        assert.equal(backBtnFocused, true);
+
+        // renderQtyControl and renderCartDrawer include menu name in aria-label
+        const qtyControlEl = makeElement({ id: 'qty-77' });
+        const drawerListEl = makeElement({ id: 'cartItemsList' });
+        const menuEl77 = makeElement({
+            classes: ['menu-item'],
+            dataset: { id: '77', nama: 'Mie Ayam', title: 'mie ayam', search: 'mie ayam', rasa: '', katId: '1', harga: '15000', available: '1', order: '0' },
+        });
+        const labelPmCtx = {
+            URLSearchParams,
+            setTimeout,
+            clearTimeout,
+            localStorage: makeStorage({
+                streetfood_cart_toko_5: JSON.stringify({ '77': { nama: 'Mie Ayam', harga: 15000, foto: '', qty: 2 } }),
+            }),
+            window: { location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' }, history: { replaceState() {} }, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    'qty-77': qtyControlEl,
+                    cartItemsList: drawerListEl,
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartFloat: makeElement(),
+                    menuFlatList: makeElement(),
+                    menuGroupedList: makeElement(),
+                    'kat-list-1': makeElement(),
+                }[id] || null),
+                querySelector: sel => (sel === '.menu-item[data-id="77"]' ? menuEl77 : null),
+                querySelectorAll: sel => (sel === '.menu-item' ? [menuEl77] : []),
+                addEventListener() {},
+            },
+        };
+        vm.runInNewContext(emptyPmSrc, labelPmCtx);
+        labelPmCtx.renderQtyControl('77');
+        labelPmCtx.renderCartDrawer();
+        assert.match(qtyControlEl.innerHTML, /aria-label="Kurangi jumlah Mie Ayam"/);
+        assert.match(qtyControlEl.innerHTML, /aria-label="Tambah jumlah Mie Ayam"/);
+        assert.match(drawerListEl.innerHTML, /aria-label="Kurangi jumlah Mie Ayam"/);
+        assert.match(drawerListEl.innerHTML, /aria-label="Tambah jumlah Mie Ayam"/);
+
+        // cek_pesanan cancel-reason-chip toggles off on second click
+        const toggleChip = makeElement({ classes: ['cancel-reason-chip'], dataset: { reason: 'Salah toko' } });
+        const toggleReasonInput = makeElement({ id: 'selfCancelReason', value: '' });
+        const toggleCekScript = extractScripts('public/cek_pesanan.php')[0]
+            .replace(/const verifiedOrder = [\s\S]*?JSON_UNESCAPED_UNICODE\) : 'null' \?>;/, 'const verifiedOrder = null;');
+        vm.runInNewContext(toggleCekScript, {
+            localStorage: makeStorage(),
+            sessionStorage: makeStorage(),
+            setTimeout,
+            clearTimeout,
+            window: { location: {}, addEventListener() {} },
+            document: {
+                getElementById: id => ({
+                    toggleSelfCancelBtn: makeElement(),
+                    closeSelfCancelBtn: makeElement(),
+                    selfCancelForm: makeElement(),
+                    selfCancelReason: toggleReasonInput,
+                }[id] || null),
+                querySelectorAll: sel => (sel === '.cancel-reason-chip[data-reason]' ? [toggleChip] : []),
+                addEventListener() {},
+            },
+        });
+        toggleChip.dispatchEvent('click');
+        assert.equal(toggleReasonInput.value, 'Salah toko');
+        assert.equal(toggleChip.getAttribute('aria-pressed'), 'true');
+        toggleChip.dispatchEvent('click');
+        assert.equal(toggleReasonInput.value, '');
+        assert.equal(toggleChip.getAttribute('aria-pressed'), 'false');
+    }
 }
 
 console.log('All JS behavior checks passed.');
