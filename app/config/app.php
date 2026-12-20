@@ -204,6 +204,19 @@ function order_status_labels(): array
 }
 
 /**
+ * Returns the public storefront badge CSS class for an order status key.
+ */
+function public_order_status_badge(string $status): string
+{
+    return match ($status) {
+        'diproses', 'dikirim' => 'status-badge-diproses',
+        'selesai' => 'status-badge-selesai',
+        'dibatalkan' => 'status-badge-dibatalkan',
+        default => 'status-badge-baru',
+    };
+}
+
+/**
  * Returns normalized lowercase flavor keys from the rasa table in canonical display order.
  */
 function fetch_rasa_keys(mysqli $db): array

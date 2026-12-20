@@ -99,14 +99,15 @@ $detailStmt->execute();
 $details = $detailStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $statusMeta = [
-    'baru' => ['label' => 'Menunggu Diambil', 'badge' => 'status-badge-baru'],
-    'diproses' => ['label' => 'Siap / Sedang Disiapkan', 'badge' => 'status-badge-diproses'],
-    'dikirim' => ['label' => 'Dalam Pengiriman', 'badge' => 'status-badge-diproses'],
-    'selesai' => ['label' => 'Selesai Terkirim', 'badge' => 'status-badge-selesai'],
-    'dibatalkan' => ['label' => 'Dibatalkan', 'badge' => 'status-badge-dibatalkan'],
+    'baru' => 'Menunggu Diambil',
+    'diproses' => 'Siap / Sedang Disiapkan',
+    'dikirim' => 'Dalam Pengiriman',
+    'selesai' => 'Selesai Terkirim',
+    'dibatalkan' => 'Dibatalkan',
 ];
 $statusKey = (string) ($order['status'] ?? 'baru');
-$meta = $statusMeta[$statusKey] ?? ['label' => ucfirst($statusKey), 'badge' => 'status-badge-baru'];
+$statusLabel = $statusMeta[$statusKey] ?? ucfirst($statusKey);
+$statusBadgeClass = public_order_status_badge($statusKey);
 $nextStatus = courier_allowed_next_status($statusKey);
 $updatedFlag = trim((string) ($_GET['updated'] ?? ''));
 
@@ -196,8 +197,8 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
                 </p>
                 <?php endif; ?>
             </div>
-            <span class="track-status-pill <?= e($meta['badge']) ?>">
-                <?= e($meta['label']) ?>
+            <span class="track-status-pill <?= e($statusBadgeClass) ?>">
+                <?= e($statusLabel) ?>
             </span>
         </div>
 

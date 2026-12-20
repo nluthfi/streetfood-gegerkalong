@@ -29,13 +29,14 @@ $statusLabels = order_status_labels();
 $statusKey = (string) ($order['status'] ?? 'baru');
 $statusText = $statusLabels[$statusKey] ?? $statusKey;
 $statusMetaMap = [
-    'baru' => ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'],
-    'diproses' => ['title' => 'Pesanan Sedang Diproses', 'icon' => '✓', 'badge' => 'status-badge-diproses'],
-    'dikirim' => ['title' => 'Pesanan Dalam Pengiriman', 'icon' => '✓', 'badge' => 'status-badge-diproses'],
-    'selesai' => ['title' => 'Pesanan Selesai', 'icon' => '✓', 'badge' => 'status-badge-selesai'],
-    'dibatalkan' => ['title' => 'Pesanan Dibatalkan', 'icon' => '✕', 'badge' => 'status-badge-dibatalkan'],
+    'baru' => ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓'],
+    'diproses' => ['title' => 'Pesanan Sedang Diproses', 'icon' => '✓'],
+    'dikirim' => ['title' => 'Pesanan Dalam Pengiriman', 'icon' => '✓'],
+    'selesai' => ['title' => 'Pesanan Selesai', 'icon' => '✓'],
+    'dibatalkan' => ['title' => 'Pesanan Dibatalkan', 'icon' => '✕'],
 ];
-$receiptHeader = $statusMetaMap[$statusKey] ?? ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓', 'badge' => 'status-badge-baru'];
+$receiptHeader = $statusMetaMap[$statusKey] ?? ['title' => 'Pesanan Berhasil Dibuat', 'icon' => '✓'];
+$receiptStatusBadge = public_order_status_badge($statusKey);
 $storeWaCta = order_store_whatsapp_cta($order, $details);
 $storeWaLabel = $storeWaCta['label'];
 $storeWaUrl = $storeWaCta['url'];
@@ -124,7 +125,7 @@ $storeWaUrl = $storeWaCta['url'];
             </div>
             <div class="success-row">
                 <span>Status</span>
-                <span class="success-status <?= e($receiptHeader['badge']) ?>"><?= e($statusText) ?></span>
+                <span class="success-status <?= e($receiptStatusBadge) ?>"><?= e($statusText) ?></span>
             </div>
             <?php if (!empty($order['status_updated_at'])): ?>
             <div class="success-row">

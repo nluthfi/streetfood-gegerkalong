@@ -129,31 +129,26 @@ $statusMeta = [
     'baru' => [
         'label' => $statusLabels['baru'],
         'desc' => 'Pesanan Anda sudah diterima dan sedang menunggu konfirmasi penjual.',
-        'badge' => 'status-badge-baru',
         'step' => 1,
     ],
     'diproses' => [
         'label' => $statusLabels['diproses'],
         'desc' => 'Penjual sedang menyiapkan pesanan Anda.',
-        'badge' => 'status-badge-diproses',
         'step' => 2,
     ],
     'dikirim' => [
         'label' => $statusLabels['dikirim'],
         'desc' => 'Pesanan sedang dikirim oleh mitra pengiriman menuju tujuan Anda.',
-        'badge' => 'status-badge-diproses',
         'step' => 3,
     ],
     'selesai' => [
         'label' => $statusLabels['selesai'],
         'desc' => 'Pesanan Anda telah selesai diproses. Terima kasih telah memesan!',
-        'badge' => 'status-badge-selesai',
         'step' => 4,
     ],
     'dibatalkan' => [
         'label' => $statusLabels['dibatalkan'],
         'desc' => 'Pesanan ini telah dibatalkan.',
-        'badge' => 'status-badge-dibatalkan',
         'step' => 0,
     ],
 ];
@@ -233,15 +228,7 @@ $statusMeta = [
                 </button>
             </form>
 
-            <?php if ($sessionOrderLinks):
-                $chipBadgeMap = [
-                    'baru' => 'status-badge-baru',
-                    'diproses' => 'status-badge-diproses',
-                    'dikirim' => 'status-badge-diproses',
-                    'selesai' => 'status-badge-selesai',
-                    'dibatalkan' => 'status-badge-dibatalkan',
-                ];
-            ?>
+            <?php if ($sessionOrderLinks): ?>
             <div class="session-orders-box" aria-label="Pesanan aktif sesi ini">
                 <div class="recent-orders-header">
                     <span><i class="fas fa-bolt" aria-hidden="true"></i> Pesanan Sesi Ini (Buka Langsung)</span>
@@ -251,7 +238,7 @@ $statusMeta = [
                         $isCurrentSessionOrder = $order && (int) $order['id_pesanan'] === (int) $so['id_pesanan'];
                         $soStatus = (string) ($so['status'] ?? 'baru');
                         $soStatusLabel = $statusLabels[$soStatus] ?? ucfirst($soStatus);
-                        $soBadgeClass = $chipBadgeMap[$soStatus] ?? 'status-badge-baru';
+                        $soBadgeClass = public_order_status_badge($soStatus);
                     ?>
                     <a href="cek_pesanan.php?id=<?= (int) $so['id_pesanan'] ?>"
                        data-session-order-id="<?= (int) $so['id_pesanan'] ?>"
@@ -280,9 +267,9 @@ $statusMeta = [
             $meta = $statusMeta[$statusKey] ?? [
                 'label' => ucfirst($statusKey),
                 'desc' => '',
-                'badge' => 'status-badge-baru',
                 'step' => 1,
             ];
+            $statusBadgeClass = public_order_status_badge($statusKey);
             $currentStep = (int) $meta['step'];
         ?>
         <section class="track-card track-result" aria-live="polite">
@@ -303,7 +290,7 @@ $statusMeta = [
                     </p>
                     <?php endif; ?>
                 </div>
-                <span class="track-status-pill <?= e($meta['badge']) ?>">
+                <span class="track-status-pill <?= e($statusBadgeClass) ?>">
                     <?= e($meta['label']) ?>
                 </span>
             </div>
