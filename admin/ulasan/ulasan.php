@@ -352,22 +352,22 @@ include '../../app/views/layout/sidebar.php';
         $highRatingCount = $ratingCounts[4] + $ratingCounts[5];
         ?>
         <div class="status-filter-tabs" role="navigation" aria-label="Filter rating ulasan">
-            <a href="<?= e($buildReviewHref(['rating' => '', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === '' ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => '', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === '' ? ' active' : '' ?>"<?= $ratingFilter === '' ? ' aria-current="page"' : '' ?>>
                 <span>Semua</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[0]) ?></span>
             </a>
-            <a href="<?= e($buildReviewHref(['rating' => 'low', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'low' ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => 'low', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'low' ? ' active' : '' ?>"<?= $ratingFilter === 'low' ? ' aria-current="page"' : '' ?>>
                 <span>Perlu Perhatian (≤ 3★)</span>
                 <span class="status-tab-count"><?= number_format($lowRatingCount) ?></span>
             </a>
-            <a href="<?= e($buildReviewHref(['rating' => 'high', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'high' ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => 'high', 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === 'high' ? ' active' : '' ?>"<?= $ratingFilter === 'high' ? ' aria-current="page"' : '' ?>>
                 <span>Positif (≥ 4★)</span>
                 <span class="status-tab-count"><?= number_format($highRatingCount) ?></span>
             </a>
             <?php for ($star = 5; $star >= 1; $star--):
                 $starKey = (string) $star;
             ?>
-            <a href="<?= e($buildReviewHref(['rating' => $starKey, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === $starKey ? ' active' : '' ?>">
+            <a href="<?= e($buildReviewHref(['rating' => $starKey, 'page' => 1])) ?>" class="status-tab<?= $ratingFilter === $starKey ? ' active' : '' ?>"<?= $ratingFilter === $starKey ? ' aria-current="page"' : '' ?>>
                 <span><?= $star ?> ★</span>
                 <span class="status-tab-count"><?= number_format($ratingCounts[$star]) ?></span>
             </a>

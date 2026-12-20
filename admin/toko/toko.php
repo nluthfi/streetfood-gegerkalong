@@ -280,7 +280,7 @@ include '../../app/views/layout/sidebar.php';
                 }
                 $tabHref = 'toko.php' . ($tabArgs ? '?' . http_build_query($tabArgs) : '');
             ?>
-            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $tabKey ? ' active' : '' ?>">
+            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $tabKey ? ' active' : '' ?>"<?= $statusFilter === $tabKey ? ' aria-current="page"' : '' ?>>
                 <span><?= e($tabMeta['label']) ?></span>
                 <span class="status-tab-count"><?= number_format($tabMeta['count']) ?></span>
             </a>

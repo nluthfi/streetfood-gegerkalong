@@ -416,7 +416,7 @@ include '../../app/views/layout/sidebar.php';
                 }
                 $tabHref = 'pesanan.php' . ($queryArgs ? '?' . http_build_query($queryArgs) : '');
             ?>
-            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $key ? ' active' : '' ?>">
+            <a href="<?= e($tabHref) ?>" class="status-tab<?= $statusFilter === $key ? ' active' : '' ?>"<?= $statusFilter === $key ? ' aria-current="page"' : '' ?>>
                 <span><?= e($label) ?></span>
                 <span class="status-tab-count"><?= number_format($statusCounts[$countKey]) ?></span>
             </a>

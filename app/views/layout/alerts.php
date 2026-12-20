@@ -34,9 +34,11 @@ function render_admin_pagination(int $page, int $totalPages, callable $buildHref
 
     echo '<nav class="mt-3" aria-label="' . e($ariaLabel) . '"><ul class="pagination flex-wrap">';
     for ($p = 1; $p <= $totalPages; $p++) {
-        $activeClass = $p === $page ? ' active' : '';
+        $isActive = $p === $page;
+        $activeClass = $isActive ? ' active' : '';
+        $ariaCurrent = $isActive ? ' aria-current="page"' : '';
         echo '<li class="page-item' . $activeClass . '">'
-            . '<a class="page-link" href="' . e((string) $buildHref($p)) . '">' . $p . '</a>'
+            . '<a class="page-link" href="' . e((string) $buildHref($p)) . '"' . $ariaCurrent . '>' . $p . '</a>'
             . '</li>';
     }
     echo '</ul></nav>';
