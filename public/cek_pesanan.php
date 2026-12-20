@@ -726,7 +726,8 @@ $statusMeta = [
             if (reasonInput) {
                 chips.forEach((chip) => {
                     chip.addEventListener('click', () => {
-                        reasonInput.value = chip.dataset.reason || '';
+                        const chipReason = chip.dataset.reason || '';
+                        reasonInput.value = reasonInput.value.trim() === chipReason ? '' : chipReason;
                         syncCancelChips();
                         if (typeof reasonInput.focus === 'function') reasonInput.focus();
                     });

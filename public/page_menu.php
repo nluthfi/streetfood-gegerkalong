@@ -503,7 +503,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
                                         <?php endif; ?>
                                         <div class="qty-control" id="qty-<?= (int) $menu['id_menu'] ?>">
                                             <?php if ($isAvailable): ?>
-                                            <button type="button" class="btn-add" onclick="addToCart(<?= (int) $menu['id_menu'] ?>)">
+                                            <button type="button" class="btn-add" aria-label="Tambah <?= e($menu['nama_menu']) ?>" onclick="addToCart(<?= (int) $menu['id_menu'] ?>)">
                                                 <i class="fas fa-plus" aria-hidden="true"></i> Tambah
                                             </button>
                                             <?php else: ?>
@@ -866,22 +866,29 @@ $storeMetaDescription = implode(' · ', $metaParts);
         });
     }
 
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>'"]/g, char => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[char]));
+    }
+
     function renderQtyControl(id) {
         const el = document.querySelector('.menu-item[data-id="' + id + '"]');
         const qtyEl = document.getElementById('qty-' + id);
         if (!qtyEl || !el || el.dataset.available !== '1') return;
         const item = cart[id];
+        const itemLabel = escapeHtml((item && item.nama) || el.dataset.nama || 'menu');
         el.classList.toggle('in-cart', Boolean(item && item.qty > 0));
         if (!item || item.qty === 0) {
-            qtyEl.innerHTML = '<button type="button" class="btn-add" aria-label="Tambah menu" onclick="addToCart(' + id +
+            qtyEl.innerHTML = '<button type="button" class="btn-add" aria-label="Tambah ' + itemLabel + '" onclick="addToCart(' + id +
                 ')"><i class="fas fa-plus" aria-hidden="true"></i> Tambah</button>';
         } else {
             qtyEl.innerHTML =
                 '<div style="display:flex;align-items:center;gap:6px">' +
-                '<button type="button" class="btn-qty btn-qty-minus" aria-label="Kurangi jumlah" onclick="changeQty(' + id +
+                '<button type="button" class="btn-qty btn-qty-minus" aria-label="Kurangi jumlah ' + itemLabel + '" onclick="changeQty(' + id +
                 ',-1)"><i class="fas fa-minus" aria-hidden="true" style="font-size:11px"></i></button>' +
                 '<span class="qty-num">' + item.qty + '</span>' +
-                '<button type="button" class="btn-qty btn-qty-plus" aria-label="Tambah jumlah" onclick="changeQty(' + id +
+                '<button type="button" class="btn-qty btn-qty-plus" aria-label="Tambah jumlah ' + itemLabel + '" onclick="changeQty(' + id +
                 ',1)"><i class="fas fa-plus" aria-hidden="true" style="font-size:11px"></i></button>' +
                 '</div>';
         }
@@ -969,30 +976,28 @@ $storeMetaDescription = implode(' · ', $metaParts);
                 '<div style="text-align:center;padding:40px;color:var(--text-muted)"><i class="fas fa-shopping-cart" aria-hidden="true" style="font-size:36px;opacity:.3;display:block;margin-bottom:12px"></i><p>Keranjang masih kosong</p></div>';
             return;
         }
-        const escapeHtml = value => String(value).replace(/[&<>'"]/g, char => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-        }[char]));
-        list.innerHTML = items.map(([id, item]) =>
-            '<div class="cart-item">' +
+        list.innerHTML = items.map(([id, item]) => {
+            const safeName = escapeHtml(item.nama || 'menu');
+            return '<div class="cart-item">' +
             '<div class="cart-item-img">' +
             (item.foto
                 ? '<img src="' + escapeHtml(item.foto) + '" alt="" onerror="this.parentElement.innerHTML=\'<i class=\\\'fas fa-utensils\\\' aria-hidden=\\\'true\\\'></i>\'">'
                 : '<i class="fas fa-utensils" aria-hidden="true"></i>') +
             '</div>' +
             '<div class="cart-item-info">' +
-            '<h5>' + escapeHtml(item.nama) + '</h5>' +
+            '<h5>' + safeName + '</h5>' +
             '<div class="price">' + fmt(item.harga) + '</div>' +
             '<div class="cart-item-sub">Subtotal: ' + fmt(item.harga * item.qty) + '</div>' +
             '</div>' +
             '<div class="cart-item-qty">' +
-            '<button type="button" class="btn-qty btn-qty-minus" aria-label="Kurangi jumlah" onclick="changeQty(' + id +
+            '<button type="button" class="btn-qty btn-qty-minus" aria-label="Kurangi jumlah ' + safeName + '" onclick="changeQty(' + id +
             ',-1)"><i class="fas fa-minus" aria-hidden="true" style="font-size:11px"></i></button>' +
             '<span class="qty-num">' + item.qty + '</span>' +
-            '<button type="button" class="btn-qty btn-qty-plus" aria-label="Tambah jumlah" onclick="changeQty(' + id +
+            '<button type="button" class="btn-qty btn-qty-plus" aria-label="Tambah jumlah ' + safeName + '" onclick="changeQty(' + id +
             ',1)"><i class="fas fa-plus" aria-hidden="true" style="font-size:11px"></i></button>' +
             '</div>' +
-            '</div>'
-        ).join('');
+            '</div>';
+        }).join('');
     }
 
     function openCart() {
