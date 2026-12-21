@@ -4063,6 +4063,81 @@ for (const rel of [
             menuBulkBox.checked = true;
             (menuWinListeners.pageshow || []).forEach(fn => fn());
             assert.equal(menuAvailBtn.disabled, false);
+
+            // index.php: hidden-tab polling skip, visibilitychange resume, and live open-count filter sync
+            const liveCardOpen = makeElement({
+                classes: ['store-card'],
+                dataset: { id: '91', order: '0', title: 'warung pagi', nama: 'warung pagi', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '1', minHarga: '10000' },
+            });
+            const liveCardToggle = makeElement({
+                classes: ['store-card'],
+                dataset: { id: '92', order: '1', title: 'warung malam', nama: 'warung malam', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '1', minHarga: '10000' },
+            });
+            const liveStatus1 = makeElement({ classes: ['card-status'], dataset: { jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0' } });
+            const liveStatus2 = makeElement({ classes: ['card-status'], dataset: { jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0' } });
+            const liveStatBuka = makeElement({ id: 'statBuka' });
+            const liveCountVisible = makeElement({ id: 'countVisible' });
+            const liveGrid = makeElement({ id: 'storesGrid' });
+            const liveDocListeners = {};
+            let liveIntervalFn = null;
+            const liveDoc = {
+                hidden: true,
+                getElementById: id => ({
+                    searchInput: makeElement({ value: '' }),
+                    sortSelect: makeElement({ value: '' }),
+                    storesGrid: liveGrid,
+                    countVisible: liveCountVisible,
+                    emptyState: makeElement(),
+                    filterDot: makeElement(),
+                    btnFilter: makeElement(),
+                    statBuka: liveStatBuka,
+                    'chip-all': makeElement({ classes: ['fchip', 'active'] }),
+                    'chip-buka': makeElement({ classes: ['fchip'] }),
+                }[id] || null),
+                querySelectorAll(sel) {
+                    if (sel === '.store-card') return [liveCardOpen, liveCardToggle];
+                    if (sel === '.card-status') return [liveStatus1, liveStatus2];
+                    return [];
+                },
+                addEventListener: (t, fn) => (liveDocListeners[t] ||= []).push(fn),
+            };
+            const liveCtx = {
+                Intl,
+                Date,
+                URLSearchParams,
+                setTimeout,
+                clearTimeout,
+                setInterval: fn => { liveIntervalFn = fn; return 1; },
+                localStorage: makeStorage(),
+                window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+                document: liveDoc,
+            };
+            vm.runInNewContext(extractScripts('public/index.php')[0], liveCtx);
+            liveCtx.toggleChip('buka');
+            assert.equal(liveCountVisible.textContent, 2);
+            liveStatus2.dataset.paused = '1';
+            liveCardToggle.dataset.paused = '1';
+            liveIntervalFn();
+            assert.equal(liveStatBuka.textContent, 2);
+            assert.equal(liveCountVisible.textContent, 2);
+            liveDoc.hidden = false;
+            (liveDocListeners.visibilitychange || []).forEach(fn => fn());
+            assert.equal(liveStatBuka.textContent, 1);
+            assert.equal(liveCountVisible.textContent, 1);
+
+            // Quick-order pattern rejects whitespace-only and lone '#' while allowing positive IDs
+            const quickOrderRe = new RegExp('^(?:' + String.raw`\s*#?[1-9]\d*\s*` + ')$', 'v');
+            assert.equal(quickOrderRe.test('12'), true);
+            assert.equal(quickOrderRe.test(' #45 '), true);
+            assert.equal(quickOrderRe.test('   '), false);
+            assert.equal(quickOrderRe.test('#'), false);
+            assert.equal(quickOrderRe.test('#0'), false);
+
+            // style.css: @media print enforces dark print colors on order table links, notes, and wait badges
+            const printCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+            assert.match(printCss, /body:not\(\.modal-open\)\s+\.review-store-link/);
+            assert.match(printCss, /body:not\(\.modal-open\)\s+\.order-cancel-note/);
+            assert.match(printCss, /body:not\(\.modal-open\)\s+\.order-wait-badge\.is-overdue/);
         }
     }
 }

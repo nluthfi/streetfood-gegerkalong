@@ -1354,6 +1354,19 @@ try {
         'export_csv mode=items returns aggregated item sales CSV'
     );
 
+    $custCsvOwnerEarly = http_request(
+        $baseUrl . '/admin/pesanan/export_csv.php?mode=customers&q=' . rawurlencode('#' . $createdOrderId),
+        null,
+        $ownerJar
+    );
+    e2e_true(
+        $custCsvOwnerEarly['status'] === 200
+            && str_contains(strtolower($custCsvOwnerEarly['headers']), 'text/csv')
+            && str_contains($custCsvOwnerEarly['body'], 'Nama Pelanggan')
+            && str_contains($custCsvOwnerEarly['body'], 'Pelanggan E2E'),
+        'export_csv mode=customers returns scoped customer retention CSV for store owner'
+    );
+
     $catalogPage = http_request($baseUrl . '/public/index.php', null, $anonJar);
     e2e_true(
         $catalogPage['status'] === 200
@@ -2742,6 +2755,41 @@ try {
             && str_contains($dupKatView['body'], 'Nama kategori tersebut sudah ada.'),
         'master add forms enforce image accept filters, accessible labels, and duplicate-name guards'
     );
+
+    // Dashboard retention section & customers CSV export + users username title
+    $dashAdminView = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    $custCsvAdmin = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=customers', null, $adminJar);
+    $usersView = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
+    e2e_true(
+        $dashAdminView['status'] === 200
+            && str_contains($dashAdminView['body'], 'Retensi &amp; Pelanggan Loyal')
+            && str_contains($dashAdminView['body'], 'export_csv.php?mode=customers')
+            && $custCsvAdmin['status'] === 200
+            && str_contains(strtolower($custCsvAdmin['headers']), 'text/csv')
+            && str_contains($custCsvAdmin['body'], 'Nama Pelanggan')
+            && str_contains($custCsvAdmin['body'], 'Pelanggan E2E')
+            && $usersView['status'] === 200
+            && str_contains($usersView['body'], 'title="3–50 karakter:'),
+        'dashboard renders retention summary, export_csv mode=customers exports CSV, and users.php emits username validation title'
+    );
+
+    // cek_pesanan.php prunes stale session order IDs when an order no longer exists
+    if ($createdOrderId > 0) {
+        $delStaleOrder = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');
+        $delStaleOrder->bind_param('i', $createdOrderId);
+        $delStaleOrder->execute();
+        $createdOrderId = 0;
+
+        $prunedTrack = http_request($baseUrl . '/public/cek_pesanan.php', null, $customerJar);
+        $prunedHome = http_request($baseUrl . '/public/index.php', null, $customerJar);
+        e2e_true(
+            $prunedTrack['status'] === 200
+                && !str_contains($prunedTrack['body'], 'session-orders-box')
+                && $prunedHome['status'] === 200
+                && !str_contains($prunedHome['body'], 'class="nav-order-badge"'),
+            'cek_pesanan.php prunes deleted order IDs from session recent_orders'
+        );
+    }
 
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {

@@ -477,6 +477,54 @@ try {
         static fn(): bool => has_duplicate_master_name($db, 'users', 'admin1'),
         'has_duplicate_master_name rejects non-allowlisted tables'
     );
+
+    // 14. Verify fetch_customer_retention_summary merges 08/+62 phones, picks latest name, and excludes cancelled orders
+    $retPrefix = '0899' . substr((string) random_int(1000000, 9999999), 0, 7);
+    $retPhoneA = $retPrefix;
+    $retPhoneB = '+62 ' . substr($retPrefix, 1, 3) . '-' . substr($retPrefix, 4);
+    $retPhoneSingle = '0888' . substr((string) random_int(1000000, 9999999), 0, 7);
+    $retIns = $db->prepare(
+        "INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, total, status, tanggal_pesanan)
+         VALUES (?, ?, ?, ?, ?, ?)"
+    );
+    $retStoreId = $storeId;
+    $retName1 = 'Retensi Awal';
+    $retAmt1 = 15000;
+    $retDone = 'selesai';
+    $retTs1 = '2026-12-01 10:00:00';
+    $retIns->bind_param('ississ', $retStoreId, $retName1, $retPhoneA, $retAmt1, $retDone, $retTs1);
+    $retIns->execute();
+
+    $retName2 = 'Retensi Terbaru';
+    $retAmt2 = 25000;
+    $retTs2 = '2026-12-05 14:00:00';
+    $retIns->bind_param('ississ', $retStoreId, $retName2, $retPhoneB, $retAmt2, $retDone, $retTs2);
+    $retIns->execute();
+
+    $retNameCancel = 'Retensi Batal';
+    $retAmtCancel = 99000;
+    $retCancel = 'dibatalkan';
+    $retTs3 = '2026-12-06 16:00:00';
+    $retIns->bind_param('ississ', $retStoreId, $retNameCancel, $retPhoneA, $retAmtCancel, $retCancel, $retTs3);
+    $retIns->execute();
+
+    $retNameOther = 'Pelanggan Tunggal';
+    $retAmtOther = 12000;
+    $retIns->bind_param('ississ', $retStoreId, $retNameOther, $retPhoneSingle, $retAmtOther, $retDone, $retTs2);
+    $retIns->execute();
+
+    $retSummary = fetch_customer_retention_summary($db, build_order_filters($retStoreId, ['q' => 'Retensi']), 5);
+    db_check_true(
+        (int) $retSummary['unique_customers'] === 1
+            && (int) $retSummary['repeat_customers'] === 1
+            && (int) $retSummary['repeat_orders'] === 2
+            && (int) $retSummary['total_orders'] === 2
+            && count($retSummary['customers']) === 1
+            && ($retSummary['customers'][0]['customer_name'] ?? '') === 'Retensi Terbaru'
+            && (int) ($retSummary['customers'][0]['order_count'] ?? 0) === 2
+            && (int) ($retSummary['customers'][0]['total_spent'] ?? 0) === 40000,
+        'fetch_customer_retention_summary consolidates 08/+62 phone variants, picks latest name, and excludes cancelled orders'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();
