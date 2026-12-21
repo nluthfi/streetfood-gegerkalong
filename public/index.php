@@ -453,6 +453,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         </div>
     </div>
 
+    <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
     <script>
     const FAV_STORES_KEY = 'streetfood_favorite_stores';
     // simpan state filter
@@ -1121,38 +1122,13 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         });
     }
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeFilter();
-        if (e.key === 'Tab') {
-            const panel = document.getElementById('filterPanel');
-            if (panel && panel.classList.contains('show') && typeof panel.querySelectorAll === 'function') {
-                const focusable = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-                    .filter(el => !el.hidden);
-                if (focusable.length) {
-                    const first = focusable[0];
-                    const last = focusable[focusable.length - 1];
-                    if (e.shiftKey && document.activeElement === first) {
-                        e.preventDefault();
-                        if (typeof last.focus === 'function') last.focus();
-                    } else if (!e.shiftKey && document.activeElement === last) {
-                        e.preventDefault();
-                        if (typeof first.focus === 'function') first.focus();
-                    }
-                }
-            }
-        }
-        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            const panel = document.getElementById('filterPanel');
-            if (panel && panel.classList.contains('show')) return;
-            const tag = e.target && e.target.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
-            const searchEl = document.getElementById('searchInput');
-            if (searchEl && typeof searchEl.focus === 'function') {
-                e.preventDefault();
-                searchEl.focus();
-            }
-        }
-    });
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindStorefrontShortcuts === 'function') {
+        window.streetfoodBindStorefrontShortcuts({
+            dialogId: 'filterPanel',
+            onEscape: closeFilter,
+            searchInputId: 'searchInput',
+        });
+    }
 
     function syncFavoritesFromStorage() {
         favoriteStores = loadFavoriteStores();

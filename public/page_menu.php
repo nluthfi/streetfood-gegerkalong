@@ -1501,38 +1501,13 @@ $storeMetaDescription = implode(' · ', $metaParts);
         return removed > 0 || updated > 0;
     }
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeCart();
-        if (e.key === 'Tab') {
-            const drawer = document.getElementById('cartDrawer');
-            if (drawer && drawer.classList.contains('show') && typeof drawer.querySelectorAll === 'function') {
-                const focusable = [...drawer.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-                    .filter(el => !el.hidden);
-                if (focusable.length) {
-                    const first = focusable[0];
-                    const last = focusable[focusable.length - 1];
-                    if (e.shiftKey && document.activeElement === first) {
-                        e.preventDefault();
-                        if (typeof last.focus === 'function') last.focus();
-                    } else if (!e.shiftKey && document.activeElement === last) {
-                        e.preventDefault();
-                        if (typeof first.focus === 'function') first.focus();
-                    }
-                }
-            }
-        }
-        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            const drawer = document.getElementById('cartDrawer');
-            if (drawer && drawer.classList.contains('show')) return;
-            const tag = e.target && e.target.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
-            const searchEl = document.getElementById('searchMenuInput');
-            if (searchEl && typeof searchEl.focus === 'function') {
-                e.preventDefault();
-                searchEl.focus();
-            }
-        }
-    });
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindStorefrontShortcuts === 'function') {
+        window.streetfoodBindStorefrontShortcuts({
+            dialogId: 'cartDrawer',
+            onEscape: closeCart,
+            searchInputId: 'searchMenuInput',
+        });
+    }
 
     try {
         const reviewerInput = document.getElementById('nama_pengulas');

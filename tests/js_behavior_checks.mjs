@@ -3005,6 +3005,7 @@ for (const rel of [
                 addEventListener(type, fn) { (cancelDocListeners[type] ||= []).push(fn); },
             },
         };
+        vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), cancelCtx);
         vm.runInNewContext(extractScripts('public/index.php')[0], cancelCtx);
         cancelCtx.openFilter();
         assert.equal(panelEl.getAttribute('aria-hidden'), 'false');
@@ -3067,6 +3068,7 @@ for (const rel of [
             .replace(/terlaris: [^\n]*/, 'terlaris: false,')
             .replace(/tersedia: [^\n]*/, 'tersedia: false,')
             .replace(/sort: [^\n]*/, 'sort: "",');
+        vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), pmCtx);
         vm.runInNewContext(pmSrc, pmCtx);
         assert.equal(cartFloatEl.tabIndex, -1);
         assert.equal(cartFloatEl.getAttribute('aria-hidden'), 'true');
@@ -3470,6 +3472,7 @@ for (const rel of [
                 addEventListener: (t, fn) => (filterDocListeners[t] ||= []).push(fn),
             },
         };
+        vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), filterTrapCtx);
         vm.runInNewContext(extractScripts('public/index.php')[0], filterTrapCtx);
         filterTrapCtx.openFilter();
         assert.equal(filterPanelEl.inert, false);
@@ -3539,6 +3542,7 @@ for (const rel of [
                 addEventListener: (t, fn) => (emptyPmDocListeners[t] ||= []).push(fn),
             },
         };
+        vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), emptyPmCtx);
         vm.runInNewContext(emptyPmSrc, emptyPmCtx);
         vm.runInNewContext("menuState.search = 'bakso'; applyMenuFilters(true);", emptyPmCtx);
         assert.ok(emptyReplacedUrls.some(u => u.includes('search_menu=bakso')));
