@@ -163,6 +163,15 @@ function validate_phone(string $phone): string
 }
 
 /**
+ * Returns HTML pattern and title attributes enforcing at least 6 digits on tel inputs.
+ */
+function phone_input_attrs(): string
+{
+    return 'pattern="[+\(\) \-]*\d(?:[+\(\) \-]*\d){5,}[0-9+\(\) \-]*" '
+        . 'title="Masukkan nomor telepon minimal 6 digit angka (contoh: 081234567890)"';
+}
+
+/**
  * Validates password length rules (8-72 bytes) and returns 'length' or null.
  */
 function validate_password_rules(string $password): ?string

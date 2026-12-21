@@ -152,8 +152,7 @@ include '../../app/views/layout/sidebar.php';
                 <div class="mb-3">
                     <label for="no_telepon" class="form-label">Nomor Telepon</label>
                     <input type="tel" id="no_telepon" name="no_telepon" class="form-control"
-                        maxlength="30" pattern="[+\(\) \-]*\d(?:[+\(\) \-]*\d){5,}[0-9+\(\) \-]*"
-                        title="Masukkan nomor telepon minimal 6 digit angka (contoh: 081234567890)"
+                        maxlength="30" <?= phone_input_attrs() ?>
                         value="<?= e($toko['no_telepon'] ?? '') ?>" required>
                 </div>
 

@@ -219,8 +219,7 @@ $statusMeta = [
                     <label for="no_telepon">Nomor Telepon Pemesan</label>
                     <input id="no_telepon" name="no_telepon" type="tel"
                         placeholder="Contoh: 081234567890" maxlength="30"
-                        pattern="[+\(\) \-]*\d(?:[+\(\) \-]*\d){5,}[0-9+\(\) \-]*"
-                        title="Masukkan nomor telepon minimal 6 digit angka (contoh: 081234567890)"
+                        <?= phone_input_attrs() ?>
                         value="<?= e($inputPhone) ?>"<?= (!$order && $prefillId !== '' && $_SERVER['REQUEST_METHOD'] !== 'POST') ? ' autofocus' : '' ?> required>
                 </div>
                 <button type="submit" class="btn-track-submit">
