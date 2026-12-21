@@ -548,4 +548,10 @@ check_true(
     'render_order_courier_quick_links outputs wrapped/inline courier controls only for active courier orders'
 );
 
+$telAttrs = phone_input_attrs();
+check_true(
+    str_contains($telAttrs, 'pattern="') && str_contains($telAttrs, 'title="'),
+    'phone_input_attrs returns shared HTML5 tel pattern and title attributes'
+);
+
 echo "All security and validation checks passed.\n";

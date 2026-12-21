@@ -2375,7 +2375,7 @@ for (const rel of [
     assert.equal(copiedShareUrl, '');
 
     // HTML5 input patterns compile cleanly under Unicode Sets ('v') and 'u' flags
-    for (const relPath of ['public/cek_pesanan.php', 'public/checkout.php', 'admin/toko/tambah_toko.php', 'admin/toko/edit_toko.php']) {
+    for (const relPath of ['app/config/security.php', 'public/cek_pesanan.php']) {
         const html = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
         const patterns = [...html.matchAll(/\bpattern="([^"]+)"/g)].map(m => m[1]);
         assert.ok(patterns.length > 0, `${relPath} should define input patterns`);
@@ -2383,6 +2383,10 @@ for (const rel of [
             assert.doesNotThrow(() => new RegExp(`^(?:${pat})$`, 'v'), `${relPath} pattern invalid in v mode: ${pat}`);
             assert.doesNotThrow(() => new RegExp(`^(?:${pat})$`, 'u'), `${relPath} pattern invalid in u mode: ${pat}`);
         });
+    }
+    for (const relPath of ['public/checkout.php', 'public/cek_pesanan.php', 'admin/toko/tambah_toko.php', 'admin/toko/edit_toko.php']) {
+        const src = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+        assert.ok(src.includes('phone_input_attrs()'), `${relPath} should reuse phone_input_attrs()`);
     }
 
     // page_menu.php: external empty-cart sync closes open drawer and pageshow syncs starPickerHint
@@ -3825,6 +3829,234 @@ for (const rel of [
             assert.ok(styleCssFocus.includes(sel), `expected ${sel} in style.css`);
         }
         assert.doesNotMatch(styleCssFocus, /\.recent-order-chip:focus-visible\s*\{[^}]*outline:\s*none/);
+
+        // page_menu.php: deleting one cart item focuses neighbor item control, and addToCart clears inline float transform
+        {
+            const neighborMinus = makeElement({ classes: ['btn-qty', 'btn-qty-minus'] });
+            let neighborFocused = 0;
+            neighborMinus.focus = () => { neighborFocused += 1; };
+            const itemRow1 = makeElement({ classes: ['cart-item'], dataset: { cartId: '77' } });
+            const itemRow2 = makeElement({ classes: ['cart-item'], dataset: { cartId: '78' } });
+            itemRow2.querySelector = sel => (sel === '.btn-qty-minus' ? neighborMinus : null);
+            const activeItemMinus = makeElement({ classes: ['btn-qty', 'btn-qty-minus'] });
+            activeItemMinus.closest = sel => (sel === '.cart-item[data-cart-id]' ? itemRow1 : null);
+            const cartDrawerEl = makeElement({ id: 'cartDrawer', classes: ['cart-drawer', 'show'] });
+            cartDrawerEl.querySelector = () => makeElement({ classes: ['cart-close'] });
+            const cartListEl = makeElement({ id: 'cartItemsList' });
+            let firstListRead = true;
+            cartListEl.querySelectorAll = sel => {
+                if (sel !== '.cart-item[data-cart-id]') return [];
+                if (firstListRead) {
+                    firstListRead = false;
+                    return [itemRow1, itemRow2];
+                }
+                return [itemRow2];
+            };
+            cartListEl.querySelector = () => null;
+            const menu77 = makeElement({ classes: ['menu-item'], dataset: { id: '77', nama: 'Mie', harga: '10000', available: '1', katId: '1', order: '0' } });
+            const menu78 = makeElement({ classes: ['menu-item'], dataset: { id: '78', nama: 'Teh', harga: '5000', available: '1', katId: '1', order: '1' } });
+            const floatEl = makeElement({ id: 'cartFloat', style: {} });
+            let pulseResetFn = null;
+            const neighborDoc = {
+                body: { style: {} },
+                activeElement: activeItemMinus,
+                getElementById: id => ({
+                    cartDrawer: cartDrawerEl,
+                    cartItemsList: cartListEl,
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartFloat: floatEl,
+                    checkoutButton: makeElement(),
+                    'qty-77': makeElement(),
+                    'qty-78': makeElement(),
+                    menuFlatList: makeElement(),
+                    menuGroupedList: makeElement(),
+                    'kat-list-1': makeElement(),
+                }[id] || null),
+                querySelector: sel => (sel === '.menu-item[data-id="77"]' ? menu77 : (sel === '.menu-item[data-id="78"]' ? menu78 : null)),
+                querySelectorAll: sel => (sel === '.menu-item' ? [menu77, menu78] : []),
+                addEventListener() {},
+            };
+            const neighborCtx = {
+                URLSearchParams,
+                setTimeout: (fn) => { pulseResetFn = fn; return 1; },
+                clearTimeout,
+                localStorage: makeStorage({
+                    streetfood_cart_toko_5: JSON.stringify({
+                        '77': { nama: 'Mie', harga: 10000, foto: '', qty: 1 },
+                        '78': { nama: 'Teh', harga: 5000, foto: '', qty: 1 },
+                    }),
+                }),
+                window: { location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' }, history: { replaceState() {} }, addEventListener() {} },
+                document: neighborDoc,
+            };
+            vm.runInNewContext(emptyPmSrc, neighborCtx);
+            neighborCtx.changeQty(77, -1);
+            assert.equal(neighborFocused, 1);
+            neighborCtx.addToCart(77);
+            assert.notEqual(floatEl.style.transform, '');
+            pulseResetFn();
+            assert.equal(floatEl.style.transform, '');
+        }
+
+        // Hidden-tab auto-refresh guard & partial-phone chip validity on cek_pesanan, kurir, dashboard, and pesanan
+        {
+            const partialHint = makeElement({ id: 'recentOrdersHint', hidden: true });
+            const partialId = makeElement({ id: 'id_pesanan', value: '' });
+            const partialPhone = makeElement({ id: 'no_telepon', value: '081' });
+            let partialReported = 0;
+            let partialSubmitted = 0;
+            const partialForm = {
+                addEventListener() {},
+                reportValidity: () => { partialReported += 1; return false; },
+                requestSubmit: () => { partialSubmitted += 1; },
+            };
+            partialId.closest = () => partialForm;
+            partialPhone.closest = () => partialForm;
+            const partialList = makeElement({ id: 'recentOrdersList' });
+            const hiddenDocListeners = {};
+            const cekDoc = {
+                hidden: true,
+                getElementById: id => ({
+                    recentOrdersBox: makeElement({ hidden: true }),
+                    recentOrdersList: partialList,
+                    recentOrdersHint: partialHint,
+                    id_pesanan: partialId,
+                    no_telepon: partialPhone,
+                    trackAutoRefreshBar: makeElement({ dataset: { orderId: '12' } }),
+                    trackAutoRefreshText: makeElement(),
+                    toggleAutoRefreshBtn: makeElement({ textContent: 'Jeda' }),
+                }[id] || null),
+                querySelectorAll: () => [],
+                createElement: () => makeElement(),
+                addEventListener: (t, fn) => (hiddenDocListeners[t] ||= []).push(fn),
+            };
+            let scheduledTimers = 0;
+            vm.runInNewContext(toggleCekScript, {
+                localStorage: makeStorage({
+                    streetfood_recent_orders: JSON.stringify([{ id: 55, toko: 'Warung', total: 10000, created_at: '20 Dec 2026' }]),
+                }),
+                sessionStorage: makeStorage(),
+                setTimeout: () => { scheduledTimers += 1; return scheduledTimers; },
+                clearTimeout() {},
+                window: { location: {}, addEventListener() {} },
+                document: cekDoc,
+            });
+            assert.equal(scheduledTimers, 0);
+            cekDoc.hidden = false;
+            (hiddenDocListeners.visibilitychange || []).forEach(fn => fn());
+            assert.equal(scheduledTimers, 1);
+            await partialList.children[0].dispatchEvent('click');
+            assert.equal(partialSubmitted, 0);
+            assert.equal(partialReported, 1);
+            assert.equal(partialHint.hidden, true);
+
+            let kurirTimers = 0;
+            const kurirDocListeners = {};
+            const kurirDoc = {
+                hidden: true,
+                getElementById: id => ({
+                    courierAutoRefreshBar: makeElement({ dataset: { refreshUrl: 'kurir.php?token=abc' } }),
+                    courierAutoRefreshText: makeElement(),
+                    toggleCourierRefreshBtn: makeElement({ textContent: 'Jeda' }),
+                }[id] || null),
+                querySelectorAll: () => [],
+                addEventListener: (t, fn) => (kurirDocListeners[t] ||= []).push(fn),
+            };
+            vm.runInNewContext(kurirScript, {
+                sessionStorage: makeStorage(),
+                setTimeout: () => { kurirTimers += 1; return kurirTimers; },
+                clearTimeout() {},
+                window: { location: {}, addEventListener() {} },
+                document: kurirDoc,
+            });
+            assert.equal(kurirTimers, 0);
+            kurirDoc.hidden = false;
+            (kurirDocListeners.visibilitychange || []).forEach(fn => fn());
+            assert.equal(kurirTimers, 1);
+        }
+
+        // pesanan.php & dashboard.php & menu.php: hidden-tab tick skip, modal close reset, and pageshow bulk sync
+        {
+            const mStatusSel = makeElement({ value: 'baru' });
+            const mMitraSel = makeElement({ value: '' });
+            const mReasonInput = makeElement({ hidden: true, disabled: true });
+            let modalResetCount = 0;
+            const mForm = makeElement();
+            mForm.reset = () => {
+                modalResetCount += 1;
+                mStatusSel.value = 'baru';
+                mMitraSel.value = '';
+            };
+            mForm.querySelector = sel => (sel === '[data-cancel-reason]' ? mReasonInput : (sel === 'select[name="id_mitra"]' ? mMitraSel : null));
+            mStatusSel.closest = sel => (sel === 'form' ? mForm : null);
+            const bulkBox = makeElement({ checked: false, dataset: { status: 'baru', hasMitra: '0' } });
+            const bulkDiprosesBtn = makeElement({ value: 'diproses', disabled: true });
+            const refreshTextEl = makeElement();
+            const docListeners = {};
+            const winListeners = {};
+            const orderDoc = {
+                hidden: true,
+                getElementById: id => ({
+                    ordersAutoRefreshBar: makeElement(),
+                    ordersAutoRefreshText: refreshTextEl,
+                    toggleOrdersRefreshBtn: makeElement({ textContent: 'Jeda' }),
+                    selectAllOrders: makeElement(),
+                    bulkSelectedOrderCount: makeElement(),
+                }[id] || null),
+                addEventListener: (t, fn) => (docListeners[t] ||= []).push(fn),
+                querySelectorAll: sel => {
+                    if (sel === '[data-status-select]') return [mStatusSel];
+                    if (sel === '.order-bulk-checkbox') return [bulkBox];
+                    if (sel === '[data-bulk-order-btn]') return [bulkDiprosesBtn];
+                    if (sel === '.order-modal-update-box form select, .order-modal-update-box form input') return [mStatusSel];
+                    return [];
+                },
+            };
+            let orderIntervalFn = null;
+            let orderReloads = 0;
+            vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], {
+                URL,
+                encodeURIComponent,
+                setTimeout,
+                setInterval: (fn) => { orderIntervalFn = fn; return 1; },
+                sessionStorage: makeStorage(),
+                window: {
+                    location: { origin: 'https://streetfood.example', href: 'https://streetfood.example/admin/pesanan/pesanan.php', reload() { orderReloads += 1; } },
+                    addEventListener: (t, fn) => (winListeners[t] ||= []).push(fn),
+                },
+                document: orderDoc,
+            });
+            for (let i = 0; i < 35; i++) orderIntervalFn();
+            assert.equal(orderReloads, 0);
+            (docListeners['show.bs.modal'] || []).forEach(fn => fn());
+            mStatusSel.value = 'dibatalkan';
+            mStatusSel.dispatchEvent('change');
+            assert.equal(mReasonInput.hidden, false);
+            (docListeners['hidden.bs.modal'] || []).forEach(fn => fn({ target: { querySelector: sel => (sel === '.order-modal-update-box form' ? mForm : null) } }));
+            assert.equal(modalResetCount, 1);
+            assert.equal(mReasonInput.hidden, true);
+            assert.match(refreshTextEl.textContent, /Memperbarui daftar pesanan otomatis/);
+            bulkBox.checked = true;
+            (winListeners.pageshow || []).forEach(fn => fn());
+            assert.equal(bulkDiprosesBtn.disabled, false);
+
+            const menuBulkBox = makeElement({ checked: false, dataset: { available: '0' } });
+            const menuAvailBtn = makeElement({ value: '1', disabled: true });
+            const menuWinListeners = {};
+            vm.runInNewContext(extractScripts('admin/menu/menu.php')[0], {
+                window: { addEventListener: (t, fn) => (menuWinListeners[t] ||= []).push(fn) },
+                document: {
+                    getElementById: id => ({ selectAllMenus: makeElement(), bulkSelectedCount: makeElement() }[id] || null),
+                    querySelectorAll: sel => (sel === '.menu-bulk-checkbox' ? [menuBulkBox] : (sel === '[data-bulk-btn]' ? [menuAvailBtn] : [])),
+                },
+            });
+            menuBulkBox.checked = true;
+            (menuWinListeners.pageshow || []).forEach(fn => fn());
+            assert.equal(menuAvailBtn.disabled, false);
+        }
     }
 }
 

@@ -2719,6 +2719,30 @@ try {
         'admin pages emit noindex, aria-current, & bulk availability metadata, storefront emits inert dialogs, non-zero order patterns, & item ARIA labels, and auth/storefront CSS include focus-visible rings'
     );
 
+    // Master add forms preserve sidebar DB pending badge, label accessibility, image accept rules, and duplicate guards
+    $addKatView = http_request($baseUrl . '/admin/kategori/tambah_kategori.php', null, $adminJar);
+    $addBayarView = http_request($baseUrl . '/admin/bayar/tambah_bayar.php', null, $adminJar);
+    $addMitraView = http_request($baseUrl . '/admin/mitra/tambah_mitra.php', null, $adminJar);
+    $katSeed = $db->query('SELECT kategori_makanan FROM kategori ORDER BY id_kategori ASC LIMIT 1')->fetch_assoc();
+    $dupKatRes = http_request($baseUrl . '/admin/kategori/proses_tambah.php', [
+        'csrf_token' => extract_csrf($addKatView['body'], 'tambah_kategori.php'),
+        'kategori_makanan' => '  ' . strtoupper((string) ($katSeed['kategori_makanan'] ?? 'Makanan')) . '  ',
+    ], $adminJar);
+    $dupKatView = http_request($baseUrl . '/admin/kategori/tambah_kategori.php?error=duplicate', null, $adminJar);
+    e2e_true(
+        $addKatView['status'] === 200
+            && str_contains($addKatView['body'], 'for="kategori_makanan"')
+            && $addBayarView['status'] === 200
+            && str_contains($addBayarView['body'], 'accept="image/jpeg,image/png,image/webp"')
+            && $addMitraView['status'] === 200
+            && str_contains($addMitraView['body'], 'accept="image/jpeg,image/png,image/webp"')
+            && $dupKatRes['status'] === 302
+            && str_contains($dupKatRes['location'], 'tambah_kategori.php?error=duplicate')
+            && $dupKatView['status'] === 200
+            && str_contains($dupKatView['body'], 'Nama kategori tersebut sudah ada.'),
+        'master add forms enforce image accept filters, accessible labels, and duplicate-name guards'
+    );
+
     echo "All HTTP E2E checks passed.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . "\n");

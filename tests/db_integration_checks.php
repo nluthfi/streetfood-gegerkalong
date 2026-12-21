@@ -461,6 +461,22 @@ try {
         is_array($bulkLockStmt->get_result()->fetch_all(MYSQLI_ASSOC)),
         'bulk_status FOR UPDATE token lookup executes cleanly inside transaction'
     );
+
+    // 13. Verify has_duplicate_master_name checks case-insensitively with exclusion ID and rejects unknown tables
+    $katRow = $db->query('SELECT id_kategori, kategori_makanan FROM kategori ORDER BY id_kategori ASC LIMIT 1')->fetch_assoc();
+    db_check_true(is_array($katRow), 'seed database contains at least 1 category');
+    $katId = (int) $katRow['id_kategori'];
+    $katName = (string) $katRow['kategori_makanan'];
+    db_check_true(
+        has_duplicate_master_name($db, 'kategori', '  ' . strtoupper($katName) . '  ') === true
+            && has_duplicate_master_name($db, 'kategori', strtoupper($katName), $katId) === false
+            && has_duplicate_master_name($db, 'kategori', 'KategoriUnik_' . bin2hex(random_bytes(3))) === false,
+        'has_duplicate_master_name detects case-insensitive duplicates and honors excludeId'
+    );
+    db_check_invalid(
+        static fn(): bool => has_duplicate_master_name($db, 'users', 'admin1'),
+        'has_duplicate_master_name rejects non-allowlisted tables'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();
