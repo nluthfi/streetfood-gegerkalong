@@ -131,6 +131,7 @@ include '../../app/views/layout/sidebar.php';
                         <label for="username" class="form-label">Username</label>
                         <input type="text" id="username" name="username" class="form-control"
                             minlength="3" maxlength="50" pattern="[A-Za-z0-9_.-]{3,50}"
+                            title="3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung"
                             placeholder="Contoh: pemilik_yamin" required>
                     </div>
 
@@ -385,7 +386,7 @@ include '../../app/views/layout/sidebar.php';
         return sync;
     };
 
-    bindRoleStoreToggle(
+    const createRoleSync = bindRoleStoreToggle(
         document.getElementById('role'),
         document.getElementById('storeSelectGroup'),
         document.getElementById('id_toko')
@@ -401,6 +402,13 @@ include '../../app/views/layout/sidebar.php';
             );
             if (syncFn) accessSyncByForm.set(form, syncFn);
         });
+
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('pageshow', () => {
+                if (createRoleSync) createRoleSync();
+                accessSyncByForm.forEach((syncFn) => syncFn());
+            });
+        }
 
         document.querySelectorAll('.modal').forEach((modal) => {
             modal.addEventListener('hidden.bs.modal', () => {

@@ -3341,10 +3341,35 @@ body {
     }
 
     body:not(.modal-open) .custom-table th,
-    body:not(.modal-open) .custom-table td {
+    body:not(.modal-open) .custom-table td,
+    body:not(.modal-open) .review-store-link,
+    .modal.show .review-store-link {
         color: #111827 !important;
         border-color: #d1d5db !important;
         background: transparent !important;
+    }
+
+    body:not(.modal-open) .order-items-preview,
+    body:not(.modal-open) .order-note-preview,
+    .modal.show .order-note-preview {
+        color: #4b5563 !important;
+    }
+
+    body:not(.modal-open) .order-cancel-note,
+    .modal.show .order-cancel-note {
+        color: #991b1b !important;
+    }
+
+    body:not(.modal-open) .order-wait-badge {
+        background: #f3f4f6 !important;
+        color: #374151 !important;
+        border-color: #9ca3af !important;
+    }
+
+    body:not(.modal-open) .order-wait-badge.is-overdue {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+        border-color: #d97706 !important;
     }
 
     .status-badge-baru,
