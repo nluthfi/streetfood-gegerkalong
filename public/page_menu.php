@@ -899,6 +899,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         if (notice) notice.hidden = true;
     }
 
+    let cartBounceTimer = null;
     function addToCart(id) {
         const el = document.querySelector('.menu-item[data-id="' + id + '"]');
         if (!el || el.dataset.available !== '1') return;
@@ -918,8 +919,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         updateCartFloat();
         renderCartDrawer();
         const btn = document.getElementById('cartFloat');
+        clearTimeout(cartBounceTimer);
         btn.style.transform = 'translateX(-50%) translateY(0) scale(1.04)';
-        setTimeout(() => { btn.style.transform = ''; }, 180);
+        cartBounceTimer = setTimeout(() => { btn.style.transform = ''; }, 180);
     }
 
     function changeQty(id, delta) {

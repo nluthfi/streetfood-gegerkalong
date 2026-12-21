@@ -378,6 +378,8 @@ try {
         window.addEventListener('pageshow', () => {
             submitBtn.disabled = false;
             submitBtn.textContent = defaultLabel;
+            syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
+            syncPhoneValidity();
         });
     }
 })();

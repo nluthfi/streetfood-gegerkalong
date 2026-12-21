@@ -2334,9 +2334,9 @@ try {
     e2e_true(
         $storeWithReviewPage['status'] === 200
             && str_contains($storeWithReviewPage['body'], 'id="btnReviewQuickReset"')
-            && str_contains($storeWithReviewPage['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
+            && str_contains($storeWithReviewPage['body'], 'pattern="\s*#?[1-9]\d*\s*"')
             && $publicHomePage['status'] === 200
-            && str_contains($publicHomePage['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"'),
+            && str_contains($publicHomePage['body'], 'pattern="\s*#?[1-9]\d*\s*"'),
         'page_menu.php renders quick review filter reset button and public topbars validate quick-order input pattern'
     );
 
@@ -2705,9 +2705,9 @@ try {
             && str_contains($styleCssRes['body'], '.cart-close:focus-visible')
             && str_contains($styleCssRes['body'], '.btn-checkout:focus-visible')
             && str_contains($homeSeoRes['body'], 'style.css?v=' . asset_version())
-            && str_contains($homeSeoRes['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
+            && str_contains($homeSeoRes['body'], 'pattern="\s*#?[1-9]\d*\s*"')
             && str_contains($homeSeoRes['body'], 'id="filterPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Filter daftar toko" inert')
-            && str_contains($storeSeoRes['body'], 'pattern="\s*(?:#?[1-9]\d*)?\s*"')
+            && str_contains($storeSeoRes['body'], 'pattern="\s*#?[1-9]\d*\s*"')
             && str_contains($storeSeoRes['body'], 'id="cartDrawer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keranjang belanja" inert')
             && str_contains($storeSeoRes['body'], 'aria-label="Tambah ')
             && str_contains($trackViewRes['body'], 'pattern="\s*#?[1-9]\d*\s*"')

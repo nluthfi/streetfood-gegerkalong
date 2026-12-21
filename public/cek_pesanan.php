@@ -27,6 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $prefillId !== '') {
             $order = $bundle['order'];
             $inputPhone = (string) ($order['no_telepon'] ?? '');
             $details = $bundle['details'];
+        } else {
+            unset($_SESSION['recent_orders'][$sessionOrderId]);
         }
     }
 }
@@ -116,10 +118,17 @@ if ($sessionMap) {
     );
     $sStmt->bind_param(str_repeat('i', count($sessionIds)), ...$sessionIds);
     $sStmt->execute();
+    $validSessionIds = [];
     foreach ($sStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $sRow) {
         $oid = (int) $sRow['id_pesanan'];
         if (($sessionMap[$oid] ?? 0) === (int) $sRow['id_toko']) {
             $sessionOrderLinks[] = $sRow;
+            $validSessionIds[$oid] = true;
+        }
+    }
+    foreach ($sessionIds as $sid) {
+        if (!isset($validSessionIds[$sid])) {
+            unset($_SESSION['recent_orders'][$sid]);
         }
     }
 }
@@ -753,11 +762,13 @@ $statusMeta = [
                     }
                     cancelSubmitBtn.disabled = true;
                     cancelSubmitBtn.textContent = 'Membatalkan...';
+                    if (closeCancelBtn) closeCancelBtn.disabled = true;
                 });
                 if (typeof window.addEventListener === 'function') {
                     window.addEventListener('pageshow', () => {
                         cancelSubmitBtn.disabled = false;
                         cancelSubmitBtn.textContent = defaultCancelLabel;
+                        if (closeCancelBtn) closeCancelBtn.disabled = false;
                     });
                 }
             }
