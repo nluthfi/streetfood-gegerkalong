@@ -71,8 +71,8 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-4">
-                    <label class="section-title">Pilih Mitra :</label>
-                    <div class="checkbox-container">
+                    <span id="mitraGroupLabel" class="section-title">Pilih Mitra :</span>
+                    <div class="checkbox-container" role="group" aria-labelledby="mitraGroupLabel">
                         <?php while ($m = mysqli_fetch_assoc($mitra)): ?>
                         <label class="checkbox-card">
                             <input type="checkbox" name="mitra[]" value="<?= (int) $m['id_mitra'] ?>">
@@ -83,8 +83,8 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-4">
-                    <label class="section-title">Pilih Metode Pembayaran :</label>
-                    <div class="checkbox-container">
+                    <span id="metodeGroupLabel" class="section-title">Pilih Metode Pembayaran :</span>
+                    <div class="checkbox-container" role="group" aria-labelledby="metodeGroupLabel">
                         <?php while ($b = mysqli_fetch_assoc($metode)): ?>
                         <label class="checkbox-card">
                             <input type="checkbox" name="metode[]" value="<?= (int) $b['id_metode'] ?>">

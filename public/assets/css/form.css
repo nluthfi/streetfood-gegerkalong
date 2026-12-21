@@ -1026,6 +1026,22 @@ footer {
     color: var(--accent);
 }
 
+.admin-logout:focus-visible,
+.btn-hero-secondary:focus-visible,
+.btn-detail:focus-visible,
+.btn-action:focus-visible,
+.status-tab:focus-visible,
+.dashboard-card-link:focus-visible,
+.review-store-link:focus-visible,
+.usage-pill:focus-visible,
+.courier-map-link:focus-visible,
+.btn-copy-code:focus-visible,
+.password-toggle-btn:focus-visible,
+.form-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 @media (max-width: 768px) {
     .table-scroll .custom-table {
         min-width: 620px;

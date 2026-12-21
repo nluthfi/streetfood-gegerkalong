@@ -113,8 +113,8 @@ include '../../app/views/layout/sidebar.php';
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Rasa</label>
-                    <div class="checkbox-container">
+                    <span id="rasaGroupLabel" class="form-label d-block">Rasa</span>
+                    <div class="checkbox-container" role="group" aria-labelledby="rasaGroupLabel">
                         <?php while ($r = mysqli_fetch_assoc($all_rasa)): ?>
                         <label class="checkbox-card">
                             <input type="checkbox" name="rasa[]" value="<?= (int) $r['id_rasa'] ?>"

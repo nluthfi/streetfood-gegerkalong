@@ -53,28 +53,30 @@ if ($isSuperAdmin) {
         <?php foreach ($navItems as $item):
             $isActive = str_contains($currentScript, $item['match']);
             $showPendingBadge = $item['match'] === '/admin/pesanan/' && $pendingNavOrders > 0;
+            $navAriaLabel = $item['label'] . ($showPendingBadge ? ' (' . number_format($pendingNavOrders) . ' pesanan baru)' : '');
         ?>
-        <a class="nav-link<?= $isActive ? ' active' : '' ?>" href="<?= app_url($item['url']) ?>"<?= $isActive ? ' aria-current="page"' : '' ?>>
+        <a class="nav-link<?= $isActive ? ' active' : '' ?>" href="<?= app_url($item['url']) ?>" title="<?= e($item['label']) ?>" aria-label="<?= e($navAriaLabel) ?>"<?= $isActive ? ' aria-current="page"' : '' ?>>
             <span class="icon">
                 <i class="fa-solid <?= e($item['icon']) ?>" aria-hidden="true"></i>
             </span>
             <span class="description"><?= e($item['label']) ?></span>
             <?php if ($showPendingBadge): ?>
-            <span class="sidebar-nav-badge" aria-label="<?= $pendingNavOrders ?> pesanan baru"><?= number_format($pendingNavOrders) ?></span>
+            <span class="sidebar-nav-badge" aria-hidden="true"><?= number_format($pendingNavOrders) ?></span>
             <?php endif; ?>
         </a>
         <?php endforeach; ?>
 
-        <a class="nav-link" href="<?= app_url($isSuperAdmin ? 'public/index.php' : ('public/page_menu.php?id_toko=' . (int) $userStoreId)) ?>" target="_blank" rel="noopener">
+        <?php $storefrontNavLabel = $isSuperAdmin ? 'Etalase Publik' : 'Lihat Etalase'; ?>
+        <a class="nav-link" href="<?= app_url($isSuperAdmin ? 'public/index.php' : ('public/page_menu.php?id_toko=' . (int) $userStoreId)) ?>" target="_blank" rel="noopener" title="<?= e($storefrontNavLabel) ?>" aria-label="<?= e($storefrontNavLabel) ?>">
             <span class="icon">
                 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
             </span>
-            <span class="description"><?= $isSuperAdmin ? 'Etalase Publik' : 'Lihat Etalase' ?></span>
+            <span class="description"><?= e($storefrontNavLabel) ?></span>
         </a>
 
         <form action="<?= app_url('admin/auth/logout.php') ?>" method="POST" class="admin-logout-form">
             <?= csrf_field() ?>
-            <button type="submit" class="admin-logout">
+            <button type="submit" class="admin-logout" title="Logout" aria-label="Logout">
                 <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
                 <span>Logout</span>
             </button>
