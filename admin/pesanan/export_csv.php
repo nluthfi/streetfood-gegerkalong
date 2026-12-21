@@ -75,6 +75,23 @@ if ($mode === 'items') {
     );
 }
 
+if ($mode === 'customers') {
+    $retention = fetch_customer_retention_summary($koneksi, $filters);
+    $rows = array_map(static fn(array $cust): array => [
+        (string) $cust['customer_name'],
+        (string) $cust['latest_phone'],
+        (string) (int) $cust['order_count'],
+        (string) (int) $cust['total_spent'],
+        (string) (int) $cust['store_count'],
+        (string) $cust['last_order_at'],
+    ], $retention['customers']);
+    output_csv_download(
+        'rekap-pelanggan-pesanan-' . date('Ymd-His') . '.csv',
+        ['Nama Pelanggan', 'No Telepon', 'Total Pesanan', 'Total Belanja (Rp)', 'Toko Dikunjungi', 'Pesanan Terakhir'],
+        $rows
+    );
+}
+
 $whereSql = $filters['whereSql'];
 $params = $filters['params'];
 $types = $filters['types'];

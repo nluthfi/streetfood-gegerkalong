@@ -176,7 +176,9 @@ if ($storeScopeId !== null) {
 }
 $topMenuStmt->execute();
 $topMenus = $topMenuStmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$mitraPerformance = fetch_mitra_delivery_summary($koneksi, build_order_filters($storeScopeId, []));
+$allOrderFilters = build_order_filters($storeScopeId, []);
+$mitraPerformance = fetch_mitra_delivery_summary($koneksi, $allOrderFilters);
+$customerRetention = fetch_customer_retention_summary($koneksi, $allOrderFilters, 5);
 $monthFilters = build_order_filters($storeScopeId, ['dari' => $monthStartYmd, 'sampai' => $todayYmd]);
 $monthPaymentSummary = fetch_order_payment_summary($koneksi, $monthFilters);
 $monthChannelSummary = fetch_order_channel_summary($koneksi, $monthFilters);
@@ -715,6 +717,99 @@ include '../app/views/layout/sidebar.php';
                     <?php if (!$topMenus): ?>
                     <tr>
                         <td colspan="<?= $storeScopeId === null ? 5 : 4 ?>" class="text-center">Belum ada data penjualan menu.</td>
+                    </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="table-container mt-4">
+        <div class="table-header">
+            <div>
+                <h4>Retensi &amp; Pelanggan Loyal</h4>
+                <p>Ringkasan pelanggan berulang dan 5 pemesan teratas (non-dibatalkan)</p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=customers')) ?>" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Pelanggan CSV
+                </a>
+                <a href="<?= app_url('admin/pesanan/pesanan.php') ?>" class="btn btn-outline-secondary">
+                    Lihat Pesanan
+                </a>
+            </div>
+        </div>
+
+        <?php
+        $uniqueCustCount = (int) ($customerRetention['unique_customers'] ?? 0);
+        $repeatCustCount = (int) ($customerRetention['repeat_customers'] ?? 0);
+        $repeatOrdCount = (int) ($customerRetention['repeat_orders'] ?? 0);
+        $totalRetOrdCount = (int) ($customerRetention['total_orders'] ?? 0);
+        $repeatCustPct = $uniqueCustCount > 0 ? (int) round(($repeatCustCount / $uniqueCustCount) * 100) : 0;
+        $repeatOrdPct = $totalRetOrdCount > 0 ? (int) round(($repeatOrdCount / $totalRetOrdCount) * 100) : 0;
+        ?>
+        <div class="order-summary-strip mb-3" aria-label="Ringkasan retensi pelanggan">
+            <div class="order-summary-item">
+                <span>Pelanggan Unik</span>
+                <strong><?= number_format($uniqueCustCount) ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Pelanggan Berulang (≥ 2×)</span>
+                <strong><?= number_format($repeatCustCount) ?> (<?= $repeatCustPct ?>%)</strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Kontribusi Pesanan Berulang</span>
+                <strong><?= number_format($repeatOrdCount) ?> / <?= number_format($totalRetOrdCount) ?> (<?= $repeatOrdPct ?>%)</strong>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Pelanggan</th>
+                        <th>Kontak</th>
+                        <th>Pesanan</th>
+                        <?php if ($storeScopeId === null): ?>
+                        <th>Toko</th>
+                        <?php endif; ?>
+                        <th>Total Belanja</th>
+                        <th>Pesanan Terakhir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($customerRetention['customers'] as $cust):
+                        $custPhone = (string) ($cust['latest_phone'] ?? '');
+                        $custName = (string) ($cust['customer_name'] ?? 'Pelanggan');
+                        $custFilterHref = app_url('admin/pesanan/pesanan.php?' . http_build_query(['q' => $custPhone]));
+                        $custWaHref = whatsapp_url(
+                            $custPhone,
+                            "Halo *{$custName}*, terima kasih sudah berlangganan di " . ($storeScopeId !== null ? $storeName : 'Street Food Gegerkalong') . '!'
+                        );
+                    ?>
+                    <tr>
+                        <td>
+                            <a href="<?= e($custFilterHref) ?>" class="review-store-link"><?= e($custName) ?></a>
+                        </td>
+                        <td>
+                            <span><?= e($custPhone) ?></span>
+                            <?php if ($custWaHref !== null): ?>
+                            <a href="<?= e($custWaHref) ?>" target="_blank" rel="noopener" class="hero-wa-link ms-1">
+                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WA
+                            </a>
+                            <?php endif; ?>
+                        </td>
+                        <td><span class="usage-pill"><?= number_format((int) $cust['order_count']) ?>× pesan</span></td>
+                        <?php if ($storeScopeId === null): ?>
+                        <td><?= number_format((int) $cust['store_count']) ?> toko</td>
+                        <?php endif; ?>
+                        <td><strong>Rp <?= number_format((int) $cust['total_spent'], 0, ',', '.') ?></strong></td>
+                        <td><?= e(date('d/m/Y H:i', strtotime((string) $cust['last_order_at']))) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($customerRetention['customers'])): ?>
+                    <tr>
+                        <td colspan="<?= $storeScopeId === null ? 6 : 5 ?>" class="text-center">Belum ada data pelanggan untuk dianalisis.</td>
                     </tr>
                     <?php endif; ?>
                 </tbody>

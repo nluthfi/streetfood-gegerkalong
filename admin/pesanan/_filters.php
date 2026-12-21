@@ -279,6 +279,78 @@ function fetch_order_channel_summary(mysqli $db, array $filters): array
 }
 
 /**
+ * Aggregates customer retention metrics and repeat buyers by normalized phone number.
+ */
+function fetch_customer_retention_summary(mysqli $db, array $filters, ?int $limit = null): array
+{
+    $whereSql = order_items_where_sql($filters);
+    $groupSql = "SELECT
+            CASE
+                WHEN LEFT(clean_phone, 2) = '62' AND CHAR_LENGTH(clean_phone) > 4
+                THEN CONCAT('0', SUBSTRING(clean_phone, 3))
+                ELSE clean_phone
+            END AS phone_key,
+            SUBSTRING(MAX(CONCAT(COALESCE(DATE_FORMAT(tanggal_pesanan, '%Y%m%d%H%i%s'), '00000000000000'), LPAD(id_pesanan, 10, '0'), '|', COALESCE(nama_pemesan, ''))), 26) AS customer_name,
+            SUBSTRING(MAX(CONCAT(COALESCE(DATE_FORMAT(tanggal_pesanan, '%Y%m%d%H%i%s'), '00000000000000'), LPAD(id_pesanan, 10, '0'), '|', COALESCE(no_telepon, ''))), 26) AS latest_phone,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(total), 0) AS total_spent,
+            COUNT(DISTINCT id_toko) AS store_count,
+            MAX(tanggal_pesanan) AS last_order_at
+        FROM (
+            SELECT p.id_pesanan, p.id_toko, p.nama_pemesan, p.no_telepon, p.total, p.tanggal_pesanan,
+                   REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(p.no_telepon), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') AS clean_phone
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            $whereSql
+        ) normalized_orders
+        WHERE clean_phone <> ''
+        GROUP BY phone_key";
+
+    $listSql = "SELECT phone_key, customer_name, latest_phone, order_count, total_spent, store_count, last_order_at
+                FROM ($groupSql) customer_groups
+                ORDER BY order_count DESC, total_spent DESC, last_order_at DESC, phone_key ASC";
+    if ($limit !== null && $limit > 0) {
+        $listSql .= ' LIMIT ' . (int) $limit;
+    }
+    $customers = run_order_summary_query($db, $listSql, $filters);
+
+    if ($limit !== null && $limit > 0) {
+        $metricsSql = "SELECT
+                COUNT(*) AS unique_customers,
+                COALESCE(SUM(CASE WHEN order_count >= 2 THEN 1 ELSE 0 END), 0) AS repeat_customers,
+                COALESCE(SUM(CASE WHEN order_count >= 2 THEN order_count ELSE 0 END), 0) AS repeat_orders,
+                COALESCE(SUM(order_count), 0) AS total_orders
+            FROM ($groupSql) customer_totals";
+        $metricsRow = run_order_summary_query($db, $metricsSql, $filters)[0] ?? [];
+        $uniqueCustomers = (int) ($metricsRow['unique_customers'] ?? 0);
+        $repeatCustomers = (int) ($metricsRow['repeat_customers'] ?? 0);
+        $repeatOrders = (int) ($metricsRow['repeat_orders'] ?? 0);
+        $totalOrders = (int) ($metricsRow['total_orders'] ?? 0);
+    } else {
+        $uniqueCustomers = count($customers);
+        $repeatCustomers = 0;
+        $repeatOrders = 0;
+        $totalOrders = 0;
+        foreach ($customers as $cust) {
+            $cnt = (int) ($cust['order_count'] ?? 0);
+            $totalOrders += $cnt;
+            if ($cnt >= 2) {
+                $repeatCustomers++;
+                $repeatOrders += $cnt;
+            }
+        }
+    }
+
+    return [
+        'unique_customers' => $uniqueCustomers,
+        'repeat_customers' => $repeatCustomers,
+        'repeat_orders' => $repeatOrders,
+        'total_orders' => $totalOrders,
+        'customers' => $customers,
+    ];
+}
+
+/**
  * Formats an average duration in minutes into a concise Indonesian label.
  */
 function format_duration_minutes($minutes): string
