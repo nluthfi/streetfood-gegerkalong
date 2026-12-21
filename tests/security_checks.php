@@ -554,4 +554,14 @@ check_true(
     'phone_input_attrs returns shared HTML5 tel pattern and title attributes'
 );
 
+$phoneQueryFilters = build_order_filters(null, ['q' => '+62 812-3456-7890']);
+$nonPhoneQueryFilters = build_order_filters(null, ['q' => 'bakso urat']);
+check_true(
+    str_contains($phoneQueryFilters['whereSql'], normalized_phone_sql('p.no_telepon'))
+        && in_array('%6281234567890%', $phoneQueryFilters['params'], true)
+        && in_array('%081234567890%', $phoneQueryFilters['params'], true)
+        && !str_contains($nonPhoneQueryFilters['whereSql'], 'REPLACE('),
+    'build_order_filters adds normalized phone variants only for phone-like queries'
+);
+
 echo "All security and validation checks passed.\n";

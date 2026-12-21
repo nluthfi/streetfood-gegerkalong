@@ -525,6 +525,19 @@ try {
             && (int) ($retSummary['customers'][0]['total_spent'] ?? 0) === 40000,
         'fetch_customer_retention_summary consolidates 08/+62 phone variants, picks latest name, and excludes cancelled orders'
     );
+
+    // 15. Verify normalized phone search in build_order_filters matches 08-formatted orders when searched with +62 format
+    $normPhoneFilters = build_order_filters($retStoreId, ['q' => $retPhoneB]);
+    $normPhoneStmt = $db->prepare(
+        "SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$normPhoneFilters['whereSql']}"
+    );
+    $normPhoneStmt->bind_param($normPhoneFilters['types'], ...$normPhoneFilters['params']);
+    $normPhoneStmt->execute();
+    $normMatchedRows = $normPhoneStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    db_check_true(
+        count($normMatchedRows) === 3,
+        'build_order_filters matches all 08 and +62 phone variants in SQL'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

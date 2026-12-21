@@ -4142,6 +4142,122 @@ for (const rel of [
             assert.match(printCss, /body:not\(\.modal-open\)\s+\.review-store-link/);
             assert.match(printCss, /body:not\(\.modal-open\)\s+\.order-cancel-note/);
             assert.match(printCss, /body:not\(\.modal-open\)\s+\.order-wait-badge\.is-overdue/);
+            assert.match(printCss, /\.btn-back-store:focus-visible/);
+
+            // index.php: equal-count store open/close swap still re-filters buka_sekarang via openSignature
+            const swapCard1 = makeElement({
+                classes: ['store-card'],
+                dataset: { id: '201', order: '0', title: 'toko satu', nama: 'toko satu', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '1', minHarga: '10000' },
+            });
+            const swapCard2 = makeElement({
+                classes: ['store-card'],
+                dataset: { id: '202', order: '1', title: 'toko dua', nama: 'toko dua', halal: 'tersertifikasi', jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1', hasAvail: '1', hasNotice: '0', rating: '4.5', reviewCount: '1', minHarga: '10000' },
+            });
+            const swapStatus1 = makeElement({ classes: ['card-status'], dataset: { jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '0' } });
+            swapStatus1.closest = () => swapCard1;
+            const swapStatus2 = makeElement({ classes: ['card-status'], dataset: { jamBuka: '00:00:00', jamTutup: '00:00:00', paused: '1' } });
+            swapStatus2.closest = () => swapCard2;
+            const swapCountVisible = makeElement({ id: 'countVisible' });
+            const swapCtx = {
+                Intl,
+                Date,
+                URLSearchParams,
+                setTimeout,
+                clearTimeout,
+                setInterval: () => 1,
+                localStorage: makeStorage(),
+                window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
+                document: {
+                    hidden: false,
+                    getElementById: id => ({
+                        searchInput: makeElement({ value: '' }),
+                        sortSelect: makeElement({ value: '' }),
+                        storesGrid: makeElement({ id: 'storesGrid' }),
+                        countVisible: swapCountVisible,
+                        emptyState: makeElement(),
+                        filterDot: makeElement(),
+                        btnFilter: makeElement(),
+                        statBuka: makeElement({ id: 'statBuka' }),
+                        'chip-all': makeElement({ classes: ['fchip', 'active'] }),
+                        'chip-buka': makeElement({ classes: ['fchip'] }),
+                    }[id] || null),
+                    querySelectorAll(sel) {
+                        if (sel === '.store-card') return [swapCard1, swapCard2];
+                        if (sel === '.card-status') return [swapStatus1, swapStatus2];
+                        return [];
+                    },
+                    addEventListener() {},
+                },
+            };
+            vm.runInNewContext(extractScripts('public/index.php')[0], swapCtx);
+            swapCtx.toggleChip('buka');
+            assert.equal(swapCountVisible.textContent, 1);
+            assert.equal(swapCard1.classList.contains('hidden'), false);
+            assert.equal(swapCard2.classList.contains('hidden'), true);
+            swapStatus1.dataset.paused = '1';
+            swapCard1.dataset.paused = '1';
+            swapStatus2.dataset.paused = '0';
+            swapCard2.dataset.paused = '0';
+            swapCtx.updateAllStatus();
+            assert.equal(swapCountVisible.textContent, 1);
+            assert.equal(swapCard1.classList.contains('hidden'), true);
+            assert.equal(swapCard2.classList.contains('hidden'), false);
+
+            // page_menu.php: syncMenuUrl trims leading/trailing whitespace in search_menu
+            const trimUrls = [];
+            const trimPmSrc = extractScripts('public/page_menu.php')[0]
+                .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 5;')
+                .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+                .replace(/search: [^\n]*/, 'search: "",')
+                .replace(/rasa: [^\n]*/, 'rasa: "",')
+                .replace(/kat: [^\n]*/, 'kat: 0,')
+                .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+                .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+                .replace(/sort: [^\n]*/, 'sort: "",');
+            const trimPmCtx = {
+                URLSearchParams,
+                setTimeout,
+                clearTimeout,
+                localStorage: makeStorage(),
+                window: {
+                    location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=5', hash: '' },
+                    history: { replaceState(_s, _t, u) { trimUrls.push(u); } },
+                    addEventListener() {},
+                },
+                document: {
+                    body: { style: {} },
+                    getElementById: id => ({
+                        cartDrawer: makeElement({ id: 'cartDrawer' }),
+                        cartOverlay: makeElement(),
+                        cartFloat: makeElement({ id: 'cartFloat' }),
+                        cartCount: makeElement(),
+                        cartItems: makeElement(),
+                        cartTotal: makeElement(),
+                        cartTotalDrawer: makeElement(),
+                        cartItemsList: makeElement(),
+                        checkoutButton: makeElement(),
+                        searchMenuClear: makeElement(),
+                    }[id] || null),
+                    querySelector: () => null,
+                    querySelectorAll: () => [],
+                    addEventListener() {},
+                },
+            };
+            vm.runInNewContext(trimPmSrc, trimPmCtx);
+            vm.runInNewContext("menuState.search = '  bakso  '; applyMenuFilters(true);", trimPmCtx);
+            assert.ok(trimUrls.some(u => u.endsWith('search_menu=bakso')));
+
+            // sidebar.php, form.css, and admin checkbox groups include mobile ARIA labels and focus-visible rings
+            const sidebarSrc = fs.readFileSync(path.join(rootDir, 'app/views/layout/sidebar.php'), 'utf8');
+            const formCss = fs.readFileSync(path.join(rootDir, 'public/assets/css/form.css'), 'utf8');
+            const editMenuSrc = fs.readFileSync(path.join(rootDir, 'admin/menu/edit_menu.php'), 'utf8');
+            const editTokoSrc = fs.readFileSync(path.join(rootDir, 'admin/toko/edit_toko.php'), 'utf8');
+            assert.match(sidebarSrc, /aria-label="<\?= e\(\$navAriaLabel\) \?>"/);
+            assert.match(sidebarSrc, /class="admin-logout" title="Logout" aria-label="Logout"/);
+            assert.match(formCss, /\.admin-logout:focus-visible/);
+            assert.match(formCss, /\.btn-action:focus-visible/);
+            assert.match(editMenuSrc, /role="group" aria-labelledby="rasaGroupLabel"/);
+            assert.match(editTokoSrc, /role="group" aria-labelledby="mitraGroupLabel"/);
         }
     }
 }

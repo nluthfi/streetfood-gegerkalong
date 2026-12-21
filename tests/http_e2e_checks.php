@@ -2759,18 +2759,23 @@ try {
     // Dashboard retention section & customers CSV export + users username title
     $dashAdminView = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
     $custCsvAdmin = http_request($baseUrl . '/admin/pesanan/export_csv.php?mode=customers', null, $adminJar);
+    $ordersPhoneSearch = http_request($baseUrl . '/admin/pesanan/pesanan.php?q=' . rawurlencode('+62 812-3456-7890'), null, $adminJar);
     $usersView = http_request($baseUrl . '/admin/auth/users.php', null, $adminJar);
     e2e_true(
         $dashAdminView['status'] === 200
             && str_contains($dashAdminView['body'], 'Retensi &amp; Pelanggan Loyal')
             && str_contains($dashAdminView['body'], 'export_csv.php?mode=customers')
+            && $ordersPhoneSearch['status'] === 200
+            && str_contains($ordersPhoneSearch['body'], 'Rekap Pelanggan CSV')
+            && str_contains($ordersPhoneSearch['body'], 'unik')
+            && str_contains($ordersPhoneSearch['body'], '#' . $createdOrderId)
             && $custCsvAdmin['status'] === 200
             && str_contains(strtolower($custCsvAdmin['headers']), 'text/csv')
             && str_contains($custCsvAdmin['body'], 'Nama Pelanggan')
             && str_contains($custCsvAdmin['body'], 'Pelanggan E2E')
             && $usersView['status'] === 200
             && str_contains($usersView['body'], 'title="3–50 karakter:'),
-        'dashboard renders retention summary, export_csv mode=customers exports CSV, and users.php emits username validation title'
+        'dashboard renders retention summary, pesanan matches normalized phone search and renders customer strip/CSV, and users.php emits username validation title'
     );
 
     // cek_pesanan.php prunes stale session order IDs when an order no longer exists
