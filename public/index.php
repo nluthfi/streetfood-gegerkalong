@@ -154,7 +154,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             </button>
             <?php $sessionOrderCount = session_recent_order_count(); ?>
             <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
-                <input type="text" name="id" inputmode="numeric" maxlength="15" pattern="\s*(?:#?[1-9]\d*)?\s*" title="Masukkan ID pesanan berupa angka positif (contoh: 12 atau #12)" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
+                <input type="text" name="id" inputmode="numeric" maxlength="15" pattern="\s*#?[1-9]\d*\s*" title="Masukkan ID pesanan berupa angka positif (contoh: 12 atau #12)" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
                 <button type="submit" class="btn-nav-link" title="Cek Status Pesanan">
                     <i class="fas fa-receipt" aria-hidden="true"></i>
                     <span>Cek Pesanan</span>
@@ -551,6 +551,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         return now >= bMins && now <= tMins;
     }
 
+    let lastBukaCount = null;
     function updateAllStatus() {
         let bukaCount = 0;
         document.querySelectorAll('.card-status').forEach(el => {
@@ -575,11 +576,23 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         });
         const el = document.getElementById('statBuka');
         if (el) el.textContent = bukaCount;
+        const countChanged = lastBukaCount !== null && bukaCount !== lastBukaCount;
+        lastBukaCount = bukaCount;
+        if (countChanged && (state.quickBuka || state.jam === 'now' || state.sort === 'buka_dulu')) {
+            applyFilters(false);
+        }
     }
 
-    // Update every 30s
+    // Update every 30s when tab is visible
     updateAllStatus();
-    setInterval(updateAllStatus, 30000);
+    setInterval(() => {
+        if (!document.hidden) updateAllStatus();
+    }, 30000);
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) updateAllStatus();
+        });
+    }
 
     // fungsi filter
     const pendingPanel = { harga: 0, jam: '', halal: '' };
