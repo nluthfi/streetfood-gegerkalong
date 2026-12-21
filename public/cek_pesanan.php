@@ -612,6 +612,11 @@ $statusMeta = [
                         } else if (typeof form.submit === 'function') {
                             form.submit();
                         }
+                    } else if (phoneDigits.length > 0 && form) {
+                        syncLookupPhoneValidity();
+                        if (typeof syncAutoRefresh === 'function') syncAutoRefresh();
+                        if (typeof form.reportValidity === 'function') form.reportValidity();
+                        if (phoneInput && typeof phoneInput.focus === 'function') phoneInput.focus();
                     } else {
                         if (hint) {
                             hint.textContent = 'Pesanan #' + String(item.id) + ' dipilih — masukkan nomor telepon pemesan (min. 6 digit) lalu klik Lacak Pesanan.';
@@ -675,8 +680,10 @@ $statusMeta = [
                 return;
             }
             autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
+            if (Boolean(document.hidden)) return;
             if (targetId > 0) {
                 refreshTimer = setTimeout(() => {
+                    if (Boolean(document.hidden)) return;
                     window.location.href = 'cek_pesanan.php?id=' + targetId;
                 }, 30000);
             }
@@ -770,6 +777,9 @@ $statusMeta = [
                 } catch (_) {}
                 syncAutoRefresh();
             });
+            if (typeof document.addEventListener === 'function') {
+                document.addEventListener('visibilitychange', syncAutoRefresh);
+            }
             syncAutoRefresh();
         }
 

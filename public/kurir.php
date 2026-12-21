@@ -394,8 +394,10 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
                 return;
             }
             autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
+            if (Boolean(document.hidden)) return;
             if (refreshUrl !== '') {
                 refreshTimer = setTimeout(() => {
+                    if (Boolean(document.hidden)) return;
                     window.location.href = refreshUrl;
                 }, 30000);
             }
@@ -409,6 +411,9 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
             } catch (_) {}
             syncRefresh();
         });
+        if (typeof document.addEventListener === 'function') {
+            document.addEventListener('visibilitychange', syncRefresh);
+        }
         syncRefresh();
     }
 })();
