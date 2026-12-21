@@ -28,6 +28,97 @@
 
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
+        window.streetfoodBindAdminAutoRefresh = ({
+            barId,
+            textId,
+            btnId,
+            pauseKey,
+            idleLabel,
+            getPauseReason,
+            onResume,
+        }) => {
+            const bar = document.getElementById(barId);
+            const textEl = document.getElementById(textId);
+            const btn = document.getElementById(btnId);
+            if (!bar || !textEl || !btn) return () => {};
+
+            let secondsLeft = 30;
+            let userPaused = false;
+            try {
+                if (typeof sessionStorage !== 'undefined') {
+                    userPaused = sessionStorage.getItem(pauseKey) === '1';
+                }
+            } catch (_) {}
+
+            const render = () => {
+                if (typeof btn.setAttribute === 'function') {
+                    btn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+                }
+                if (userPaused) {
+                    textEl.textContent = 'Auto-refresh dijeda';
+                    btn.textContent = 'Lanjutkan';
+                    return;
+                }
+                const pauseReason = typeof getPauseReason === 'function' ? getPauseReason() : '';
+                if (pauseReason) {
+                    textEl.textContent = pauseReason;
+                    btn.textContent = 'Jeda';
+                    return;
+                }
+                textEl.textContent = `${idleLabel} dalam ${secondsLeft} dtk`;
+                btn.textContent = 'Jeda';
+            };
+
+            const reloadClean = () => {
+                if (typeof URL === 'function' && window.location && window.location.href) {
+                    try {
+                        const nextUrl = new URL(window.location.href);
+                        nextUrl.searchParams.delete('success');
+                        nextUrl.searchParams.delete('error');
+                        window.location.href = nextUrl.toString();
+                        return;
+                    } catch (_) {}
+                }
+                if (window.location && typeof window.location.reload === 'function') {
+                    window.location.reload();
+                }
+            };
+
+            btn.addEventListener('click', () => {
+                userPaused = !userPaused;
+                if (!userPaused) {
+                    secondsLeft = 30;
+                    if (typeof onResume === 'function') onResume();
+                }
+                try {
+                    if (typeof sessionStorage !== 'undefined') {
+                        if (userPaused) sessionStorage.setItem(pauseKey, '1');
+                        else sessionStorage.removeItem(pauseKey);
+                    }
+                } catch (_) {}
+                render();
+            });
+
+            if (typeof document.addEventListener === 'function') {
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) render();
+                });
+            }
+
+            setInterval(() => {
+                const pauseReason = typeof getPauseReason === 'function' ? getPauseReason() : '';
+                if (Boolean(document.hidden) || userPaused || Boolean(pauseReason)) return;
+                secondsLeft = Math.max(0, secondsLeft - 1);
+                if (secondsLeft === 0) {
+                    reloadClean();
+                    return;
+                }
+                render();
+            }, 1000);
+
+            render();
+            return render;
+        };
     }
 
     const resolveCourierCopyText = (btn) => {

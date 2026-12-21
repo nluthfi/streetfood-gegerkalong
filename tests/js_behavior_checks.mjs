@@ -856,7 +856,8 @@ for (const rel of [
         },
     };
 
-    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], ctx);
+    const receiptBundle = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInNewContext(receiptBundle + '\n' + extractScripts('admin/pesanan/pesanan.php')[0], ctx);
     assert.equal(reasonInput.hidden, true);
     assert.equal(reasonInput.disabled, true);
     assert.equal(courierInput.value, 'https://streetfood.example/public/kurir.php?token=abcdef1234567890abcdef1234567890');
@@ -953,7 +954,7 @@ for (const rel of [
             querySelectorAll: () => [],
         },
     };
-    vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], cleanOrdersCtx);
+    vm.runInNewContext(receiptBundle + '\n' + extractScripts('admin/pesanan/pesanan.php')[0], cleanOrdersCtx);
     for (let i = 0; i < 30; i++) cleanOrdersCtx._tick();
     assert.equal(cleanOrdersCtx.window.location.href, 'https://streetfood.example/admin/pesanan/pesanan.php?status=baru&toko=2');
 }
@@ -1786,7 +1787,8 @@ for (const rel of [
             querySelectorAll: sel => (sel === '.dashboard-hours-form input' ? [dashHoursInput] : []),
         },
     });
-    vm.runInContext(dashScripts[0], dashCtx);
+    const receiptBundleDash = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInContext(receiptBundleDash + '\n' + dashScripts[0], dashCtx);
     assert.equal(dashText.textContent, 'Memperbarui ringkasan & pesanan otomatis dalam 30 dtk');
     await dashHoursInput.dispatchEvent('input');
     assert.equal(dashText.textContent, 'Auto-refresh dijeda karena perubahan jam/info toko belum disimpan');
@@ -1816,7 +1818,7 @@ for (const rel of [
             querySelectorAll: () => [],
         },
     };
-    vm.runInNewContext(dashScripts[0], cleanDashCtx);
+    vm.runInNewContext(receiptBundleDash + '\n' + dashScripts[0], cleanDashCtx);
     for (let i = 0; i < 30; i++) cleanDashCtx._tick();
     assert.equal(cleanDashCtx.window.location.href, 'https://streetfood.example/admin/dashboard.php');
 
@@ -3771,7 +3773,8 @@ for (const rel of [
         assert.equal(kurirAutoBtn.getAttribute('aria-pressed'), 'true');
 
         const dashAutoBtn = makeElement({ id: 'toggleDashboardRefreshBtn', textContent: 'Jeda' });
-        vm.runInNewContext(extractScripts('admin/dashboard.php')[0], {
+        const receiptBundleFocus = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+        vm.runInNewContext(receiptBundleFocus + '\n' + extractScripts('admin/dashboard.php')[0], {
             URL,
             sessionStorage: makeStorage(),
             setInterval: () => 1,
@@ -3794,7 +3797,7 @@ for (const rel of [
         const dispatchBtnOnly = makeElement({ value: 'dikirim', disabled: true });
         const selesaiBtnOnly = makeElement({ value: 'selesai', disabled: true });
         const ordersRefreshBtn = makeElement({ id: 'toggleOrdersRefreshBtn', textContent: 'Jeda' });
-        vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], {
+        vm.runInNewContext(receiptBundleFocus + '\n' + extractScripts('admin/pesanan/pesanan.php')[0], {
             URL,
             encodeURIComponent,
             setTimeout,
@@ -4017,7 +4020,7 @@ for (const rel of [
             };
             let orderIntervalFn = null;
             let orderReloads = 0;
-            vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], {
+            vm.runInNewContext(receiptBundleFocus + '\n' + extractScripts('admin/pesanan/pesanan.php')[0], {
                 URL,
                 encodeURIComponent,
                 setTimeout,

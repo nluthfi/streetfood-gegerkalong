@@ -845,9 +845,6 @@ include '../../app/views/layout/sidebar.php';
     });
     document.getElementById('printOrdersSummaryBtn')?.addEventListener('click', () => window.print());
 
-    const refreshBar = document.getElementById('ordersAutoRefreshBar');
-    const refreshText = document.getElementById('ordersAutoRefreshText');
-    const refreshBtn = document.getElementById('toggleOrdersRefreshBtn');
     let hasBulkSelection = false;
     let renderRefreshState = () => {};
 
@@ -884,38 +881,29 @@ include '../../app/views/layout/sidebar.php';
         syncBulkOrders();
     }
 
-    if (refreshBar && refreshText && refreshBtn) {
-        const PAUSE_KEY = 'streetfood_orders_autorefresh_paused';
-        let secondsLeft = 30;
-        let userPaused = false;
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindAdminAutoRefresh === 'function') {
         let isTableDirty = false;
         let isModalDirty = false;
         let openModals = 0;
 
-        try {
-            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
-        } catch (_) {}
-
-        renderRefreshState = () => {
-            const isDirty = isTableDirty || isModalDirty;
-            if (typeof refreshBtn.setAttribute === 'function') {
-                refreshBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-            }
-            if (userPaused) {
-                refreshText.textContent = 'Auto-refresh dijeda';
-                refreshBtn.textContent = 'Lanjutkan';
-            } else if (isDirty || hasBulkSelection || openModals > 0) {
-                refreshText.textContent = openModals > 0
-                    ? 'Auto-refresh dijeda saat detail terbuka'
-                    : (hasBulkSelection && !isDirty
-                        ? 'Auto-refresh dijeda saat pesanan dipilih'
-                        : 'Auto-refresh dijeda karena ada perubahan belum disimpan');
-                refreshBtn.textContent = 'Jeda';
-            } else {
-                refreshText.textContent = `Memperbarui daftar pesanan otomatis dalam ${secondsLeft} dtk`;
-                refreshBtn.textContent = 'Jeda';
-            }
-        };
+        renderRefreshState = window.streetfoodBindAdminAutoRefresh({
+            barId: 'ordersAutoRefreshBar',
+            textId: 'ordersAutoRefreshText',
+            btnId: 'toggleOrdersRefreshBtn',
+            pauseKey: 'streetfood_orders_autorefresh_paused',
+            idleLabel: 'Memperbarui daftar pesanan otomatis',
+            getPauseReason: () => {
+                const isDirty = isTableDirty || isModalDirty;
+                if (openModals > 0) return 'Auto-refresh dijeda saat detail terbuka';
+                if (hasBulkSelection && !isDirty) return 'Auto-refresh dijeda saat pesanan dipilih';
+                if (isDirty) return 'Auto-refresh dijeda karena ada perubahan belum disimpan';
+                return '';
+            },
+            onResume: () => {
+                isTableDirty = false;
+                isModalDirty = false;
+            },
+        });
 
         const markTableDirty = () => {
             isTableDirty = true;
@@ -952,39 +940,6 @@ include '../../app/views/layout/sidebar.php';
             isModalDirty = false;
             renderRefreshState();
         });
-
-        refreshBtn.addEventListener('click', () => {
-            userPaused = !userPaused;
-            if (!userPaused) {
-                isTableDirty = false;
-                isModalDirty = false;
-                secondsLeft = 30;
-            }
-            try {
-                if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
-                else sessionStorage.removeItem(PAUSE_KEY);
-            } catch (_) {}
-            renderRefreshState();
-        });
-
-        setInterval(() => {
-            if (Boolean(document.hidden) || userPaused || isTableDirty || isModalDirty || hasBulkSelection || openModals > 0) return;
-            secondsLeft = Math.max(0, secondsLeft - 1);
-            if (secondsLeft === 0) {
-                if (typeof URL === 'function' && window.location && window.location.href) {
-                    try {
-                        const nextUrl = new URL(window.location.href);
-                        nextUrl.searchParams.delete('success');
-                        nextUrl.searchParams.delete('error');
-                        window.location.href = nextUrl.toString();
-                        return;
-                    } catch (_) {}
-                }
-                window.location.reload();
-                return;
-            }
-            renderRefreshState();
-        }, 1000);
 
         renderRefreshState();
     }

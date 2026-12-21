@@ -1159,35 +1159,18 @@ include '../app/views/layout/sidebar.php';
 <script src="<?= e(app_url('public/assets/js/receipt.js?v=' . asset_version())) ?>"></script>
 <script>
 (() => {
-    const refreshBar = document.getElementById('dashboardAutoRefreshBar');
-    const refreshText = document.getElementById('dashboardAutoRefreshText');
-    const refreshBtn = document.getElementById('toggleDashboardRefreshBtn');
-    if (!refreshBar || !refreshText || !refreshBtn) return;
-
-    const PAUSE_KEY = 'streetfood_dashboard_autorefresh_paused';
-    let secondsLeft = 30;
-    let userPaused = false;
     let isDirty = false;
-
-    try {
-        userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
-    } catch (_) {}
-
-    const renderRefreshState = () => {
-        if (typeof refreshBtn.setAttribute === 'function') {
-            refreshBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-        }
-        if (userPaused) {
-            refreshText.textContent = 'Auto-refresh dijeda';
-            refreshBtn.textContent = 'Lanjutkan';
-        } else if (isDirty) {
-            refreshText.textContent = 'Auto-refresh dijeda karena perubahan jam/info toko belum disimpan';
-            refreshBtn.textContent = 'Jeda';
-        } else {
-            refreshText.textContent = `Memperbarui ringkasan & pesanan otomatis dalam ${secondsLeft} dtk`;
-            refreshBtn.textContent = 'Jeda';
-        }
-    };
+    const renderRefreshState = typeof window !== 'undefined' && typeof window.streetfoodBindAdminAutoRefresh === 'function'
+        ? window.streetfoodBindAdminAutoRefresh({
+            barId: 'dashboardAutoRefreshBar',
+            textId: 'dashboardAutoRefreshText',
+            btnId: 'toggleDashboardRefreshBtn',
+            pauseKey: 'streetfood_dashboard_autorefresh_paused',
+            idleLabel: 'Memperbarui ringkasan & pesanan otomatis',
+            getPauseReason: () => (isDirty ? 'Auto-refresh dijeda karena perubahan jam/info toko belum disimpan' : ''),
+            onResume: () => { isDirty = false; },
+        })
+        : () => {};
 
     document.querySelectorAll('.dashboard-hours-form input').forEach((field) => {
         const markDirty = () => {
@@ -1197,40 +1180,6 @@ include '../app/views/layout/sidebar.php';
         field.addEventListener('change', markDirty);
         field.addEventListener('input', markDirty);
     });
-
-    refreshBtn.addEventListener('click', () => {
-        userPaused = !userPaused;
-        if (!userPaused) {
-            isDirty = false;
-            secondsLeft = 30;
-        }
-        try {
-            if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
-            else sessionStorage.removeItem(PAUSE_KEY);
-        } catch (_) {}
-        renderRefreshState();
-    });
-
-    setInterval(() => {
-        if (Boolean(document.hidden) || userPaused || isDirty) return;
-        secondsLeft = Math.max(0, secondsLeft - 1);
-        if (secondsLeft === 0) {
-            if (typeof URL === 'function' && window.location && window.location.href) {
-                try {
-                    const nextUrl = new URL(window.location.href);
-                    nextUrl.searchParams.delete('success');
-                    nextUrl.searchParams.delete('error');
-                    window.location.href = nextUrl.toString();
-                    return;
-                } catch (_) {}
-            }
-            window.location.reload();
-            return;
-        }
-        renderRefreshState();
-    }, 1000);
-
-    renderRefreshState();
 })();
 </script>
 
