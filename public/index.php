@@ -551,10 +551,11 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         return now >= bMins && now <= tMins;
     }
 
-    let lastBukaCount = null;
+    let lastOpenSignature = null;
     function updateAllStatus() {
         let bukaCount = 0;
-        document.querySelectorAll('.card-status').forEach(el => {
+        const openIds = [];
+        document.querySelectorAll('.card-status').forEach((el, idx) => {
             const buka = el.dataset.jamBuka;
             const tutup = el.dataset.jamTutup;
             const paused = el.dataset.paused === '1';
@@ -569,6 +570,8 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                 el.textContent = '● Buka';
                 el.className = 'card-status status-buka';
                 bukaCount++;
+                const card = typeof el.closest === 'function' ? el.closest('.store-card') : null;
+                openIds.push((card && card.dataset && card.dataset.id) || String(idx));
             } else {
                 el.textContent = '● Tutup';
                 el.className = 'card-status status-tutup';
@@ -576,9 +579,10 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         });
         const el = document.getElementById('statBuka');
         if (el) el.textContent = bukaCount;
-        const countChanged = lastBukaCount !== null && bukaCount !== lastBukaCount;
-        lastBukaCount = bukaCount;
-        if (countChanged && (state.quickBuka || state.jam === 'now' || state.sort === 'buka_dulu')) {
+        const openSignature = openIds.join(',');
+        const stateChanged = lastOpenSignature !== null && openSignature !== lastOpenSignature;
+        lastOpenSignature = openSignature;
+        if (stateChanged && (state.quickBuka || state.jam === 'now' || state.sort === 'buka_dulu')) {
             applyFilters(false);
         }
     }

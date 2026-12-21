@@ -1088,7 +1088,8 @@ $storeMetaDescription = implode(' · ', $metaParts);
     function syncMenuUrl() {
         const params = new URLSearchParams();
         params.set('id_toko', String(STORE_ID));
-        if (menuState.search) params.set('search_menu', menuState.search);
+        const trimmedSearch = menuState.search.trim();
+        if (trimmedSearch) params.set('search_menu', trimmedSearch);
         if (menuState.rasa) params.set('rasa', menuState.rasa);
         if (menuState.kat > 0) params.set('kategori', String(menuState.kat));
         if (menuState.terlaris) params.set('terlaris', '1');
