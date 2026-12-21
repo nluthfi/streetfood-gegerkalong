@@ -123,6 +123,7 @@ $errorMessages = [
 
 $exportHref = 'export_csv.php' . ($activeQuery ? '?' . http_build_query($activeQuery) : '');
 $exportItemsHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'items']));
+$exportCustomersHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'customers']));
 $exportStoresHref = 'export_csv.php?' . http_build_query(array_merge($activeQuery, ['mode' => 'stores']));
 $todayYmd = date('Y-m-d');
 $datePresets = [
@@ -135,6 +136,9 @@ $totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_
 $topFilteredItems = array_slice($itemSummary, 0, 5);
 $paymentSummary = fetch_order_payment_summary($koneksi, $filters);
 $channelSummary = fetch_order_channel_summary($koneksi, $filters);
+$customerSummary = fetch_customer_retention_summary($koneksi, $filters, 1);
+$uniqueFilteredCustomers = (int) ($customerSummary['unique_customers'] ?? 0);
+$repeatFilteredCustomers = (int) ($customerSummary['repeat_customers'] ?? 0);
 $pageTitle = ($statusCounts['baru'] > 0 ? '(' . (int) $statusCounts['baru'] . ' Baru) ' : '') . 'Pesanan – Street Food';
 
 $renderOrderReturnFields = static function () use (
@@ -244,6 +248,9 @@ include '../../app/views/layout/sidebar.php';
                 <a href="<?= e($exportItemsHref) ?>" class="btn btn-outline-secondary">
                     <i class="fa-solid fa-list-ol" aria-hidden="true"></i> Rekap Menu CSV
                 </a>
+                <a href="<?= e($exportCustomersHref) ?>" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-users" aria-hidden="true"></i> Rekap Pelanggan CSV
+                </a>
                 <a href="<?= e($exportHref) ?>" class="btn btn-outline-success">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Ekspor CSV
                 </a>
@@ -337,6 +344,10 @@ include '../../app/views/layout/sidebar.php';
             <div class="order-summary-item">
                 <span>Omzet (Non-Dibatalkan)</span>
                 <strong>Rp <?= number_format($filteredRevenue, 0, ',', '.') ?></strong>
+            </div>
+            <div class="order-summary-item">
+                <span>Pelanggan</span>
+                <strong><?= number_format($uniqueFilteredCustomers) ?> unik<?php if ($repeatFilteredCustomers > 0): ?> · <?= number_format($repeatFilteredCustomers) ?> berulang<?php endif; ?></strong>
             </div>
         </div>
 

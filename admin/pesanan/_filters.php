@@ -1,11 +1,27 @@
 <?php
 
 /**
+ * Returns the canonical list of valid admin order status filter keys.
+ */
+function order_filter_statuses(): array
+{
+    return ['aktif', 'baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+}
+
+/**
+ * Returns a SQL expression stripping formatting characters from a phone column.
+ */
+function normalized_phone_sql(string $column = 'p.no_telepon'): string
+{
+    return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM({$column}), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
+}
+
+/**
  * Builds shared order filter state and prepared SQL WHERE clauses for pesanan list and CSV export.
  */
 function build_order_filters(?int $storeScopeId, array $query): array
 {
-    $allowedStatuses = ['aktif', 'baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+    $allowedStatuses = order_filter_statuses();
     $status = trim((string) ($query['status'] ?? ''));
     if (!in_array($status, $allowedStatuses, true)) {
         $status = '';
@@ -81,24 +97,30 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $idMatch = ctype_digit($cleanId) ? (int) $cleanId : 0;
         $like = "%{$keyword}%";
         $menuExistsSql = 'EXISTS (SELECT 1 FROM detail_pesanan dpq WHERE dpq.id_pesanan = p.id_pesanan AND dpq.nama_menu LIKE ?)';
+        $clauses = [];
         if ($idMatch > 0) {
-            $where[] = "(p.id_pesanan = ? OR p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ? OR {$menuExistsSql})";
+            $clauses[] = 'p.id_pesanan = ?';
             $params[] = $idMatch;
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $types .= 'isssss';
-        } else {
-            $where[] = "(p.nama_pemesan LIKE ? OR p.no_telepon LIKE ? OR p.alamat_pengiriman LIKE ? OR t.nama_toko LIKE ? OR {$menuExistsSql})";
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $params[] = $like;
-            $types .= 'sssss';
+            $types .= 'i';
         }
+        $clauses[] = 'p.nama_pemesan LIKE ?';
+        $clauses[] = 'p.no_telepon LIKE ?';
+        $clauses[] = 'p.alamat_pengiriman LIKE ?';
+        $clauses[] = 't.nama_toko LIKE ?';
+        $clauses[] = $menuExistsSql;
+        array_push($params, $like, $like, $like, $like, $like);
+        $types .= 'sssss';
+
+        $keywordDigits = normalize_phone_digits($keyword);
+        if (strlen($keywordDigits) >= 6 && preg_match('/^[0-9+\s().-]+$/', $keyword) === 1) {
+            $normPhoneSql = normalized_phone_sql('p.no_telepon');
+            foreach (phone_variants($keywordDigits) as $variant) {
+                $clauses[] = "{$normPhoneSql} LIKE ?";
+                $params[] = "%{$variant}%";
+                $types .= 's';
+            }
+        }
+        $where[] = '(' . implode(' OR ', $clauses) . ')';
     }
 
     $activeQuery = [];
@@ -146,7 +168,7 @@ function build_order_filters(?int $storeScopeId, array $query): array
  */
 function order_return_query_from_post(array $post, ?int $storeScopeId): array
 {
-    $allowedStatuses = ['aktif', 'baru', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+    $allowedStatuses = order_filter_statuses();
     $returnQuery = [];
 
     if ($storeScopeId === null) {
@@ -284,6 +306,7 @@ function fetch_order_channel_summary(mysqli $db, array $filters): array
 function fetch_customer_retention_summary(mysqli $db, array $filters, ?int $limit = null): array
 {
     $whereSql = order_items_where_sql($filters);
+    $normPhoneSql = normalized_phone_sql('p.no_telepon');
     $groupSql = "SELECT
             CASE
                 WHEN LEFT(clean_phone, 2) = '62' AND CHAR_LENGTH(clean_phone) > 4
@@ -298,7 +321,7 @@ function fetch_customer_retention_summary(mysqli $db, array $filters, ?int $limi
             MAX(tanggal_pesanan) AS last_order_at
         FROM (
             SELECT p.id_pesanan, p.id_toko, p.nama_pemesan, p.no_telepon, p.total, p.tanggal_pesanan,
-                   REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(p.no_telepon), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') AS clean_phone
+                   {$normPhoneSql} AS clean_phone
             FROM pesanan p
             JOIN toko t ON t.id_toko = p.id_toko
             $whereSql
