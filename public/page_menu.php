@@ -73,7 +73,7 @@ if (!in_array($sort_menu, $allowedSort, true)) {
 // Ambil seluruh menu toko agar pencarian, filter rasa, dan pengurutan berjalan instan
 $menu_sql = "SELECT m.*, k.kategori_makanan,
         GROUP_CONCAT(DISTINCT r.nama_rasa ORDER BY r.nama_rasa SEPARATOR ',') AS rasa,
-        GROUP_CONCAT(DISTINCT LOWER(r.nama_rasa) ORDER BY r.nama_rasa SEPARATOR ',') AS rasa_keys
+        GROUP_CONCAT(DISTINCT LOWER(TRIM(r.nama_rasa)) ORDER BY r.nama_rasa SEPARATOR ',') AS rasa_keys
     FROM menu m
     LEFT JOIN kategori k ON k.id_kategori = m.id_kategori
     LEFT JOIN menu_rasa mr ON mr.id_menu = m.id_menu
@@ -919,7 +919,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
         renderCartDrawer();
         const btn = document.getElementById('cartFloat');
         btn.style.transform = 'translateX(-50%) translateY(0) scale(1.04)';
-        setTimeout(() => btn.style.transform = 'translateX(-50%) translateY(0) scale(1)', 180);
+        setTimeout(() => { btn.style.transform = ''; }, 180);
     }
 
     function changeQty(id, delta) {
@@ -988,7 +988,14 @@ $storeMetaDescription = implode(' · ', $metaParts);
             const itemEl = activeEl.closest('.cart-item[data-cart-id]');
             if (itemEl && itemEl.dataset && itemEl.dataset.cartId) {
                 const selector = activeEl.classList && activeEl.classList.contains('btn-qty-minus') ? '.btn-qty-minus' : '.btn-qty-plus';
-                focusRestore = { id: itemEl.dataset.cartId, selector };
+                const currentItems = typeof list.querySelectorAll === 'function'
+                    ? [...list.querySelectorAll('.cart-item[data-cart-id]')]
+                    : [];
+                focusRestore = {
+                    id: itemEl.dataset.cartId,
+                    selector,
+                    index: Math.max(0, currentItems.indexOf(itemEl)),
+                };
             }
         }
         const items = Object.entries(cart);
@@ -1024,8 +1031,19 @@ $storeMetaDescription = implode(' · ', $metaParts);
             '</div>';
         }).join('');
         if (focusRestore && typeof list.querySelector === 'function') {
-            const target = list.querySelector('.cart-item[data-cart-id="' + focusRestore.id + '"] ' + focusRestore.selector)
-                || (drawer && typeof drawer.querySelector === 'function' ? drawer.querySelector('.cart-close') : null);
+            let target = list.querySelector('.cart-item[data-cart-id="' + focusRestore.id + '"] ' + focusRestore.selector);
+            if (!target && typeof list.querySelectorAll === 'function') {
+                const remaining = [...list.querySelectorAll('.cart-item[data-cart-id]')];
+                if (remaining.length > 0) {
+                    const fallbackRow = remaining[Math.min(focusRestore.index, remaining.length - 1)];
+                    target = (fallbackRow && typeof fallbackRow.querySelector === 'function')
+                        ? (fallbackRow.querySelector(focusRestore.selector) || fallbackRow.querySelector('.btn-qty-minus, .btn-qty-plus'))
+                        : null;
+                }
+            }
+            if (!target && drawer && typeof drawer.querySelector === 'function') {
+                target = drawer.querySelector('.cart-close');
+            }
             if (target && typeof target.focus === 'function') target.focus();
         }
     }

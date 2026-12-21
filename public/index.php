@@ -69,7 +69,7 @@ if ($all_toko_ids) {
     // ambil rasa per toko
     $r_rasa = $koneksi->query("SELECT DISTINCT
         m.id_toko,
-        LOWER(r.nama_rasa) AS nama_rasa
+        LOWER(TRIM(r.nama_rasa)) AS nama_rasa
         FROM menu m
         JOIN menu_rasa mr ON m.id_menu = mr.id_menu
         JOIN rasa r ON mr.id_rasa = r.id_rasa
