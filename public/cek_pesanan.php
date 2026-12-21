@@ -503,6 +503,7 @@ $statusMeta = [
         </section>
         <?php endif; ?>
     </main>
+    <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
     <script>
     (() => {
         const RECENT_KEY = 'streetfood_recent_orders';
@@ -650,52 +651,34 @@ $statusMeta = [
         const toggleCancelBtn = document.getElementById('toggleSelfCancelBtn');
         const closeCancelBtn = document.getElementById('closeSelfCancelBtn');
         const selfCancelForm = document.getElementById('selfCancelForm');
-        const autoBar = document.getElementById('trackAutoRefreshBar');
-        const autoText = document.getElementById('trackAutoRefreshText');
-        const autoToggleBtn = document.getElementById('toggleAutoRefreshBtn');
-        const PAUSE_KEY = 'streetfood_track_autorefresh_paused';
-        let userPaused = false;
         let cancelOpen = false;
         let initialOrderId = idInput ? idInput.value : '';
         let initialPhone = phoneInput ? phoneInput.value : '';
-        let refreshTimer = null;
-
-        try {
-            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
-        } catch (_) {}
 
         const isLookupEdited = () =>
             Boolean((idInput && idInput.value !== initialOrderId) || (phoneInput && phoneInput.value !== initialPhone));
 
-        const syncAutoRefresh = () => {
-            if (!autoBar || !autoText || !autoToggleBtn) return;
-            const targetId = parseInt(autoBar.dataset.orderId || '0', 10);
-            clearTimeout(refreshTimer);
-            autoToggleBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
-            if (typeof autoToggleBtn.setAttribute === 'function') {
-                autoToggleBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-            }
-            if (userPaused) {
-                autoText.textContent = 'Pembaruan otomatis dijeda';
-                return;
-            }
-            if (cancelOpen) {
-                autoText.textContent = 'Pembaruan otomatis dijeda saat membatalkan pesanan';
-                return;
-            }
-            if (isLookupEdited()) {
-                autoText.textContent = 'Pembaruan otomatis dijeda saat mengisi form pencarian';
-                return;
-            }
-            autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
-            if (Boolean(document.hidden)) return;
-            if (targetId > 0) {
-                refreshTimer = setTimeout(() => {
-                    if (Boolean(document.hidden)) return;
-                    window.location.href = 'cek_pesanan.php?id=' + targetId;
-                }, 30000);
-            }
-        };
+        const syncAutoRefresh = typeof window !== 'undefined' && typeof window.streetfoodBindPublicAutoRefresh === 'function'
+            ? window.streetfoodBindPublicAutoRefresh({
+                barId: 'trackAutoRefreshBar',
+                textId: 'trackAutoRefreshText',
+                btnId: 'toggleAutoRefreshBtn',
+                pauseKey: 'streetfood_track_autorefresh_paused',
+                getTargetUrl: (bar) => {
+                    const targetId = parseInt((bar.dataset && bar.dataset.orderId) || '0', 10);
+                    return targetId > 0 ? ('cek_pesanan.php?id=' + targetId) : '';
+                },
+                getPauseReason: () => {
+                    if (cancelOpen) return 'Pembaruan otomatis dijeda saat membatalkan pesanan';
+                    if (isLookupEdited()) return 'Pembaruan otomatis dijeda saat mengisi form pencarian';
+                    return '';
+                },
+                onResume: () => {
+                    initialOrderId = idInput ? idInput.value : '';
+                    initialPhone = phoneInput ? phoneInput.value : '';
+                },
+            })
+            : () => {};
 
         [idInput, phoneInput].forEach((field) => {
             if (!field) return;
@@ -774,29 +757,9 @@ $statusMeta = [
             }
         }
 
-        if (autoBar && autoText && autoToggleBtn) {
-            autoToggleBtn.addEventListener('click', () => {
-                userPaused = !userPaused;
-                if (!userPaused) {
-                    initialOrderId = idInput ? idInput.value : '';
-                    initialPhone = phoneInput ? phoneInput.value : '';
-                }
-                try {
-                    if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
-                    else sessionStorage.removeItem(PAUSE_KEY);
-                } catch (_) {}
-                syncAutoRefresh();
-            });
-            if (typeof document.addEventListener === 'function') {
-                document.addEventListener('visibilitychange', syncAutoRefresh);
-            }
-            syncAutoRefresh();
-        }
-
         renderRecentOrders();
     })();
     </script>
-    <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 </body>
 
 </html>

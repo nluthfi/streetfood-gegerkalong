@@ -26,6 +26,21 @@
         return false;
     }
 
+    const readSessionPause = (pauseKey) => {
+        try {
+            return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(pauseKey) === '1';
+        } catch (_) {
+            return false;
+        }
+    };
+    const writeSessionPause = (pauseKey, paused) => {
+        try {
+            if (typeof sessionStorage === 'undefined') return;
+            if (paused) sessionStorage.setItem(pauseKey, '1');
+            else sessionStorage.removeItem(pauseKey);
+        } catch (_) {}
+    };
+
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
         window.streetfoodBindAdminAutoRefresh = ({
@@ -43,12 +58,7 @@
             if (!bar || !textEl || !btn) return () => {};
 
             let secondsLeft = 30;
-            let userPaused = false;
-            try {
-                if (typeof sessionStorage !== 'undefined') {
-                    userPaused = sessionStorage.getItem(pauseKey) === '1';
-                }
-            } catch (_) {}
+            let userPaused = readSessionPause(pauseKey);
 
             const render = () => {
                 if (typeof btn.setAttribute === 'function') {
@@ -90,12 +100,7 @@
                     secondsLeft = 30;
                     if (typeof onResume === 'function') onResume();
                 }
-                try {
-                    if (typeof sessionStorage !== 'undefined') {
-                        if (userPaused) sessionStorage.setItem(pauseKey, '1');
-                        else sessionStorage.removeItem(pauseKey);
-                    }
-                } catch (_) {}
+                writeSessionPause(pauseKey, userPaused);
                 render();
             });
 
@@ -118,6 +123,62 @@
 
             render();
             return render;
+        };
+
+        window.streetfoodBindPublicAutoRefresh = ({
+            barId,
+            textId,
+            btnId,
+            pauseKey,
+            getTargetUrl,
+            getPauseReason,
+            onResume,
+        }) => {
+            const autoBar = document.getElementById(barId);
+            const autoText = document.getElementById(textId);
+            const autoBtn = document.getElementById(btnId);
+            if (!autoBar || !autoText || !autoBtn) return () => {};
+
+            let userPaused = readSessionPause(pauseKey);
+            let refreshTimer = null;
+
+            const syncRefresh = () => {
+                clearTimeout(refreshTimer);
+                autoBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
+                if (typeof autoBtn.setAttribute === 'function') {
+                    autoBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+                }
+                if (userPaused) {
+                    autoText.textContent = 'Pembaruan otomatis dijeda';
+                    return;
+                }
+                const reason = typeof getPauseReason === 'function' ? getPauseReason() : '';
+                if (reason) {
+                    autoText.textContent = reason;
+                    return;
+                }
+                autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
+                if (Boolean(document.hidden)) return;
+                const targetUrl = typeof getTargetUrl === 'function' ? getTargetUrl(autoBar) : '';
+                if (targetUrl) {
+                    refreshTimer = setTimeout(() => {
+                        if (Boolean(document.hidden)) return;
+                        window.location.href = targetUrl;
+                    }, 30000);
+                }
+            };
+
+            autoBtn.addEventListener('click', () => {
+                userPaused = !userPaused;
+                if (!userPaused && typeof onResume === 'function') onResume();
+                writeSessionPause(pauseKey, userPaused);
+                syncRefresh();
+            });
+            if (typeof document.addEventListener === 'function') {
+                document.addEventListener('visibilitychange', syncRefresh);
+            }
+            syncRefresh();
+            return syncRefresh;
         };
     }
 

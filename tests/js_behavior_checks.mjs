@@ -1059,7 +1059,7 @@ for (const rel of [
     let scheduledRefreshCount = 0;
     let clearedRefreshCount = 0;
     const trackWinListeners = {};
-    vm.runInNewContext(trackScript + '\n' + receiptJs, {
+    vm.runInNewContext(receiptJs + '\n' + trackScript, {
         localStorage: storage,
         setTimeout: (fn, ms) => {
             if (ms === 30000) {
@@ -1589,7 +1589,7 @@ for (const rel of [
             querySelectorAll: sel => (sel === '.courier-actions form' ? [kurirForm] : []),
         },
     });
-    vm.runInContext(kurirScript, kurirCtx);
+    vm.runInContext(receiptRaw + '\n' + kurirScript, kurirCtx);
     let prevented = false;
     kurirForm.dispatchEvent('submit', { preventDefault() { prevented = true; } });
     assert.equal(prevented, false);
@@ -2580,7 +2580,8 @@ for (const rel of [
 
     // cek_pesanan.php & kurir.php: auto-refresh pause persists in sessionStorage across reloads
     {
-        const cekRaw = extractScripts('public/cek_pesanan.php')[0].replace(/<\?=[\s\S]*?\?>/g, 'null');
+        const cekRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/cek_pesanan.php')[0].replace(/<\?=[\s\S]*?\?>/g, 'null');
         const cekSess = makeStorage();
         const cekAutoBar = makeElement({ id: 'trackAutoRefreshBar', dataset: { orderId: '42' } });
         const cekAutoText = makeElement({ id: 'trackAutoRefreshText' });
@@ -2611,7 +2612,8 @@ for (const rel of [
         assert.equal(cekAutoBtn.textContent, 'Lanjutkan');
         assert.equal(cekAutoText.textContent, 'Pembaruan otomatis dijeda');
 
-        const kurirRaw = extractScripts('public/kurir.php')[0].replace(/<\?=[\s\S]*?\?>/g, '""');
+        const kurirRaw = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/kurir.php')[0].replace(/<\?=[\s\S]*?\?>/g, '""');
         const kurirSess = makeStorage({ streetfood_courier_autorefresh_paused: '1' });
         const kurirBar = makeElement({ id: 'courierAutoRefreshBar', dataset: { refreshUrl: 'kurir.php?token=abc' } });
         const kurirText = makeElement({ id: 'courierAutoRefreshText' });
@@ -3594,7 +3596,8 @@ for (const rel of [
         // cek_pesanan cancel-reason-chip toggles off on second click
         const toggleChip = makeElement({ classes: ['cancel-reason-chip'], dataset: { reason: 'Salah toko' } });
         const toggleReasonInput = makeElement({ id: 'selfCancelReason', value: '' });
-        const toggleCekScript = extractScripts('public/cek_pesanan.php')[0]
+        const toggleCekScript = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/cek_pesanan.php')[0]
             .replace(/const verifiedOrder = [\s\S]*?JSON_UNESCAPED_UNICODE\) : 'null' \?>;/, 'const verifiedOrder = null;');
         vm.runInNewContext(toggleCekScript, {
             localStorage: makeStorage(),
@@ -3752,7 +3755,8 @@ for (const rel of [
         assert.equal(cekAutoBtn.getAttribute('aria-pressed'), 'true');
 
         const kurirAutoBtn = makeElement({ id: 'toggleCourierRefreshBtn', textContent: 'Jeda' });
-        const kurirScript = extractScripts('public/kurir.php')[0];
+        const kurirScript = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/kurir.php')[0];
         vm.runInNewContext(kurirScript, {
             sessionStorage: makeStorage(),
             setTimeout: () => 1,

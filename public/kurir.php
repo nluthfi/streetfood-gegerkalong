@@ -370,51 +370,14 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
         }
     });
 
-    const autoBar = typeof document.getElementById === 'function' ? document.getElementById('courierAutoRefreshBar') : null;
-    const autoText = typeof document.getElementById === 'function' ? document.getElementById('courierAutoRefreshText') : null;
-    const autoBtn = typeof document.getElementById === 'function' ? document.getElementById('toggleCourierRefreshBtn') : null;
-    if (autoBar && autoText && autoBtn) {
-        const PAUSE_KEY = 'streetfood_courier_autorefresh_paused';
-        let userPaused = false;
-        let refreshTimer = null;
-        const refreshUrl = (autoBar.dataset && autoBar.dataset.refreshUrl) || '';
-
-        try {
-            userPaused = sessionStorage.getItem(PAUSE_KEY) === '1';
-        } catch (_) {}
-
-        const syncRefresh = () => {
-            clearTimeout(refreshTimer);
-            autoBtn.textContent = userPaused ? 'Lanjutkan' : 'Jeda';
-            if (typeof autoBtn.setAttribute === 'function') {
-                autoBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-            }
-            if (userPaused) {
-                autoText.textContent = 'Pembaruan otomatis dijeda';
-                return;
-            }
-            autoText.textContent = 'Memperbarui status otomatis dalam 30 dtk';
-            if (Boolean(document.hidden)) return;
-            if (refreshUrl !== '') {
-                refreshTimer = setTimeout(() => {
-                    if (Boolean(document.hidden)) return;
-                    window.location.href = refreshUrl;
-                }, 30000);
-            }
-        };
-
-        autoBtn.addEventListener('click', () => {
-            userPaused = !userPaused;
-            try {
-                if (userPaused) sessionStorage.setItem(PAUSE_KEY, '1');
-                else sessionStorage.removeItem(PAUSE_KEY);
-            } catch (_) {}
-            syncRefresh();
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindPublicAutoRefresh === 'function') {
+        window.streetfoodBindPublicAutoRefresh({
+            barId: 'courierAutoRefreshBar',
+            textId: 'courierAutoRefreshText',
+            btnId: 'toggleCourierRefreshBtn',
+            pauseKey: 'streetfood_courier_autorefresh_paused',
+            getTargetUrl: (bar) => (bar.dataset && bar.dataset.refreshUrl) || '',
         });
-        if (typeof document.addEventListener === 'function') {
-            document.addEventListener('visibilitychange', syncRefresh);
-        }
-        syncRefresh();
     }
 })();
 </script>
