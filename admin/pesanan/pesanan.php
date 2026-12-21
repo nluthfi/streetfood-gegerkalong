@@ -784,6 +784,7 @@ include '../../app/views/layout/sidebar.php';
 <script src="<?= e(app_url('public/assets/js/receipt.js?v=' . asset_version())) ?>"></script>
 <script>
 (() => {
+    const statusSyncByForm = new Map();
     document.querySelectorAll('[data-status-select]').forEach((select) => {
         const form = typeof select.closest === 'function' ? select.closest('form') : null;
         const reasonInput = form && typeof form.querySelector === 'function' ? form.querySelector('[data-cancel-reason]') : null;
@@ -801,6 +802,7 @@ include '../../app/views/layout/sidebar.php';
                 );
             }
         };
+        if (form) statusSyncByForm.set(form, syncFormFields);
         select.addEventListener('change', syncFormFields);
         if (mitraSelect) mitraSelect.addEventListener('change', syncFormFields);
         if (form && typeof form.addEventListener === 'function') {
@@ -876,6 +878,9 @@ include '../../app/views/layout/sidebar.php';
             syncBulkOrders();
         });
         orderBulkBoxes.forEach((b) => b.addEventListener('change', syncBulkOrders));
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('pageshow', syncBulkOrders);
+        }
         syncBulkOrders();
     }
 
@@ -883,7 +888,8 @@ include '../../app/views/layout/sidebar.php';
         const PAUSE_KEY = 'streetfood_orders_autorefresh_paused';
         let secondsLeft = 30;
         let userPaused = false;
-        let isDirty = false;
+        let isTableDirty = false;
+        let isModalDirty = false;
         let openModals = 0;
 
         try {
@@ -891,6 +897,7 @@ include '../../app/views/layout/sidebar.php';
         } catch (_) {}
 
         renderRefreshState = () => {
+            const isDirty = isTableDirty || isModalDirty;
             if (typeof refreshBtn.setAttribute === 'function') {
                 refreshBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
             }
@@ -910,28 +917,47 @@ include '../../app/views/layout/sidebar.php';
             }
         };
 
-        const markDirty = () => {
-            isDirty = true;
+        const markTableDirty = () => {
+            isTableDirty = true;
             renderRefreshState();
         };
-        document.querySelectorAll('.custom-table form select, .custom-table form input, .order-modal-update-box form select, .order-modal-update-box form input, #ordersFilterForm select, #ordersFilterForm input').forEach((field) => {
-            field.addEventListener('change', markDirty);
-            field.addEventListener('input', markDirty);
+        const markModalDirty = () => {
+            isModalDirty = true;
+            renderRefreshState();
+        };
+        document.querySelectorAll('.custom-table form select, .custom-table form input, #ordersFilterForm select, #ordersFilterForm input').forEach((field) => {
+            field.addEventListener('change', markTableDirty);
+            field.addEventListener('input', markTableDirty);
+        });
+        document.querySelectorAll('.order-modal-update-box form select, .order-modal-update-box form input').forEach((field) => {
+            field.addEventListener('change', markModalDirty);
+            field.addEventListener('input', markModalDirty);
         });
 
         document.addEventListener('show.bs.modal', () => {
             openModals++;
             renderRefreshState();
         });
-        document.addEventListener('hidden.bs.modal', () => {
+        document.addEventListener('hidden.bs.modal', (e) => {
             openModals = Math.max(0, openModals - 1);
+            const modalEl = e && e.target ? e.target : null;
+            const modalForm = modalEl && typeof modalEl.querySelector === 'function'
+                ? modalEl.querySelector('.order-modal-update-box form')
+                : null;
+            if (modalForm) {
+                if (typeof modalForm.reset === 'function') modalForm.reset();
+                const syncFn = statusSyncByForm.get(modalForm);
+                if (syncFn) syncFn();
+            }
+            isModalDirty = false;
             renderRefreshState();
         });
 
         refreshBtn.addEventListener('click', () => {
             userPaused = !userPaused;
             if (!userPaused) {
-                isDirty = false;
+                isTableDirty = false;
+                isModalDirty = false;
                 secondsLeft = 30;
             }
             try {
@@ -942,7 +968,7 @@ include '../../app/views/layout/sidebar.php';
         });
 
         setInterval(() => {
-            if (userPaused || isDirty || hasBulkSelection || openModals > 0) return;
+            if (Boolean(document.hidden) || userPaused || isTableDirty || isModalDirty || hasBulkSelection || openModals > 0) return;
             secondsLeft = Math.max(0, secondsLeft - 1);
             if (secondsLeft === 0) {
                 if (typeof URL === 'function' && window.location && window.location.href) {

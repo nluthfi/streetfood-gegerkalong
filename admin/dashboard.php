@@ -1117,7 +1117,7 @@ include '../app/views/layout/sidebar.php';
     });
 
     setInterval(() => {
-        if (userPaused || isDirty) return;
+        if (Boolean(document.hidden) || userPaused || isDirty) return;
         secondsLeft = Math.max(0, secondsLeft - 1);
         if (secondsLeft === 0) {
             if (typeof URL === 'function' && window.location && window.location.href) {

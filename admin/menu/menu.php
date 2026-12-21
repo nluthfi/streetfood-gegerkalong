@@ -544,6 +544,9 @@ include '../../app/views/layout/sidebar.php';
         sync();
     });
     boxes.forEach((b) => b.addEventListener('change', sync));
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pageshow', sync);
+    }
     sync();
 })();
 </script>
