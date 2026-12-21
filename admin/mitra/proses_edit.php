@@ -19,6 +19,10 @@ try {
         header('Location: ' . app_url('admin/mitra/mitra.php?error=notfound'));
         exit;
     }
+    if (has_duplicate_master_name($koneksi, 'mitra', $nama, $id)) {
+        header('Location: ' . app_url('admin/mitra/edit_mitra.php?id=' . $id . '&error=duplicate'));
+        exit;
+    }
 
     $uploaded = optional_upload_image('logo', $logoDir);
 

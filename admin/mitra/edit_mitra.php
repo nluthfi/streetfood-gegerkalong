@@ -21,6 +21,7 @@ if (!$mitra) {
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/media.php';
+require_once '../../app/views/layout/alerts.php';
 ?>
 
 <main class="main-content">
@@ -30,6 +31,8 @@ include '../../app/views/layout/media.php';
                 <h2>Edit Mitra</h2>
                 <p>Perbarui nama atau logo mitra Street Food</p>
             </div>
+
+            <?php render_admin_alerts([], ['duplicate' => 'Nama mitra tersebut sudah ada.']); ?>
 
             <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>

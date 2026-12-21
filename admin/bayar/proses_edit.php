@@ -19,6 +19,10 @@ try {
         header('Location: ' . app_url('admin/bayar/bayar.php?error=notfound'));
         exit;
     }
+    if (has_duplicate_master_name($koneksi, 'bayar', $nama, $id)) {
+        header('Location: ' . app_url('admin/bayar/edit_bayar.php?id=' . $id . '&error=duplicate'));
+        exit;
+    }
 
     $uploaded = optional_upload_image('logo', $logoDir);
 

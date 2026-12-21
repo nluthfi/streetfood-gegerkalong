@@ -1,37 +1,32 @@
 <?php
-require_once '../../app/config/app.php';
+require_once '../../app/config/security.php';
 require_admin(['admin']);
+require_once '../../app/config/database.php';
+require_once '../../app/views/layout/alerts.php';
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
-include '../../app/config/database.php';
 ?>
 
 <main class="main-content">
     <div class="form-page">
         <div class="form-card">
-            <!-- Title -->
             <div class="form-title">
                 <h2>Tambah Kategori</h2>
-                <p>
-                    Tambahkan kategori makanan baru
-                </p>
+                <p>Tambahkan kategori makanan baru</p>
             </div>
 
-            <!-- Form -->
+            <?php render_admin_alerts([], ['duplicate' => 'Nama kategori tersebut sudah ada.']); ?>
+
             <form action="proses_tambah.php" method="POST">
                 <?= csrf_field() ?>
-                <!-- Input -->
                 <div class="mb-3">
-                    <label class="form-label">
-                        Nama Kategori
-                    </label>
-                    <input type="text" name="kategori_makanan" class="form-control"
-                    placeholder="Masukkan kategori makanan" required>
+                    <label for="kategori_makanan" class="form-label">Nama Kategori</label>
+                    <input type="text" id="kategori_makanan" name="kategori_makanan" class="form-control"
+                        maxlength="100" placeholder="Masukkan kategori makanan" required>
                 </div>
-                <!-- Button -->
                 <div class="form-action">
                     <button type="submit" class="form-button primary">
-                        <i class="fa-solid fa-floppy-disk"></i>
+                        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
                         Simpan
                     </button>
 

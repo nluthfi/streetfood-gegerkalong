@@ -412,6 +412,36 @@ function assert_existing_ids(mysqli $db, string $table, string $column, array $i
 }
 
 /**
+ * Checks case-insensitively whether a master-table display name already exists.
+ */
+function has_duplicate_master_name(mysqli $db, string $table, string $name, ?int $excludeId = null): bool
+{
+    $allowed = [
+        'kategori' => ['id_kategori', 'kategori_makanan'],
+        'bayar' => ['id_metode', 'metode_pembayaran'],
+        'mitra' => ['id_mitra', 'nama_mitra'],
+    ];
+    if (!isset($allowed[$table])) {
+        throw new InvalidArgumentException('Tabel master tidak valid.');
+    }
+
+    [$idCol, $nameCol] = $allowed[$table];
+    $sql = "SELECT 1 FROM `$table` WHERE LOWER(TRIM(`$nameCol`)) = LOWER(TRIM(?))";
+    if ($excludeId !== null && $excludeId > 0) {
+        $sql .= " AND `$idCol` <> ?";
+    }
+    $stmt = $db->prepare($sql . ' LIMIT 1');
+    if ($excludeId !== null && $excludeId > 0) {
+        $stmt->bind_param('si', $name, $excludeId);
+    } else {
+        $stmt->bind_param('s', $name);
+    }
+    $stmt->execute();
+
+    return $stmt->get_result()->num_rows > 0;
+}
+
+/**
  * Replaces or inserts many-to-many integer relation rows for an allowlisted junction table.
  */
 function sync_relation_ids(

@@ -20,6 +20,7 @@ if (!$data) {
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
+require_once '../../app/views/layout/alerts.php';
 ?>
 
 <main class="main-content">
@@ -29,6 +30,8 @@ include '../../app/views/layout/sidebar.php';
                 <h2>Edit Kategori</h2>
                 <p>Ubah data kategori makanan</p>
             </div>
+
+            <?php render_admin_alerts([], ['duplicate' => 'Nama kategori tersebut sudah ada.']); ?>
 
             <form action="proses_edit.php" method="POST">
                 <?= csrf_field() ?>

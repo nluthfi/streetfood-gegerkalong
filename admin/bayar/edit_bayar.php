@@ -21,6 +21,7 @@ if (!$bayar) {
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
 include '../../app/views/layout/media.php';
+require_once '../../app/views/layout/alerts.php';
 ?>
 
 <main class="main-content">
@@ -30,6 +31,8 @@ include '../../app/views/layout/media.php';
                 <h2>Edit Metode Pembayaran</h2>
                 <p>Perbarui nama atau logo metode pembayaran</p>
             </div>
+
+            <?php render_admin_alerts([], ['duplicate' => 'Metode pembayaran tersebut sudah ada.']); ?>
 
             <form action="proses_edit.php" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
