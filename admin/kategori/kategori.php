@@ -1,19 +1,62 @@
 <?php
 require_once '../../app/config/security.php';
 require_admin(['admin']);
-include '../../app/config/database.php';
-include '../../app/views/layout/header.php';
-include '../../app/views/layout/sidebar.php';
-include '../../app/views/layout/alerts.php';
+require_once '../../app/config/database.php';
 
 $result = $koneksi->query(
-    'SELECT k.id_kategori, k.kategori_makanan, COUNT(m.id_menu) AS jumlah_menu
+    'SELECT k.id_kategori, k.kategori_makanan,
+            COUNT(m.id_menu) AS jumlah_menu,
+            COALESCE(SUM(CASE WHEN m.is_available = 1 THEN 1 ELSE 0 END), 0) AS jumlah_tersedia
      FROM kategori k
      LEFT JOIN menu m ON m.id_kategori = k.id_kategori
      GROUP BY k.id_kategori, k.kategori_makanan
      ORDER BY k.id_kategori ASC'
 );
 $categories = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+
+$salesByCat = [];
+$salesRes = $koneksi->query(
+    "SELECT m.id_kategori,
+            COALESCE(SUM(dp.jumlah), 0) AS qty_sold,
+            COALESCE(SUM(dp.subtotal), 0) AS revenue
+     FROM detail_pesanan dp
+     JOIN pesanan p ON p.id_pesanan = dp.id_pesanan
+     JOIN menu m ON m.id_menu = dp.id_menu
+     WHERE p.status <> 'dibatalkan' AND m.id_kategori IS NOT NULL
+     GROUP BY m.id_kategori"
+);
+if ($salesRes) {
+    foreach ($salesRes->fetch_all(MYSQLI_ASSOC) as $sRow) {
+        $salesByCat[(int) $sRow['id_kategori']] = [
+            'qty_sold' => (int) ($sRow['qty_sold'] ?? 0),
+            'revenue' => (int) ($sRow['revenue'] ?? 0),
+        ];
+    }
+}
+
+if (($_GET['export'] ?? '') === 'csv') {
+    $rows = array_map(static function (array $row) use ($salesByCat): array {
+        $catId = (int) $row['id_kategori'];
+        $sales = $salesByCat[$catId] ?? ['qty_sold' => 0, 'revenue' => 0];
+        return [
+            '#' . $catId,
+            (string) $row['kategori_makanan'],
+            (string) (int) $row['jumlah_menu'],
+            (string) (int) $row['jumlah_tersedia'],
+            (string) $sales['qty_sold'],
+            (string) $sales['revenue'],
+        ];
+    }, $categories);
+    output_csv_download(
+        'rekap-kategori-' . date('Ymd-His') . '.csv',
+        ['ID Kategori', 'Kategori Makanan', 'Total Menu', 'Menu Tersedia', 'Terjual (Porsi)', 'Total Penjualan (Rp)'],
+        $rows
+    );
+}
+
+include '../../app/views/layout/header.php';
+include '../../app/views/layout/sidebar.php';
+include '../../app/views/layout/alerts.php';
 
 $successMessages = [
     'tambah' => 'Data kategori berhasil ditambahkan.',
@@ -40,10 +83,15 @@ $errorMessages = [
                 <p>Kategori makanan yang tersedia (<?= number_format(count($categories)) ?> kategori)</p>
             </div>
 
-            <a href="tambah_kategori.php" class="btn btn-primary">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                Tambah Data
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="kategori.php?export=csv" class="btn btn-outline-success">
+                    <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Kategori CSV
+                </a>
+                <a href="tambah_kategori.php" class="btn btn-primary">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    Tambah Data
+                </a>
+            </div>
         </div>
 
         <div class="table-responsive">
@@ -53,7 +101,8 @@ $errorMessages = [
                         <tr>
                             <th>No</th>
                             <th>Kategori Makanan</th>
-                            <th>Digunakan</th>
+                            <th>Menu (Tersedia / Total)</th>
+                            <th>Terjual &amp; Omzet</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -62,6 +111,8 @@ $errorMessages = [
                         <?php foreach ($categories as $index => $row):
                             $idKategori = (int) $row['id_kategori'];
                             $jumlahMenu = (int) $row['jumlah_menu'];
+                            $jumlahTersedia = (int) $row['jumlah_tersedia'];
+                            $catSales = $salesByCat[$idKategori] ?? ['qty_sold' => 0, 'revenue' => 0];
                         ?>
                         <tr>
                             <td><?= $index + 1 ?></td>
@@ -69,10 +120,17 @@ $errorMessages = [
                             <td>
                                 <?php if ($jumlahMenu > 0): ?>
                                 <a href="<?= e(app_url('admin/menu/menu.php?kategori=' . $idKategori)) ?>" class="usage-pill text-decoration-none" title="Lihat menu di kategori ini">
-                                    <?= number_format($jumlahMenu) ?> menu
+                                    <?= number_format($jumlahTersedia) ?> / <?= number_format($jumlahMenu) ?> menu
                                 </a>
                                 <?php else: ?>
                                 <span class="usage-pill">0 menu</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($catSales['qty_sold'] > 0): ?>
+                                <span><?= number_format($catSales['qty_sold']) ?> porsi · Rp <?= number_format($catSales['revenue'], 0, ',', '.') ?></span>
+                                <?php else: ?>
+                                <span class="text-muted">0 porsi</span>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -93,7 +151,7 @@ $errorMessages = [
                         <?php endforeach; ?>
                         <?php if (!$categories): ?>
                         <tr>
-                            <td colspan="4" class="text-center">Belum ada data kategori.</td>
+                            <td colspan="5" class="text-center">Belum ada data kategori.</td>
                         </tr>
                         <?php endif; ?>
                     </tbody>
