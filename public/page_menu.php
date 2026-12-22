@@ -890,12 +890,21 @@ $storeMetaDescription = implode(' · ', $metaParts);
         const el = document.querySelector('.menu-item[data-id="' + id + '"]');
         const qtyEl = document.getElementById('qty-' + id);
         if (!qtyEl || !el || el.dataset.available !== '1') return;
+        const activeEl = document.activeElement;
+        const inQtyEl = Boolean(activeEl && typeof activeEl.closest === 'function' && activeEl.closest('#qty-' + id));
+        const restoreSelector = activeEl && activeEl.classList && activeEl.classList.contains('btn-qty-minus')
+            ? '.btn-qty-minus'
+            : '.btn-qty-plus';
         const item = cart[id];
         const itemLabel = escapeHtml((item && item.nama) || el.dataset.nama || 'menu');
         el.classList.toggle('in-cart', Boolean(item && item.qty > 0));
         if (!item || item.qty === 0) {
             qtyEl.innerHTML = '<button type="button" class="btn-add" aria-label="Tambah ' + itemLabel + '" onclick="addToCart(' + id +
                 ')"><i class="fas fa-plus" aria-hidden="true"></i> Tambah</button>';
+            if (inQtyEl && typeof qtyEl.querySelector === 'function') {
+                const addBtn = qtyEl.querySelector('.btn-add');
+                if (addBtn && typeof addBtn.focus === 'function') addBtn.focus();
+            }
         } else {
             qtyEl.innerHTML =
                 '<div style="display:flex;align-items:center;gap:6px">' +
@@ -905,6 +914,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
                 '<button type="button" class="btn-qty btn-qty-plus" aria-label="Tambah jumlah ' + itemLabel + '" onclick="changeQty(' + id +
                 ',1)"><i class="fas fa-plus" aria-hidden="true" style="font-size:11px"></i></button>' +
                 '</div>';
+            if (inQtyEl && typeof qtyEl.querySelector === 'function') {
+                const nextBtn = qtyEl.querySelector(restoreSelector);
+                if (nextBtn && typeof nextBtn.focus === 'function') nextBtn.focus();
+            }
         }
     }
 
@@ -1552,6 +1565,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
             syncCartFromExternalChange();
             syncStoreFavoriteBtn();
             syncStarPickerHint();
+            const sortSelectEl = document.getElementById('menuSortSelect');
+            if (searchInput) menuState.search = searchInput.value;
+            if (sortSelectEl) menuState.sort = sortSelectEl.value;
+            applyMenuFilters(false);
             syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
             syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
             applyReviewFilterAndSort();
