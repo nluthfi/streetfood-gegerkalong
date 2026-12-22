@@ -1027,6 +1027,10 @@ footer {
 }
 
 .admin-logout:focus-visible,
+.btn:focus-visible,
+.page-link:focus-visible,
+.track-auto-refresh-btn:focus-visible,
+.form-check-input:focus-visible,
 .btn-hero-secondary:focus-visible,
 .btn-detail:focus-visible,
 .btn-action:focus-visible,

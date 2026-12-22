@@ -52,7 +52,7 @@ function render_image_upload_field(
     $wrapClass = $compact ? 'form-logo-preview mb-2' : 'form-media-preview mb-2';
     ?>
     <div class="mb-3">
-        <label class="form-label"><?= e($previewLabel) ?></label>
+        <span class="form-label d-block"><?= e($previewLabel) ?></span>
         <div class="<?= e($wrapClass) ?>">
             <?php if ($current !== ''): ?>
             <img src="<?= e(asset_url($current, $directory)) ?>"
