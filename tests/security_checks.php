@@ -569,4 +569,23 @@ check_true(
     'build_order_filters adds normalized phone variants only for phone-like queries'
 );
 
+ob_start();
+render_order_quick_status_button(['status' => 'baru'], false, 'align-self-start');
+$quickFullHtml = ob_get_clean();
+ob_start();
+render_order_quick_status_button(['status' => 'diproses', 'id_mitra' => 3], true);
+$quickCompactHtml = ob_get_clean();
+ob_start();
+render_order_quick_status_button(['status' => 'selesai'], false);
+$quickTerminalHtml = ob_get_clean();
+check_true(
+    str_contains($quickFullHtml, 'name="quick_status" value="diproses"')
+        && str_contains($quickFullHtml, 'align-self-start')
+        && str_contains($quickFullHtml, 'Terima &amp; Proses')
+        && str_contains($quickCompactHtml, 'name="quick_status" value="dikirim"')
+        && str_contains($quickCompactHtml, '> Kirim</button>')
+        && $quickTerminalHtml === '',
+    'render_order_quick_status_button renders full/compact quick action buttons and skips terminal statuses'
+);
+
 echo "All security and validation checks passed.\n";

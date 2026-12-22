@@ -4479,6 +4479,171 @@ for (const rel of [
             (guardWinListeners.pageshow || []).forEach(fn => fn());
             assert.equal(guardBtn.disabled, false);
             assert.equal(guardBtn.innerHTML, '<b>Kirim</b>');
+
+            // order_success.php binds streetfoodBindPublicAutoRefresh for active receipts
+            const receiptAutoScripts = extractScripts('public/order_success.php');
+            assert.equal(receiptAutoScripts.length, 2);
+            const recBar = makeElement({ id: 'receiptAutoRefreshBar', dataset: { refreshUrl: 'order_success.php?id=88&toko=2' } });
+            const recText = makeElement({ id: 'receiptAutoRefreshText', textContent: '' });
+            const recBtn = makeElement({ id: 'toggleReceiptRefreshBtn', textContent: 'Jeda' });
+            const recSess = makeStorage();
+            let recScheduled = 0;
+            const recCtx = {
+                sessionStorage: recSess,
+                localStorage: makeStorage(),
+                setTimeout(fn, ms) { if (ms === 30000) recScheduled += 1; return recScheduled; },
+                clearTimeout() {},
+                window: { location: { href: 'https://streetfood.example/public/order_success.php?id=88&toko=2' } },
+                document: {
+                    hidden: false,
+                    getElementById: (id) => ({ receiptAutoRefreshBar: recBar, receiptAutoRefreshText: recText, toggleReceiptRefreshBtn: recBtn }[id] || null),
+                    querySelectorAll: () => [],
+                    addEventListener() {},
+                },
+            };
+            vm.runInNewContext(
+                fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + receiptAutoScripts[1],
+                recCtx
+            );
+            assert.equal(recScheduled, 1);
+            recBtn.dispatchEvent('click');
+            assert.equal(recSess.getItem('streetfood_receipt_autorefresh_paused'), '1');
+            assert.equal(recBtn.getAttribute('aria-pressed'), 'true');
+
+            // cek_pesanan.php binds submit guard on lookup form and restores HTML on pageshow
+            const lookupWinListeners = {};
+            const lookupBtn = makeElement({ classes: ['btn-track-submit'], innerHTML: '<i class="fas fa-search"></i> Lacak Pesanan', textContent: 'Lacak Pesanan' });
+            const lookupForm = makeElement();
+            lookupForm.querySelector = (sel) => (sel === '.btn-track-submit' ? lookupBtn : null);
+            lookupForm.reportValidity = () => {};
+            const lookupPhone = makeElement({ id: 'no_telepon', value: '081234567890' });
+            lookupPhone.closest = () => lookupForm;
+            lookupPhone.setCustomValidity = () => {};
+            const lookupId = makeElement({ id: 'id_pesanan', value: '42' });
+            lookupId.closest = () => lookupForm;
+            const lookupCtx = {
+                localStorage: makeStorage(),
+                sessionStorage: makeStorage(),
+                setTimeout,
+                clearTimeout,
+                window: {
+                    location: { href: 'https://streetfood.example/public/cek_pesanan.php' },
+                    addEventListener(t, fn) { (lookupWinListeners[t] ||= []).push(fn); },
+                },
+                document: {
+                    hidden: false,
+                    getElementById: (id) => ({ id_pesanan: lookupId, no_telepon: lookupPhone }[id] || null),
+                    querySelectorAll: () => [],
+                    addEventListener() {},
+                },
+            };
+            vm.runInNewContext(
+                fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+                    + '\n' + extractScripts('public/cek_pesanan.php')[0].replace(/const verifiedOrder = [\s\S]*?;/, 'const verifiedOrder = null;'),
+                lookupCtx
+            );
+            let lookupSecondPrevented = false;
+            lookupForm.dispatchEvent('submit', { preventDefault() { lookupSecondPrevented = true; } });
+            assert.equal(lookupSecondPrevented, false);
+            assert.equal(lookupBtn.disabled, true);
+            assert.equal(lookupBtn.textContent, 'Mencari...');
+            lookupForm.dispatchEvent('submit', { preventDefault() { lookupSecondPrevented = true; } });
+            assert.equal(lookupSecondPrevented, true);
+            (lookupWinListeners.pageshow || []).forEach(fn => fn());
+            assert.equal(lookupBtn.disabled, false);
+            assert.equal(lookupBtn.innerHTML, '<i class="fas fa-search"></i> Lacak Pesanan');
+
+            // index.php & page_menu.php clear search inputs on Escape
+            const escHomeSearch = makeElement({ id: 'searchInput', value: 'sate' });
+            const escHomeClear = makeElement({ id: 'searchClear' });
+            const escHomeSort = makeElement({ id: 'sortSelect', value: '', options: [{ value: '' }] });
+            const escHomeCount = makeElement({ id: 'countVisible', textContent: '0' });
+            const escHomeEmpty = makeElement({ id: 'emptyState' });
+            const escHomeAllChip = makeElement({ id: 'chip-all' });
+            let escHomeUrl = '';
+            const escHomeCtx = {
+                localStorage: makeStorage(),
+                setTimeout,
+                clearTimeout,
+                setInterval() {},
+                URLSearchParams,
+                Intl,
+                window: {
+                    location: { pathname: '/public/index.php', search: '?q=sate' },
+                    history: { replaceState(_s, _t, u) { escHomeUrl = u; } },
+                },
+                document: {
+                    hidden: false,
+                    getElementById: (id) => ({
+                        searchInput: escHomeSearch,
+                        searchClear: escHomeClear,
+                        sortSelect: escHomeSort,
+                        countVisible: escHomeCount,
+                        emptyState: escHomeEmpty,
+                        'chip-all': escHomeAllChip,
+                        storesGrid: makeElement({ appendChild() {} }),
+                    }[id] || null),
+                    querySelectorAll: () => [],
+                },
+            };
+            vm.runInNewContext(extractScripts('public/index.php')[0], escHomeCtx);
+            let escHomePrevented = false;
+            escHomeSearch.dispatchEvent('keydown', { key: 'Escape', preventDefault() { escHomePrevented = true; } });
+            assert.equal(escHomePrevented, true);
+            assert.equal(escHomeSearch.value, '');
+            assert.equal(escHomeClear.classList.contains('show'), false);
+            assert.equal(escHomeUrl, '/public/index.php');
+
+            const escPmInput = makeElement({ id: 'searchMenuInput', value: 'bakso' });
+            const escPmClear = makeElement({ id: 'searchMenuClear', classes: ['show'] });
+            const escPmItem = makeElement({ classes: ['menu-item'], dataset: { search: 'bakso urat', katId: '1', id: '1', available: '1', nama: 'Bakso Urat', harga: '15000', order: '0' } });
+            const escPmSrc = extractScripts('public/page_menu.php')[0]
+                .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 9;')
+                .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+                .replace(/search: [^\n]*/, 'search: "bakso",')
+                .replace(/rasa: [^\n]*/, 'rasa: "",')
+                .replace(/kat: [^\n]*/, 'kat: 0,')
+                .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+                .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+                .replace(/sort: [^\n]*/, 'sort: "",');
+            let escPmUrl = '';
+            const escPmCtx = {
+                localStorage: makeStorage(),
+                setTimeout,
+                clearTimeout,
+                setInterval() {},
+                URLSearchParams,
+                window: {
+                    location: { pathname: '/public/page_menu.php', search: '?id_toko=9&search_menu=bakso' },
+                    history: { replaceState(_s, _t, u) { escPmUrl = u; } },
+                },
+                document: {
+                    hidden: false,
+                    getElementById: (id) => ({
+                        searchMenuInput: escPmInput,
+                        searchMenuClear: escPmClear,
+                        cartCount: makeElement(),
+                        cartItems: makeElement(),
+                        cartTotal: makeElement(),
+                        cartTotalDrawer: makeElement(),
+                        cartFloat: makeElement(),
+                        menuFlatList: makeElement(),
+                        menuGroupedList: makeElement(),
+                    }[id] || null),
+                    querySelectorAll: (sel) => (sel === '.menu-item' ? [escPmItem] : []),
+                },
+            };
+            vm.runInNewContext(escPmSrc, escPmCtx);
+            let escPmPrevented = false;
+            escPmInput.dispatchEvent('keydown', { key: 'Escape', preventDefault() { escPmPrevented = true; } });
+            assert.equal(escPmPrevented, true);
+            assert.equal(escPmInput.value, '');
+            assert.equal(escPmClear.classList.contains('show'), false);
+            assert.equal(escPmUrl, '/public/page_menu.php?id_toko=9');
+
+            assert.match(formCss, /\.admin-nav \.nav-link:focus-visible/);
+            assert.match(formCss, /\.modal-content \.btn-close:focus-visible/);
+            assert.match(formCss, /\.hero-wa-link:focus-visible/);
         }
     }
 }

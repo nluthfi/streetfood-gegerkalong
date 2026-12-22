@@ -593,6 +593,31 @@ try {
             && (int) ($reasonSummary[1]['cancel_count'] ?? 0) === 1,
         'fetch_order_cancel_reasons ranks non-empty cancellation reasons and ignores non-cancelled or blank rows'
     );
+
+    // 18. Verify build_order_filters keyword search matches p.catatan and p.alasan_batal in SQL
+    $insNote = $db->prepare(
+        "INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, catatan, total, status, tanggal_pesanan) VALUES (?, 'Pemesan Catatan', '081299988877', ?, 20000, 'baru', ?)"
+    );
+    $uniqueNote = 'TanpaSeledriKacang-DBCheck';
+    $insNote->bind_param('iss', $retStoreId, $uniqueNote, $retTs3);
+    $insNote->execute();
+
+    $noteSearch = build_order_filters($retStoreId, ['q' => 'TanpaSeledriKacang']);
+    $noteStmt = $db->prepare("SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$noteSearch['whereSql']}");
+    $noteStmt->bind_param($noteSearch['types'], ...$noteSearch['params']);
+    $noteStmt->execute();
+    $noteRows = $noteStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $reasonSearch = build_order_filters($retStoreId, ['status' => 'dibatalkan', 'q' => $cancelReason1]);
+    $reasonStmt = $db->prepare("SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$reasonSearch['whereSql']}");
+    $reasonStmt->bind_param($reasonSearch['types'], ...$reasonSearch['params']);
+    $reasonStmt->execute();
+    $reasonRows = $reasonStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    db_check_true(
+        count($noteRows) === 1 && count($reasonRows) === 2,
+        'build_order_filters searches customer notes and cancellation reasons accurately in SQL'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

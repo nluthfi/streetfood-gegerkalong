@@ -246,6 +246,7 @@ try {
             && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
             && str_contains($receiptRes['body'], 'printReceiptBtn')
             && str_contains($receiptRes['body'], 'reorderBtn')
+            && str_contains($receiptRes['body'], 'id="receiptAutoRefreshBar"')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'Konfirmasi via WhatsApp'))
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
@@ -2863,6 +2864,16 @@ try {
                 null,
                 $adminJar
             );
+            $ordersReasonPillRes = http_request(
+                $baseUrl . '/admin/pesanan/pesanan.php?' . http_build_query(['toko' => $storeId, 'status' => 'dibatalkan', 'q' => 'Stok menu habis']),
+                null,
+                $adminJar
+            );
+            $kategoriPageRes = http_request($baseUrl . '/admin/kategori/kategori.php', null, $adminJar);
+            $kategoriCsvRes = http_request($baseUrl . '/admin/kategori/kategori.php?export=csv', null, $adminJar);
+            $receiptLiveRes = $createdOrderId > 0
+                ? http_request($baseUrl . '/public/order_success.php?' . http_build_query(['id' => $createdOrderId, 'toko' => $storeId]), null, $customerJar)
+                : null;
             $formCssRes = http_request($baseUrl . '/public/assets/css/form.css?v=' . asset_version(), null, $customerJar);
 
             e2e_true(
@@ -2875,6 +2886,16 @@ try {
                     && $ordersCancelledRes['status'] === 200
                     && str_contains($ordersCancelledRes['body'], 'Nilai Dibatalkan')
                     && str_contains($ordersCancelledRes['body'], 'Rp 27.000')
+                    && $ordersReasonPillRes['status'] === 200
+                    && str_contains($ordersReasonPillRes['body'], 'is-active-preset')
+                    && str_contains($ordersReasonPillRes['body'], $cancelSummaryName)
+                    && $kategoriPageRes['status'] === 200
+                    && str_contains($kategoriPageRes['body'], 'Rekap Kategori CSV')
+                    && str_contains($kategoriPageRes['body'], 'Terjual &amp; Omzet')
+                    && $kategoriCsvRes['status'] === 200
+                    && str_starts_with($kategoriCsvRes['body'], "\xEF\xBB\xBF")
+                    && str_contains($kategoriCsvRes['body'], '"ID Kategori","Kategori Makanan","Total Menu","Menu Tersedia","Terjual (Porsi)","Total Penjualan (Rp)"')
+                    && ($receiptLiveRes === null || ($receiptLiveRes['status'] === 200 && !str_contains($receiptLiveRes['body'], 'id="receiptAutoRefreshBar"')))
                     && str_contains($homeSeoRes['body'], 'id="chip-tersedia"')
                     && str_contains($adminMenuView['body'], 'type="search" name="q" maxlength="100"')
                     && str_contains($adminTokoView['body'], 'type="search" name="q" maxlength="100"')
@@ -2882,10 +2903,12 @@ try {
                     && str_contains($usersView['body'], 'type="search" name="q" maxlength="100"')
                     && $formCssRes['status'] === 200
                     && str_contains($formCssRes['body'], '.admin-brand:focus-visible')
+                    && str_contains($formCssRes['body'], '.admin-nav .nav-link:focus-visible')
+                    && str_contains($formCssRes['body'], '.modal-content .btn-close:focus-visible')
                     && str_contains($formCssRes['body'], '.checkbox-card input:focus-visible')
                     && str_contains($styleCssRes['body'], '.quick-order-input:focus-visible')
                     && str_contains($loginCssRes['body'], '.form-control-kustom:focus-visible'),
-                'pesanan renders AOV and cancellation metrics/reasons, index renders Menu Tersedia chip, admin search inputs enforce maxlength=100, and CSS defines extended focus-visible rings'
+                'pesanan renders AOV/cancel pills, kategori exports CSV, receipt hides auto-refresh when terminal, and CSS defines extended focus-visible rings'
             );
         } finally {
             if ($cancelSummaryOrderId > 0) {
