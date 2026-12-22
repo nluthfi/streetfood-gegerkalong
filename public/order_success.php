@@ -208,6 +208,15 @@ $storeWaUrl = $storeWaCta['url'];
             <span>Rp <?= number_format((int)$order['total'], 0, ',', '.') ?></span>
         </div>
 
+        <?php if (in_array($statusKey, ['baru', 'diproses', 'dikirim'], true)): ?>
+        <div class="track-auto-refresh" id="receiptAutoRefreshBar"
+             data-refresh-url="<?= e('order_success.php?id=' . (int) $order['id_pesanan'] . '&toko=' . (int) $order['id_toko']) ?>"
+             role="status">
+            <span><span id="receiptAutoRefreshText">Memperbarui status otomatis dalam 30 dtk</span></span>
+            <button type="button" id="toggleReceiptRefreshBtn" class="track-auto-refresh-btn" aria-pressed="false">Jeda</button>
+        </div>
+        <?php endif; ?>
+
         <div class="success-actions">
             <?php if ($storeWaUrl !== null): ?>
             <a class="btn-whatsapp-public" href="<?= e($storeWaUrl) ?>" target="_blank" rel="noopener"><?= e($storeWaLabel) ?></a>
@@ -243,5 +252,16 @@ try {
 } catch (_) {}
 </script>
 <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
+<script>
+if (typeof window !== 'undefined' && typeof window.streetfoodBindPublicAutoRefresh === 'function') {
+    window.streetfoodBindPublicAutoRefresh({
+        barId: 'receiptAutoRefreshBar',
+        textId: 'receiptAutoRefreshText',
+        btnId: 'toggleReceiptRefreshBtn',
+        pauseKey: 'streetfood_receipt_autorefresh_paused',
+        getTargetUrl: (bar) => (bar.dataset && bar.dataset.refreshUrl) || '',
+    });
+}
+</script>
 </body>
 </html>
