@@ -40,7 +40,8 @@ try {
     $stmt = $koneksi->prepare(
         "SELECT m.id_menu, m.nama_menu, m.harga, m.foto_menu, m.id_toko
          FROM menu m
-         WHERE m.id_menu IN ($placeholders) AND m.id_toko = ? AND m.is_available = 1"
+         WHERE m.id_menu IN ($placeholders) AND m.id_toko = ? AND m.is_available = 1
+         ORDER BY m.id_kategori ASC, m.id_menu ASC"
     );
     $bindIds = $ids;
     $bindIds[] = $idToko;

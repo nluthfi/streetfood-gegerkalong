@@ -181,6 +181,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             Tinggi</button>
         <button type="button" class="fchip" id="chip-favorit" onclick="toggleChip('favorit')"><i class="fas fa-heart" aria-hidden="true"></i>Favorit
             <span class="fchip-count" id="favCountBadge">0</span></button>
+        <button type="button" class="fchip" id="chip-tersedia" onclick="toggleChip('tersedia')"><i class="fas fa-check-circle" aria-hidden="true"></i>Menu Tersedia</button>
         <button type="button" class="fchip" id="chip-info" onclick="toggleChip('info')"><i class="fas fa-bullhorn" aria-hidden="true"></i>Info / Promo</button>
         <?php if ($all_rasa_keys): ?>
         <div style="width:1px;background:var(--border);margin:6px 4px 16px;flex-shrink:0"></div>
@@ -470,6 +471,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         quickHalal: false,
         quickRating: false,
         quickFavorit: false,
+        quickTersedia: false,
         quickInfo: false,
         sort: '',
     };
@@ -670,7 +672,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     function updateAllChip() {
         const anyRasa = [...document.querySelectorAll('.cb-rasa.active')].length > 0;
-        const anyQuick = state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickInfo;
+        const anyQuick = state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickTersedia || state.quickInfo;
         document.getElementById('chip-all').classList.toggle('active', !anyQuick && !anyRasa);
     }
 
@@ -680,12 +682,14 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             state.quickHalal = false;
             state.quickRating = false;
             state.quickFavorit = false;
+            state.quickTersedia = false;
             state.quickInfo = false;
             document.getElementById('chip-all').classList.add('active');
             document.getElementById('chip-buka').classList.remove('active');
             document.getElementById('chip-halal').classList.remove('active');
             document.getElementById('chip-rating').classList.remove('active');
             document.getElementById('chip-favorit')?.classList.remove('active');
+            document.getElementById('chip-tersedia')?.classList.remove('active');
             document.getElementById('chip-info')?.classList.remove('active');
             // clear rasa
             document.querySelectorAll('.cb-rasa').forEach(b => b.classList.remove('active'));
@@ -706,6 +710,10 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             state.quickFavorit = !state.quickFavorit;
             document.getElementById('chip-favorit')?.classList.toggle('active', state.quickFavorit);
             updateAllChip();
+        } else if (id === 'tersedia') {
+            state.quickTersedia = !state.quickTersedia;
+            document.getElementById('chip-tersedia')?.classList.toggle('active', state.quickTersedia);
+            updateAllChip();
         } else if (id === 'info') {
             state.quickInfo = !state.quickInfo;
             document.getElementById('chip-info')?.classList.toggle('active', state.quickInfo);
@@ -721,6 +729,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         if (state.quickHalal) params.set('halal_quick', '1');
         if (state.quickRating) params.set('rating', '1');
         if (state.quickFavorit) params.set('fav', '1');
+        if (state.quickTersedia) params.set('tersedia', '1');
         if (state.quickInfo) params.set('info', '1');
         if (state.harga > 0) params.set('harga', String(state.harga));
         if (state.jam) params.set('jam', state.jam);
@@ -753,11 +762,13 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         state.quickHalal = params.get('halal_quick') === '1';
         state.quickRating = params.get('rating') === '1';
         state.quickFavorit = params.get('fav') === '1';
+        state.quickTersedia = params.get('tersedia') === '1';
         state.quickInfo = params.get('info') === '1';
         document.getElementById('chip-buka')?.classList.toggle('active', state.quickBuka);
         document.getElementById('chip-halal')?.classList.toggle('active', state.quickHalal);
         document.getElementById('chip-rating')?.classList.toggle('active', state.quickRating);
         document.getElementById('chip-favorit')?.classList.toggle('active', state.quickFavorit);
+        document.getElementById('chip-tersedia')?.classList.toggle('active', state.quickTersedia);
         document.getElementById('chip-info')?.classList.toggle('active', state.quickInfo);
 
         const findChipByDataset = (selector, attr, val) =>
@@ -844,6 +855,8 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             if (show && state.quickRating && rating < 4) show = false;
             // Quick: favorit
             if (show && state.quickFavorit && !favoriteStores.has(String(card.dataset.id || ''))) show = false;
+            // Quick: menu tersedia
+            if (show && state.quickTersedia && card.dataset.hasAvail !== '1') show = false;
             // Quick: info / promo
             if (show && state.quickInfo && card.dataset.hasNotice !== '1') show = false;
 
@@ -980,7 +993,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             (state.rasa.length > 0 ? 1 : 0);
         const hasPanelFilter = activePanelCount > 0;
         const hasAnyFilter = Boolean(
-            state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickInfo || hasPanelFilter
+            state.search || state.sort || state.quickBuka || state.quickHalal || state.quickRating || state.quickFavorit || state.quickTersedia || state.quickInfo || hasPanelFilter
         );
         const filterDot = document.getElementById('filterDot');
         if (filterDot) {
@@ -1061,6 +1074,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         state.quickHalal = false;
         state.quickRating = false;
         state.quickFavorit = false;
+        state.quickTersedia = false;
         state.quickInfo = false;
         state.sort = '';
         const searchEl = document.getElementById('searchInput');
