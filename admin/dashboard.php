@@ -634,15 +634,12 @@ include '../app/views/layout/sidebar.php';
                         </td>
                         <td>
                             <div class="d-flex gap-1 flex-wrap align-items-center">
-                                <?php $quickAction = admin_order_next_quick_action($order, true); ?>
-                                <?php if ($quickAction !== null): ?>
+                                <?php if (admin_order_next_quick_action($order, true) !== null): ?>
                                 <form action="<?= app_url('admin/pesanan/update_status.php') ?>" method="POST" class="d-inline">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= (int) $order['id_pesanan'] ?>">
                                     <input type="hidden" name="return_to" value="dashboard">
-                                    <button type="submit" name="quick_status" value="<?= e($quickAction['status']) ?>" class="btn btn-sm <?= e($quickAction['btnClass']) ?> fw-semibold">
-                                        <i class="fa-solid <?= e($quickAction['icon']) ?>" aria-hidden="true"></i> <?= e($quickAction['label']) ?>
-                                    </button>
+                                    <?php render_order_quick_status_button($order, true); ?>
                                 </form>
                                 <?php endif; ?>
                                 <?php render_order_courier_quick_links($order); ?>

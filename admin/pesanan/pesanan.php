@@ -193,19 +193,7 @@ $renderOrderReturnFields = static function () use (
     echo '<input type="hidden" name="return_page" value="' . $page . '">' . "\n";
 };
 
-$renderQuickStatusBtn = static function (array $orderRow, bool $alignStart = true): void {
-    $quickAction = admin_order_next_quick_action($orderRow, false);
-    if ($quickAction === null) {
-        return;
-    }
-    $align = $alignStart ? ' align-self-start' : '';
-    echo '<button type="submit" name="quick_status" value="' . e($quickAction['status']) . '" formnovalidate'
-        . ' class="btn btn-sm ' . e($quickAction['btnClass']) . ' fw-semibold' . $align . '">'
-        . '<i class="fa-solid ' . e($quickAction['icon']) . '" aria-hidden="true"></i> '
-        . e($quickAction['label']) . '</button>';
-};
-
-$renderOrderUpdateForm = static function (array $orderRow, bool $includeQuickBtn = true) use ($allMitra, $renderOrderReturnFields, $renderQuickStatusBtn): void {
+$renderOrderUpdateForm = static function (array $orderRow, bool $includeQuickBtn = true) use ($allMitra, $renderOrderReturnFields): void {
     $oid = (int) $orderRow['id_pesanan'];
     $currentStatus = (string) ($orderRow['status'] ?? 'baru');
     $currentMitraId = (int) ($orderRow['id_mitra'] ?? 0);
@@ -215,7 +203,7 @@ $renderOrderUpdateForm = static function (array $orderRow, bool $includeQuickBtn
         <input type="hidden" name="id" value="<?= $oid ?>">
         <?php $renderOrderReturnFields(); ?>
         <?php if ($includeQuickBtn) {
-            $renderQuickStatusBtn($orderRow, true);
+            render_order_quick_status_button($orderRow, false, 'align-self-start');
         } ?>
         <div class="d-flex gap-1">
             <select name="status" class="form-select form-select-sm" data-status-select aria-label="Status pesanan #<?= $oid ?>">
@@ -828,7 +816,7 @@ include '../../app/views/layout/sidebar.php';
                         <?= csrf_field() ?>
                         <input type="hidden" name="id" value="<?= $oid ?>">
                         <?php $renderOrderReturnFields(); ?>
-                        <?php $renderQuickStatusBtn($order, false); ?>
+                        <?php render_order_quick_status_button($order); ?>
                     </form>
                     <?php endif; ?>
                     <?php if ($customerWaUrl !== null): ?>

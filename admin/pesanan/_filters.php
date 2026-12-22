@@ -656,3 +656,20 @@ function render_order_courier_quick_links(array $order, bool $wrapBlock = false)
         echo '</div>';
     }
 }
+
+/**
+ * Renders the single-click next quick-status submit button for an order row, if eligible.
+ */
+function render_order_quick_status_button(array $orderRow, bool $compact = false, string $extraClass = ''): void
+{
+    $quickAction = admin_order_next_quick_action($orderRow, $compact);
+    if ($quickAction === null) {
+        return;
+    }
+
+    $classAttr = 'btn btn-sm ' . $quickAction['btnClass'] . ' fw-semibold' . ($extraClass !== '' ? ' ' . $extraClass : '');
+    echo '<button type="submit" name="quick_status" value="' . e($quickAction['status']) . '" formnovalidate'
+        . ' class="' . e($classAttr) . '">'
+        . '<i class="fa-solid ' . e($quickAction['icon']) . '" aria-hidden="true"></i> '
+        . e($quickAction['label']) . '</button>';
+}
