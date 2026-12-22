@@ -401,17 +401,23 @@ include '../../app/views/layout/sidebar.php';
         <div class="order-items-summary" aria-label="Alasan pembatalan terbanyak">
             <span class="order-items-summary-label">Alasan batal terbanyak:</span>
             <?php
-            $cancelFilterHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['status' => 'dibatalkan']));
             foreach ($cancelReasons as $cr):
-                $crText = e($cr['reason']) . ' × ' . number_format((int) $cr['cancel_count']);
+                $reasonText = (string) $cr['reason'];
+                $isReasonActive = $statusFilter === 'dibatalkan'
+                    && $keyword !== ''
+                    && mb_strtolower($keyword, 'UTF-8') === mb_strtolower($reasonText, 'UTF-8');
+                $reasonArgs = $activeQuery;
+                $reasonArgs['status'] = 'dibatalkan';
+                if ($isReasonActive) {
+                    unset($reasonArgs['q']);
+                } else {
+                    $reasonArgs['q'] = $reasonText;
+                }
+                $reasonHref = 'pesanan.php?' . http_build_query($reasonArgs);
             ?>
-            <?php if ($statusFilter !== 'dibatalkan'): ?>
-            <a href="<?= e($cancelFilterHref) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Filter pesanan dibatalkan">
-                <?= $crText ?>
+            <a href="<?= e($reasonHref) ?>" class="usage-pill usage-pill-warn text-decoration-none<?= $isReasonActive ? ' is-active-preset' : '' ?>"<?= $isReasonActive ? ' aria-current="true"' : '' ?> title="<?= $isReasonActive ? 'Hapus filter alasan batal ini' : 'Filter pesanan dibatalkan dengan alasan ini' ?>">
+                <?= e($reasonText) ?> × <?= number_format((int) $cr['cancel_count']) ?>
             </a>
-            <?php else: ?>
-            <span class="usage-pill usage-pill-warn"><?= $crText ?></span>
-            <?php endif; ?>
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
@@ -542,7 +548,7 @@ include '../../app/views/layout/sidebar.php';
                 </select>
             </div>
             <div class="flex-grow-1" style="min-width: 210px;">
-                <input class="form-control" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari ID (#12), pemesan, telepon, menu, atau toko..." aria-label="Kata kunci pesanan">
+                <input class="form-control" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="<?= $storeScopeId === null ? 'Cari ID (#12), pemesan, telepon, menu, catatan, atau toko...' : 'Cari ID (#12), pemesan, telepon, menu, atau catatan...' ?>" aria-label="Kata kunci pesanan">
             </div>
             <div>
                 <label for="filterDari" class="form-label small text-muted mb-1">Dari</label>

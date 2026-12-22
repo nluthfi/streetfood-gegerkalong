@@ -122,10 +122,12 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $clauses[] = 'p.nama_pemesan LIKE ?';
         $clauses[] = 'p.no_telepon LIKE ?';
         $clauses[] = 'p.alamat_pengiriman LIKE ?';
+        $clauses[] = 'p.catatan LIKE ?';
+        $clauses[] = 'p.alasan_batal LIKE ?';
         $clauses[] = 't.nama_toko LIKE ?';
         $clauses[] = $menuExistsSql;
-        array_push($params, $like, $like, $like, $like, $like);
-        $types .= 'sssss';
+        array_push($params, $like, $like, $like, $like, $like, $like, $like);
+        $types .= 'sssssss';
 
         $keywordDigits = normalize_phone_digits($keyword);
         if (strlen($keywordDigits) >= 6 && preg_match('/^[0-9+\s().-]+$/', $keyword) === 1) {
