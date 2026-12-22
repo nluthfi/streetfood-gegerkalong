@@ -72,6 +72,7 @@ $orderStmt = $koneksi->prepare("
     SELECT
         COUNT(*) AS total_pesanan,
         COALESCE(SUM(CASE WHEN status = 'baru' THEN 1 ELSE 0 END), 0) AS pesanan_baru,
+        COALESCE(SUM(CASE WHEN status = 'baru' AND tanggal_pesanan <= DATE_SUB(NOW(), INTERVAL 15 MINUTE) THEN 1 ELSE 0 END), 0) AS overdue_baru,
         COALESCE(SUM(CASE WHEN status IN ('baru', 'diproses', 'dikirim') THEN 1 ELSE 0 END), 0) AS pesanan_aktif,
         COALESCE(SUM(CASE WHEN status <> 'dibatalkan' THEN total ELSE 0 END), 0) AS total_pendapatan,
         COALESCE(SUM(CASE WHEN tanggal_pesanan >= ? AND status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS today_orders,
@@ -243,6 +244,8 @@ $errorMessages = [
     'notfound' => 'Data toko, menu, atau pesanan tidak ditemukan.',
 ];
 $pendingOrdersCount = (int) ($orderStats['pesanan_baru'] ?? 0);
+$overdueBaruCount = (int) ($orderStats['overdue_baru'] ?? 0);
+$overdueOrdersHref = app_url('admin/pesanan/pesanan.php?status=baru&sort=oldest');
 $pageTitle = ($pendingOrdersCount > 0 ? "({$pendingOrdersCount} Baru) " : '') . 'Dashboard – Street Food';
 
 include '../app/views/layout/header.php';
@@ -361,11 +364,16 @@ include '../app/views/layout/sidebar.php';
     </div>
 
     <div class="dashboard-stats">
-        <a href="<?= app_url('admin/pesanan/pesanan.php?status=baru') ?>" class="dashboard-card dashboard-card-link<?= (int) $orderStats['pesanan_baru'] > 0 ? ' dashboard-card-highlight' : '' ?>">
+        <a href="<?= e($overdueBaruCount > 0 ? $overdueOrdersHref : app_url('admin/pesanan/pesanan.php?status=baru')) ?>" class="dashboard-card dashboard-card-link<?= (int) $orderStats['pesanan_baru'] > 0 ? ' dashboard-card-highlight' : '' ?>">
             <div>
                 <h6>Pesanan Baru</h6>
                 <h3><?= number_format((int) $orderStats['pesanan_baru']) ?></h3>
-                <span class="dashboard-card-sub"><?= number_format((int) $orderStats['pesanan_aktif']) ?> pesanan aktif</span>
+                <span class="dashboard-card-sub">
+                    <?= number_format((int) $orderStats['pesanan_aktif']) ?> pesanan aktif
+                    <?php if ($overdueBaruCount > 0): ?>
+                    · <strong class="text-warning"><?= number_format($overdueBaruCount) ?> ≥ 15 mnt</strong>
+                    <?php endif; ?>
+                </span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
@@ -544,7 +552,13 @@ include '../app/views/layout/sidebar.php';
                 <h4>Pesanan Terbaru</h4>
                 <p>8 pesanan terakhir dari pelanggan</p>
             </div>
-            <div class="d-flex gap-2 flex-wrap">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($overdueBaruCount > 0): ?>
+                <a href="<?= e($overdueOrdersHref) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Filter pesanan baru yang menunggu konfirmasi 15 menit atau lebih">
+                    <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                    <span><?= number_format($overdueBaruCount) ?> menunggu ≥ 15 mnt</span>
+                </a>
+                <?php endif; ?>
                 <?php if ((int) $orderStats['pesanan_aktif'] > 0): ?>
                 <a href="<?= app_url('admin/pesanan/pesanan.php?status=aktif') ?>" class="btn btn-outline-warning">
                     Pesanan Aktif (<?= number_format((int) $orderStats['pesanan_aktif']) ?>)

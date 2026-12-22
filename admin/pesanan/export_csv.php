@@ -93,6 +93,7 @@ if ($mode === 'customers') {
 }
 
 $whereSql = $filters['whereSql'];
+$orderSql = $filters['orderSql'];
 $params = $filters['params'];
 $types = $filters['types'];
 
@@ -103,7 +104,7 @@ $sql = "SELECT p.id_pesanan, p.tanggal_pesanan, p.status_updated_at, p.nama_peme
         LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
         LEFT JOIN bayar b ON b.id_metode = p.id_metode
         $whereSql
-        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC";
+        ORDER BY $orderSql";
 $stmt = $koneksi->prepare($sql);
 if ($params) {
     $stmt->bind_param($types, ...$params);

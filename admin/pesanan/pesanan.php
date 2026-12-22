@@ -15,6 +15,9 @@ $bayarFilter = $filters['bayar'];
 $keyword = $filters['q'];
 $dateFrom = $filters['dari'];
 $dateTo = $filters['sampai'];
+$sortOptions = order_sort_options();
+$sortFilter = $filters['sort'];
+$orderSql = $filters['orderSql'];
 $whereSql = $filters['whereSql'];
 $params = $filters['params'];
 $types = $filters['types'];
@@ -33,18 +36,28 @@ $statusCounts = [
     'selesai' => 0,
     'dibatalkan' => 0,
 ];
+$overdueBaruCount = 0;
 if ($effectiveStoreId !== null) {
-    $countStatusStmt = $koneksi->prepare('SELECT status, COUNT(*) AS cnt FROM pesanan WHERE id_toko = ? GROUP BY status');
+    $countStatusStmt = $koneksi->prepare(
+        "SELECT status, COUNT(*) AS cnt,
+                COALESCE(SUM(CASE WHEN status = 'baru' AND tanggal_pesanan <= DATE_SUB(NOW(), INTERVAL 15 MINUTE) THEN 1 ELSE 0 END), 0) AS overdue_cnt
+         FROM pesanan WHERE id_toko = ? GROUP BY status"
+    );
     $countStatusStmt->bind_param('i', $effectiveStoreId);
     $countStatusStmt->execute();
     $countResult = $countStatusStmt->get_result();
 } else {
-    $countResult = $koneksi->query('SELECT status, COUNT(*) AS cnt FROM pesanan GROUP BY status');
+    $countResult = $koneksi->query(
+        "SELECT status, COUNT(*) AS cnt,
+                COALESCE(SUM(CASE WHEN status = 'baru' AND tanggal_pesanan <= DATE_SUB(NOW(), INTERVAL 15 MINUTE) THEN 1 ELSE 0 END), 0) AS overdue_cnt
+         FROM pesanan GROUP BY status"
+    );
 }
 while ($row = $countResult->fetch_assoc()) {
     if (isset($statusCounts[$row['status']])) {
         $statusCounts[$row['status']] = (int) $row['cnt'];
         $statusCounts['all'] += (int) $row['cnt'];
+        $overdueBaruCount += (int) ($row['overdue_cnt'] ?? 0);
     }
 }
 $statusCounts['aktif'] = $statusCounts['baru'] + $statusCounts['diproses'] + $statusCounts['dikirim'];
@@ -83,7 +96,7 @@ $sql = "SELECT p.*, t.nama_toko, m.nama_mitra, b.metode_pembayaran
         LEFT JOIN mitra m ON m.id_mitra = p.id_mitra
         LEFT JOIN bayar b ON b.id_metode = p.id_metode
         $whereSql
-        ORDER BY p.tanggal_pesanan DESC, p.id_pesanan DESC
+        ORDER BY $orderSql
         LIMIT ? OFFSET ?";
 $stmt = $koneksi->prepare($sql);
 $listTypes = $types . 'ii';
@@ -150,6 +163,7 @@ $renderOrderReturnFields = static function () use (
     $keyword,
     $dateFrom,
     $dateTo,
+    $sortFilter,
     $page
 ): void {
     echo '<input type="hidden" name="return_status" value="' . e($statusFilter) . '">' . "\n";
@@ -165,6 +179,9 @@ $renderOrderReturnFields = static function () use (
     echo '<input type="hidden" name="return_q" value="' . e($keyword) . '">' . "\n";
     echo '<input type="hidden" name="return_dari" value="' . e($dateFrom) . '">' . "\n";
     echo '<input type="hidden" name="return_sampai" value="' . e($dateTo) . '">' . "\n";
+    if ($sortFilter !== '') {
+        echo '<input type="hidden" name="return_sort" value="' . e($sortFilter) . '">' . "\n";
+    }
     echo '<input type="hidden" name="return_page" value="' . $page . '">' . "\n";
 };
 
@@ -234,7 +251,20 @@ include '../../app/views/layout/sidebar.php';
         <div class="table-header">
             <div>
                 <h4>Pesanan</h4>
-                <p>Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <p class="mb-0">Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
+                    <?php if ($overdueBaruCount > 0):
+                        $overdueArgs = ['status' => 'baru', 'sort' => 'oldest'];
+                        if ($storeScopeId === null && $tokoFilter > 0) {
+                            $overdueArgs['toko'] = $tokoFilter;
+                        }
+                    ?>
+                    <a href="<?= e('pesanan.php?' . http_build_query($overdueArgs)) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Filter pesanan baru yang menunggu konfirmasi 15 menit atau lebih">
+                        <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                        <span><?= number_format($overdueBaruCount) ?> menunggu ≥ 15 mnt</span>
+                    </a>
+                    <?php endif; ?>
+                </div>
             </div>
             <div class="d-flex gap-2 flex-wrap">
                 <button type="button" id="printOrdersSummaryBtn" class="btn btn-outline-light">
@@ -312,6 +342,9 @@ include '../../app/views/layout/sidebar.php';
         }
         if ($keyword !== '') {
             $printMetaParts[] = 'Kata kunci: ' . $keyword;
+        }
+        if ($sortFilter !== '') {
+            $printMetaParts[] = 'Urutan: ' . ($sortOptions[$sortFilter]['label'] ?? $sortFilter);
         }
         $printMetaParts[] = 'Dicetak: ' . date('d M Y, H:i') . ' WIB';
         ?>
@@ -486,6 +519,16 @@ include '../../app/views/layout/sidebar.php';
             <div>
                 <label for="filterSampai" class="form-label small text-muted mb-1">Sampai</label>
                 <input id="filterSampai" class="form-control" type="date" name="sampai" value="<?= e($dateTo) ?>">
+            </div>
+            <div>
+                <label for="filterSort" class="form-label small text-muted mb-1">Urutan</label>
+                <select id="filterSort" name="sort" class="form-select" style="max-width: 210px;" aria-label="Urutkan pesanan">
+                    <?php foreach ($sortOptions as $sKey => $sMeta): ?>
+                    <option value="<?= e($sKey) ?>"<?= $sortFilter === $sKey ? ' selected' : '' ?>>
+                        <?= e($sMeta['label']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
             </div>
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
             <?php if ($activeQuery): ?>

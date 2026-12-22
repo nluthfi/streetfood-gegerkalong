@@ -9,6 +9,17 @@ function order_filter_statuses(): array
 }
 
 /**
+ * Returns allowlisted admin order sort definitions keyed by query value.
+ */
+function order_sort_options(): array
+{
+    return [
+        '' => ['label' => 'Terbaru Dulu', 'sql' => 'p.tanggal_pesanan DESC, p.id_pesanan DESC'],
+        'oldest' => ['label' => 'Terlama Dulu (Antrean)', 'sql' => 'p.tanggal_pesanan ASC, p.id_pesanan ASC'],
+    ];
+}
+
+/**
  * Returns a SQL expression stripping formatting characters from a phone column.
  */
 function normalized_phone_sql(string $column = 'p.no_telepon'): string
@@ -48,6 +59,11 @@ function build_order_filters(?int $storeScopeId, array $query): array
     $sampai = validate_date_ymd((string) ($query['sampai'] ?? ''));
     if ($dari !== '' && $sampai !== '' && $dari > $sampai) {
         [$dari, $sampai] = [$sampai, $dari];
+    }
+    $sortOptions = order_sort_options();
+    $sort = trim((string) ($query['sort'] ?? ''));
+    if (!isset($sortOptions[$sort])) {
+        $sort = '';
     }
 
     $where = [];
@@ -145,6 +161,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     if ($sampai !== '') {
         $activeQuery['sampai'] = $sampai;
     }
+    if ($sort !== '') {
+        $activeQuery['sort'] = $sort;
+    }
 
     return [
         'allowedStatuses' => $allowedStatuses,
@@ -156,6 +175,8 @@ function build_order_filters(?int $storeScopeId, array $query): array
         'q' => $keyword,
         'dari' => $dari,
         'sampai' => $sampai,
+        'sort' => $sort,
+        'orderSql' => $sortOptions[$sort]['sql'],
         'whereSql' => $where ? ('WHERE ' . implode(' AND ', $where)) : '',
         'params' => $params,
         'types' => $types,
@@ -206,6 +227,11 @@ function order_return_query_from_post(array $post, ?int $storeScopeId): array
     $returnSampai = validate_date_ymd(trim((string) ($post['return_sampai'] ?? '')));
     if ($returnSampai !== '') {
         $returnQuery['sampai'] = $returnSampai;
+    }
+
+    $returnSort = trim((string) ($post['return_sort'] ?? ''));
+    if ($returnSort !== '' && isset(order_sort_options()[$returnSort])) {
+        $returnQuery['sort'] = $returnSort;
     }
 
     $returnPage = filter_var($post['return_page'] ?? null, FILTER_VALIDATE_INT);
