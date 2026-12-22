@@ -1356,13 +1356,10 @@ $storeMetaDescription = implode(' · ', $metaParts);
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
     const reviewNameInput = document.getElementById('nama_pengulas');
     const reviewCommentInput = document.getElementById('komentar');
-    const syncReviewTextValidity = (input, message) => {
-        if (!input || typeof input.setCustomValidity !== 'function') return true;
-        const raw = input.value || '';
-        const invalid = raw !== '' && raw.trim() === '';
-        input.setCustomValidity(invalid ? message : '');
-        return !invalid;
-    };
+    const syncReviewTextValidity = (input, message) =>
+        typeof window.streetfoodSyncNonBlankValidity === 'function'
+            ? window.streetfoodSyncNonBlankValidity(input, message)
+            : true;
     if (reviewNameInput) {
         reviewNameInput.addEventListener('input', () => syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.'));
         syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');

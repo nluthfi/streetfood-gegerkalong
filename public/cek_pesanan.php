@@ -554,15 +554,10 @@ $statusMeta = [
             } catch (_) {}
         }
 
-        const syncLookupPhoneValidity = () => {
-            if (!phoneInput || typeof phoneInput.setCustomValidity !== 'function') return true;
-            const raw = (phoneInput.value || '').trim();
-            const digits = raw.replace(/\D/g, '');
-            const invalid = raw !== '' && digits.length < 6;
-            phoneInput.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
-            if (digits.length >= 6) hideRecentHint();
-            return !invalid;
-        };
+        const syncLookupPhoneValidity = () =>
+            typeof window.streetfoodSyncPhoneDigitsValidity === 'function'
+                ? window.streetfoodSyncPhoneDigitsValidity(phoneInput, 6, hideRecentHint)
+                : true;
         if (phoneInput) {
             phoneInput.addEventListener('input', syncLookupPhoneValidity);
             syncLookupPhoneValidity();

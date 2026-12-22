@@ -497,7 +497,10 @@ for (const rel of [
         },
     };
 
-    vm.runInNewContext(extractScripts('public/checkout.php')[0], ctx);
+    vm.runInNewContext(
+        fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + extractScripts('public/checkout.php')[0],
+        ctx
+    );
     assert.equal(namaInput.value, 'Rani');
     assert.equal(telInput.value, '081299988877');
     assert.equal(addressInput.value, 'Jl. Gegerkalong Girang 10');
@@ -1653,7 +1656,8 @@ for (const rel of [
     assert.equal(fallbackCopied, 'FALLBACK-TEXT-123');
     assert.equal(fallbackAppended.length, 0);
 
-    const cekScript = extractScripts('public/cek_pesanan.php')[0].replace(
+    const cekScript = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+        + '\n' + extractScripts('public/cek_pesanan.php')[0].replace(
         /const verifiedOrder = [\s\S]*?;/,
         'const verifiedOrder = null;'
     );
@@ -1719,7 +1723,8 @@ for (const rel of [
 
 // 12. cek_pesanan recent-order chip digit validation & dashboard auto-refresh with unsaved edit guard
 {
-    const cekScript = extractScripts('public/cek_pesanan.php')[0].replace(
+    const cekScript = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+        + '\n' + extractScripts('public/cek_pesanan.php')[0].replace(
         /const verifiedOrder = [\s\S]*?;/,
         'const verifiedOrder = null;'
     );
@@ -3245,7 +3250,8 @@ for (const rel of [
         reviewName.setCustomValidity = msg => { reviewValidity = msg; };
         reviewComment.setCustomValidity = () => {};
         reviewForm.reportValidity = () => { reviewReportCalled = true; };
-        const pmSrc2 = extractScripts('public/page_menu.php')[0]
+        const pmSrc2 = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/page_menu.php')[0]
             .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
             .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
             .replace(/search: [^\n]*/, 'search: "",')
@@ -3315,7 +3321,9 @@ for (const rel of [
         coName.setCustomValidity = msg => { coNameValidity = msg; };
         coTel.setCustomValidity = () => {};
         coForm.reportValidity = () => { coReportCalled = true; };
-        vm.runInNewContext(extractScripts('public/checkout.php')[0], {
+        vm.runInNewContext(
+            fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + extractScripts('public/checkout.php')[0],
+            {
             localStorage: makeStorage(),
             window: { addEventListener() {} },
             document: {

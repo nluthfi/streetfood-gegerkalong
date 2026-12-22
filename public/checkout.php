@@ -279,6 +279,7 @@ try {
         </form>
     </div>
 </main>
+<script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 <script>
 (() => {
     const mitraSelect = document.getElementById('id_mitra');
@@ -321,25 +322,18 @@ try {
         });
     }
 
-    const syncNonBlankValidity = (input, message) => {
-        if (!input || typeof input.setCustomValidity !== 'function') return true;
-        const raw = input.value || '';
-        const invalid = raw !== '' && raw.trim() === '';
-        input.setCustomValidity(invalid ? message : '');
-        return !invalid;
-    };
+    const syncNonBlankValidity = (input, message) =>
+        typeof window.streetfoodSyncNonBlankValidity === 'function'
+            ? window.streetfoodSyncNonBlankValidity(input, message)
+            : true;
     if (namaInput) {
         namaInput.addEventListener('input', () => syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.'));
         syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
     }
-    const syncPhoneValidity = () => {
-        if (!telInput || typeof telInput.setCustomValidity !== 'function') return true;
-        const raw = (telInput.value || '').trim();
-        const digits = raw.replace(/\D/g, '');
-        const invalid = raw !== '' && digits.length < 6;
-        telInput.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
-        return !invalid;
-    };
+    const syncPhoneValidity = () =>
+        typeof window.streetfoodSyncPhoneDigitsValidity === 'function'
+            ? window.streetfoodSyncPhoneDigitsValidity(telInput, 6)
+            : true;
     if (telInput) {
         telInput.addEventListener('input', syncPhoneValidity);
         syncPhoneValidity();

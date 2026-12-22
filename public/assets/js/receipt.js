@@ -43,6 +43,22 @@
 
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
+        window.streetfoodSyncNonBlankValidity = (input, message) => {
+            if (!input || typeof input.setCustomValidity !== 'function') return true;
+            const raw = input.value || '';
+            const invalid = raw !== '' && raw.trim() === '';
+            input.setCustomValidity(invalid ? message : '');
+            return !invalid;
+        };
+        window.streetfoodSyncPhoneDigitsValidity = (input, minDigits = 6, onValid = null) => {
+            if (!input || typeof input.setCustomValidity !== 'function') return true;
+            const raw = (input.value || '').trim();
+            const digits = raw.replace(/\D/g, '');
+            const invalid = raw !== '' && digits.length < minDigits;
+            input.setCustomValidity(invalid ? `Nomor telepon minimal ${minDigits} digit angka.` : '');
+            if (digits.length >= minDigits && typeof onValid === 'function') onValid();
+            return !invalid;
+        };
         window.streetfoodBindAdminAutoRefresh = ({
             barId,
             textId,
