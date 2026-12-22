@@ -562,7 +562,23 @@ $statusMeta = [
             phoneInput.addEventListener('input', syncLookupPhoneValidity);
             syncLookupPhoneValidity();
             const trackForm = typeof phoneInput.closest === 'function' ? phoneInput.closest('form') : null;
-            if (trackForm && typeof trackForm.addEventListener === 'function') {
+            const trackBtn = trackForm && typeof trackForm.querySelector === 'function'
+                ? trackForm.querySelector('.btn-track-submit')
+                : null;
+            if (trackForm && trackBtn && typeof window !== 'undefined' && typeof window.streetfoodBindSubmitGuard === 'function') {
+                window.streetfoodBindSubmitGuard(trackForm, trackBtn, {
+                    pendingText: 'Mencari...',
+                    restoreHtml: true,
+                    beforeSubmit: () => {
+                        if (!syncLookupPhoneValidity()) {
+                            if (typeof trackForm.reportValidity === 'function') trackForm.reportValidity();
+                            return false;
+                        }
+                        return true;
+                    },
+                    onPageshow: syncLookupPhoneValidity,
+                });
+            } else if (trackForm && typeof trackForm.addEventListener === 'function') {
                 trackForm.addEventListener('submit', (e) => {
                     if (!syncLookupPhoneValidity()) {
                         e.preventDefault();

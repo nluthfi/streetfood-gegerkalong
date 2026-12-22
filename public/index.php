@@ -1098,16 +1098,25 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
     let searchTimer;
     const searchInputEl = document.getElementById('searchInput');
     const searchClearEl = document.getElementById('searchClear');
+    const clearSearchInput = () => {
+        clearTimeout(searchTimer);
+        searchInputEl.value = '';
+        applyFilters(true);
+    };
     searchInputEl.addEventListener('input', () => {
         searchClearEl?.classList.toggle('show', searchInputEl.value.trim() !== '');
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => applyFilters(true), 220);
     });
+    searchInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && searchInputEl.value !== '') {
+            e.preventDefault();
+            clearSearchInput();
+        }
+    });
     searchClearEl?.addEventListener('click', () => {
-        clearTimeout(searchTimer);
-        searchInputEl.value = '';
+        clearSearchInput();
         searchInputEl.focus();
-        applyFilters(true);
     });
 
     function syncStoreCartBadges() {

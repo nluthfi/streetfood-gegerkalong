@@ -1321,6 +1321,14 @@ $storeMetaDescription = implode(' · ', $metaParts);
             menuState.search = this.value;
             applyMenuFilters();
         });
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && this.value !== '') {
+                e.preventDefault();
+                this.value = '';
+                menuState.search = '';
+                applyMenuFilters();
+            }
+        });
     }
     if (searchClear) {
         searchClear.addEventListener('click', function() {
