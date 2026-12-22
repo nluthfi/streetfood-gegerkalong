@@ -562,6 +562,37 @@ try {
             && (string) $oldestRows[0]['tanggal_pesanan'] <= (string) $oldestRows[1]['tanggal_pesanan'],
         'order_sort_options and build_order_filters sort=oldest order oldest orders first and preserve return_sort'
     );
+
+    // 17. Verify fetch_order_cancel_reasons aggregates non-empty cancelled reasons only
+    $cancelReason1 = 'Stok menu habis';
+    $cancelReason2 = 'Permintaan pembeli';
+    $insCancel = $db->prepare(
+        "INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, total, status, alasan_batal, tanggal_pesanan) VALUES (?, ?, '081211122233', 18000, ?, ?, ?)"
+    );
+    $cStatus = 'dibatalkan';
+    $cDoneStatus = 'selesai';
+    $cBlank = '   ';
+    $cName = 'Uji Batal';
+    $insCancel->bind_param('issss', $retStoreId, $cName, $cStatus, $cancelReason1, $retTs3);
+    $insCancel->execute();
+    $insCancel->bind_param('issss', $retStoreId, $cName, $cStatus, $cancelReason1, $retTs3);
+    $insCancel->execute();
+    $insCancel->bind_param('issss', $retStoreId, $cName, $cStatus, $cancelReason2, $retTs3);
+    $insCancel->execute();
+    $insCancel->bind_param('issss', $retStoreId, $cName, $cStatus, $cBlank, $retTs3);
+    $insCancel->execute();
+    $insCancel->bind_param('issss', $retStoreId, $cName, $cDoneStatus, $cancelReason2, $retTs3);
+    $insCancel->execute();
+
+    $reasonSummary = fetch_order_cancel_reasons($db, build_order_filters($retStoreId, []));
+    db_check_true(
+        count($reasonSummary) === 2
+            && ($reasonSummary[0]['reason'] ?? '') === $cancelReason1
+            && (int) ($reasonSummary[0]['cancel_count'] ?? 0) === 2
+            && ($reasonSummary[1]['reason'] ?? '') === $cancelReason2
+            && (int) ($reasonSummary[1]['cancel_count'] ?? 0) === 1,
+        'fetch_order_cancel_reasons ranks non-empty cancellation reasons and ignores non-cancelled or blank rows'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

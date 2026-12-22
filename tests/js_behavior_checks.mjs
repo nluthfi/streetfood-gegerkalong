@@ -641,6 +641,7 @@ for (const rel of [
         'chip-halal': makeElement({ id: 'chip-halal', classes: ['fchip'] }),
         'chip-rating': makeElement({ id: 'chip-rating', classes: ['fchip'] }),
         'chip-favorit': makeElement({ id: 'chip-favorit', classes: ['fchip'] }),
+        'chip-tersedia': makeElement({ id: 'chip-tersedia', classes: ['fchip'] }),
         'chip-info': makeElement({ id: 'chip-info', classes: ['fchip'] }),
     };
     const storage = makeStorage({
@@ -670,7 +671,7 @@ for (const rel of [
                 if (sel === '.store-card') return [card1, card2, card3];
                 if (sel === '.store-fav-btn[data-fav-id]') return [favBtn1, favBtn2];
                 if (sel === '.store-cart-pill[data-cart-store]') return [cartPill1, cartPill2];
-                if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit'], ids['chip-info']];
+                if (sel === '.fchip') return [ids['chip-all'], ids['chip-buka'], ids['chip-halal'], ids['chip-rating'], ids['chip-favorit'], ids['chip-tersedia'], ids['chip-info']];
                 return [];
             },
             addEventListener() {},
@@ -757,6 +758,23 @@ for (const rel of [
     ctx.resetFilter();
     assert.equal(ids['chip-info'].classList.contains('active'), false);
     assert.equal(ids.countVisible.textContent, 3);
+
+    // Menu Tersedia chip filters out stores with data-has-avail=0 and resets cleanly
+    ctx.toggleChip('tersedia');
+    assert.equal(ids['chip-tersedia'].classList.contains('active'), true);
+    assert.equal(ids.countVisible.textContent, 2);
+    assert.equal(card3.classList.contains('hidden'), true);
+    ctx.toggleChip('all');
+    assert.equal(ids['chip-tersedia'].classList.contains('active'), false);
+    assert.equal(ids.countVisible.textContent, 3);
+
+    // pageshow syncs restored searchInput, sortSelect, and searchClear visibility
+    ids.searchInput.value = 'warung b';
+    sortEl.value = 'rating_desc';
+    (indexWinListeners.pageshow || []).forEach(fn => fn());
+    assert.equal(ids.searchClear.classList.contains('show'), true);
+    assert.equal(ids.countVisible.textContent, 1);
+    ctx.resetFilter();
 
     // rating_asc places unrated stores (0) after rated stores and breaks rating ties by review count
     card1.dataset.rating = '0';
@@ -4413,6 +4431,54 @@ for (const rel of [
             assert.match(formCss, /\.page-link:focus-visible/);
             assert.match(formCss, /\.track-auto-refresh-btn:focus-visible/);
             assert.match(formCss, /\.form-check-input:focus-visible/);
+            assert.match(formCss, /\.admin-brand:focus-visible/);
+            assert.match(formCss, /\.checkbox-card input:focus-visible/);
+            assert.match(formCss, /\.rating-badge:focus-visible/);
+
+            const styleCssFull = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+            const loginCssFull = fs.readFileSync(path.join(rootDir, 'public/assets/auth/login.css'), 'utf8');
+            assert.match(styleCssFull, /\.logo:focus-visible/);
+            assert.match(styleCssFull, /\.quick-order-input:focus-visible/);
+            assert.match(styleCssFull, /\.sort-select:focus-visible/);
+            assert.match(loginCssFull, /\.form-control-kustom:focus-visible/);
+            assert.match(loginCssFull, /\.kustom-checkbox:focus-visible/);
+
+            // streetfoodBindSubmitGuard locks after valid submit and restores HTML/text on pageshow
+            const guardWinListeners = {};
+            const guardForm = makeElement({ id: 'gForm' });
+            const guardBtn = makeElement({ innerHTML: '<b>Kirim</b>', textContent: 'Kirim' });
+            let allowSubmit = false;
+            let onSubmitCalls = 0;
+            const guardTestCtx = {
+                window: { addEventListener: (t, fn) => { (guardWinListeners[t] ||= []).push(fn); } },
+                document: { getElementById: () => null, querySelectorAll: () => [] },
+            };
+            vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), guardTestCtx);
+            guardTestCtx.window.streetfoodBindSubmitGuard(guardForm, guardBtn, {
+                pendingText: 'Mengirim...',
+                restoreHtml: true,
+                beforeSubmit: () => allowSubmit,
+                onSubmit: () => { onSubmitCalls += 1; },
+            });
+            let blockedByValidation = false;
+            guardForm.dispatchEvent('submit', { preventDefault() { blockedByValidation = true; } });
+            assert.equal(blockedByValidation, true);
+            assert.equal(guardBtn.disabled, false);
+            assert.equal(onSubmitCalls, 0);
+
+            allowSubmit = true;
+            let lockedSubmit = false;
+            guardForm.dispatchEvent('submit', { preventDefault() { lockedSubmit = true; } });
+            assert.equal(lockedSubmit, false);
+            assert.equal(guardBtn.disabled, true);
+            assert.equal(guardBtn.textContent, 'Mengirim...');
+            assert.equal(onSubmitCalls, 1);
+            guardForm.dispatchEvent('submit', { preventDefault() { lockedSubmit = true; } });
+            assert.equal(lockedSubmit, true);
+
+            (guardWinListeners.pageshow || []).forEach(fn => fn());
+            assert.equal(guardBtn.disabled, false);
+            assert.equal(guardBtn.innerHTML, '<b>Kirim</b>');
         }
     }
 }

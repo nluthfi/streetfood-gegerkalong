@@ -2686,7 +2686,7 @@ try {
             && $loginViewRes['status'] === 200
             && str_contains($loginViewRes['body'], '<meta name="robots" content="noindex,nofollow">')
             && str_contains($loginViewRes['body'], 'login.css?v=' . asset_version())
-            && str_contains($loginViewRes['body'], 'id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." autofocus')
+            && str_contains($loginViewRes['body'], 'id="username" name="username" maxlength="255" autocomplete="username" placeholder="Masukkan username Anda..." autofocus')
             && str_contains($loginViewRes['body'], 'data-toggle-password="password"')
             && $changePwViewRes['status'] === 200
             && str_contains($changePwViewRes['body'], 'data-toggle-password="current_password"')
@@ -2841,6 +2841,59 @@ try {
                 && str_contains($checkoutAssetRes['body'], 'receipt.js?v=' . asset_version()),
             'checkout.php loads receipt.js with current asset_version'
         );
+
+        // Order AOV, cancellation metrics/reasons, Menu Tersedia chip, admin search maxlength, and extended focus-visible CSS
+        $cancelSummaryOrderId = 0;
+        try {
+            $insCancelSummary = $db->prepare(
+                "INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, total, status, alasan_batal, tanggal_pesanan) VALUES (?, ?, '081266665555', 27000, 'dibatalkan', 'Stok menu habis', ?)"
+            );
+            $cancelSummaryName = 'Batal Metrik ' . $suffix;
+            $insCancelSummary->bind_param('iss', $storeId, $cancelSummaryName, $overdueOrderTs1);
+            $insCancelSummary->execute();
+            $cancelSummaryOrderId = (int) $db->insert_id;
+
+            $ordersAovRes = http_request(
+                $baseUrl . '/admin/pesanan/pesanan.php?' . http_build_query(['toko' => $storeId]),
+                null,
+                $adminJar
+            );
+            $ordersCancelledRes = http_request(
+                $baseUrl . '/admin/pesanan/pesanan.php?' . http_build_query(['status' => 'dibatalkan', 'q' => $cancelSummaryName]),
+                null,
+                $adminJar
+            );
+            $formCssRes = http_request($baseUrl . '/public/assets/css/form.css?v=' . asset_version(), null, $customerJar);
+
+            e2e_true(
+                $ordersAovRes['status'] === 200
+                    && str_contains($ordersAovRes['body'], 'rata-rata Rp')
+                    && str_contains($ordersAovRes['body'], 'batal)')
+                    && str_contains($ordersAovRes['body'], 'Alasan batal terbanyak:')
+                    && str_contains($ordersAovRes['body'], 'Stok menu habis')
+                    && str_contains($ordersAovRes['body'], 'type="search" name="q" maxlength="100"')
+                    && $ordersCancelledRes['status'] === 200
+                    && str_contains($ordersCancelledRes['body'], 'Nilai Dibatalkan')
+                    && str_contains($ordersCancelledRes['body'], 'Rp 27.000')
+                    && str_contains($homeSeoRes['body'], 'id="chip-tersedia"')
+                    && str_contains($adminMenuView['body'], 'type="search" name="q" maxlength="100"')
+                    && str_contains($adminTokoView['body'], 'type="search" name="q" maxlength="100"')
+                    && str_contains($adminReviewView['body'], 'type="search" name="q" maxlength="100"')
+                    && str_contains($usersView['body'], 'type="search" name="q" maxlength="100"')
+                    && $formCssRes['status'] === 200
+                    && str_contains($formCssRes['body'], '.admin-brand:focus-visible')
+                    && str_contains($formCssRes['body'], '.checkbox-card input:focus-visible')
+                    && str_contains($styleCssRes['body'], '.quick-order-input:focus-visible')
+                    && str_contains($loginCssRes['body'], '.form-control-kustom:focus-visible'),
+                'pesanan renders AOV and cancellation metrics/reasons, index renders Menu Tersedia chip, admin search inputs enforce maxlength=100, and CSS defines extended focus-visible rings'
+            );
+        } finally {
+            if ($cancelSummaryOrderId > 0) {
+                $delCancelSummary = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');
+                $delCancelSummary->bind_param('i', $cancelSummaryOrderId);
+                $delCancelSummary->execute();
+            }
+        }
     } finally {
         $delOverdue = $db->prepare('DELETE FROM pesanan WHERE id_pesanan IN (?, ?)');
         $delOverdue->bind_param('ii', $overdueId1, $overdueId2);
