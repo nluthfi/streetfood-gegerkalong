@@ -4266,6 +4266,150 @@ for (const rel of [
             assert.match(formCss, /\.btn-action:focus-visible/);
             assert.match(editMenuSrc, /role="group" aria-labelledby="rasaGroupLabel"/);
             assert.match(editTokoSrc, /role="group" aria-labelledby="mitraGroupLabel"/);
+
+            // 34. Escape shortcut only triggers on open dialog, qty focus survives add/remove, pageshow syncs menu filters, receipt validation helpers, and admin focus-visible/media semantics
+            let escapedClosed = 0;
+            const guardDlg = makeElement({ id: 'guardDlg' });
+            const guardDocListeners = {};
+            const guardCtx = {
+                window: {},
+                document: {
+                    activeElement: null,
+                    getElementById: id => (id === 'guardDlg' ? guardDlg : null),
+                    querySelectorAll: () => [],
+                    addEventListener(t, fn) { (guardDocListeners[t] ||= []).push(fn); },
+                },
+            };
+            vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), guardCtx);
+            guardCtx.window.streetfoodBindStorefrontShortcuts({
+                dialogId: 'guardDlg',
+                onEscape: () => { escapedClosed++; },
+                searchInputId: 'missingSearch',
+            });
+            guardDocListeners.keydown.forEach(fn => fn({ key: 'Escape' }));
+            assert.equal(escapedClosed, 0);
+            guardDlg.classList.add('show');
+            guardDocListeners.keydown.forEach(fn => fn({ key: 'Escape' }));
+            assert.equal(escapedClosed, 1);
+
+            const blankField = makeElement({ value: '   ' });
+            let blankMsg = null;
+            blankField.setCustomValidity = m => { blankMsg = m; };
+            assert.equal(guardCtx.window.streetfoodSyncNonBlankValidity(blankField, 'Wajib isi'), false);
+            assert.equal(blankMsg, 'Wajib isi');
+            blankField.value = 'Valid';
+            assert.equal(guardCtx.window.streetfoodSyncNonBlankValidity(blankField, 'Wajib isi'), true);
+            assert.equal(blankMsg, '');
+
+            const telField = makeElement({ value: '08-12' });
+            let telMsg = null;
+            let telValidCalls = 0;
+            telField.setCustomValidity = m => { telMsg = m; };
+            assert.equal(guardCtx.window.streetfoodSyncPhoneDigitsValidity(telField, 6, () => { telValidCalls++; }), false);
+            assert.notEqual(telMsg, '');
+            assert.equal(telValidCalls, 0);
+            telField.value = '+62 812-3456';
+            assert.equal(guardCtx.window.streetfoodSyncPhoneDigitsValidity(telField, 6, () => { telValidCalls++; }), true);
+            assert.equal(telMsg, '');
+            assert.equal(telValidCalls, 1);
+
+            // page_menu.php: qty control restores focus on add -> plus, minus -> minus, minus-to-zero -> add, and pageshow syncs search/sort
+            const qtyAddBtn = makeElement({ classes: ['btn-add'] });
+            const qtyMinusBtn = makeElement({ classes: ['btn-qty-minus'] });
+            const qtyPlusBtn = makeElement({ classes: ['btn-qty-plus'] });
+            let qtyFocusedRole = '';
+            qtyAddBtn.focus = () => { qtyFocusedRole = 'add'; };
+            qtyMinusBtn.focus = () => { qtyFocusedRole = 'minus'; };
+            qtyPlusBtn.focus = () => { qtyFocusedRole = 'plus'; };
+            const qtyWrap = makeElement({ id: 'qty-10' });
+            qtyWrap.querySelector = sel => ({ '.btn-add': qtyAddBtn, '.btn-qty-minus': qtyMinusBtn, '.btn-qty-plus': qtyPlusBtn }[sel] || null);
+            const qtyItemEl = makeElement({
+                classes: ['menu-item'],
+                dataset: { id: '10', nama: 'Seblak', title: 'seblak', search: 'seblak pedas', rasa: '', katId: '1', harga: '12000', available: '1', order: '0' },
+            });
+            const qtyItem2El = makeElement({
+                classes: ['menu-item'],
+                dataset: { id: '11', nama: 'Es Teh', title: 'es teh', search: 'es teh', rasa: '', katId: '1', harga: '5000', available: '1', order: '1' },
+            });
+            const qtySearchInput = makeElement({ id: 'searchMenuInput', value: '' });
+            const qtySortSelect = makeElement({ id: 'menuSortSelect', value: '' });
+            const qtyWinListeners = {};
+            const qtyDoc = {
+                body: { style: {} },
+                activeElement: qtyAddBtn,
+                getElementById: id => ({
+                    'qty-10': qtyWrap,
+                    searchMenuInput: qtySearchInput,
+                    menuSortSelect: qtySortSelect,
+                    searchMenuClear: makeElement(),
+                    katNav: makeElement(),
+                    menuFlatList: makeElement(),
+                    menuGroupedList: makeElement(),
+                    emptyMenu: makeElement(),
+                    visibleMenuCount: makeElement(),
+                    cartFloat: makeElement({ id: 'cartFloat' }),
+                    cartCount: makeElement(),
+                    cartItems: makeElement(),
+                    cartTotal: makeElement(),
+                    cartTotalDrawer: makeElement(),
+                    cartItemsList: makeElement(),
+                    checkoutButton: makeElement(),
+                    'kat-list-1': makeElement(),
+                }[id] || null),
+                querySelector: sel => (sel === '.menu-item[data-id="10"]' ? qtyItemEl : null),
+                querySelectorAll: sel => (sel === '.menu-item' ? [qtyItemEl, qtyItem2El] : []),
+                addEventListener() {},
+            };
+            qtyAddBtn.closest = sel => (sel === '#qty-10' ? qtyWrap : null);
+            qtyMinusBtn.closest = sel => (sel === '#qty-10' ? qtyWrap : null);
+            qtyPlusBtn.closest = sel => (sel === '#qty-10' ? qtyWrap : null);
+            const qtyPmSrc = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+                + '\n' + extractScripts('public/page_menu.php')[0]
+                    .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 9;')
+                    .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+                    .replace(/search: [^\n]*/, 'search: "",')
+                    .replace(/rasa: [^\n]*/, 'rasa: "",')
+                    .replace(/kat: [^\n]*/, 'kat: 0,')
+                    .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+                    .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+                    .replace(/sort: [^\n]*/, 'sort: "",');
+            const qtyCtx = {
+                URLSearchParams,
+                setTimeout,
+                clearTimeout,
+                localStorage: makeStorage(),
+                window: {
+                    location: { origin: 'https://streetfood.example', pathname: '/public/page_menu.php', search: '?id_toko=9', hash: '' },
+                    history: { replaceState() {} },
+                    addEventListener(t, fn) { (qtyWinListeners[t] ||= []).push(fn); },
+                },
+                document: qtyDoc,
+            };
+            vm.runInNewContext(qtyPmSrc, qtyCtx);
+            qtyCtx.addToCart(10);
+            assert.equal(qtyFocusedRole, 'plus');
+            qtyDoc.activeElement = qtyPlusBtn;
+            qtyCtx.addToCart(10);
+            assert.equal(qtyFocusedRole, 'plus');
+            qtyDoc.activeElement = qtyMinusBtn;
+            qtyCtx.changeQty(10, -1);
+            assert.equal(qtyFocusedRole, 'minus');
+            qtyCtx.changeQty(10, -1);
+            assert.equal(qtyFocusedRole, 'add');
+
+            qtySearchInput.value = 'es teh';
+            qtySortSelect.value = 'harga_asc';
+            qtyWinListeners.pageshow.forEach(fn => fn());
+            assert.equal(qtyItemEl.hidden, true);
+            assert.equal(qtyItem2El.hidden, false);
+
+            const mediaSrc = fs.readFileSync(path.join(rootDir, 'app/views/layout/media.php'), 'utf8');
+            assert.ok(!mediaSrc.includes('<label class="form-label"><?= e($previewLabel) ?></label>'));
+            assert.ok(mediaSrc.includes('<span class="form-label d-block"><?= e($previewLabel) ?></span>'));
+            assert.match(formCss, /\.btn:focus-visible/);
+            assert.match(formCss, /\.page-link:focus-visible/);
+            assert.match(formCss, /\.track-auto-refresh-btn:focus-visible/);
+            assert.match(formCss, /\.form-check-input:focus-visible/);
         }
     }
 }

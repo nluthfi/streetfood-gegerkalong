@@ -2778,6 +2778,75 @@ try {
         'dashboard renders retention summary, pesanan matches normalized phone search and renders customer strip/CSV, and users.php emits username validation title'
     );
 
+    // Overdue pending alert on dashboard & pesanan, oldest-first sort on pesanan & export CSV, store-scoped rasa chips, and checkout receipt.js
+    $overdueOrderTs1 = date('Y-m-d H:i:s', time() - 35 * 60);
+    $overdueOrderTs2 = date('Y-m-d H:i:s', time() - 20 * 60);
+    $insOverdue = $db->prepare(
+        "INSERT INTO pesanan (id_toko, nama_pemesan, no_telepon, total, status, tanggal_pesanan) VALUES (?, ?, '081277778888', 15000, 'baru', ?)"
+    );
+    $overdueName1 = 'Antrean Lama ' . $suffix . ' A';
+    $overdueName2 = 'Antrean Lama ' . $suffix . ' B';
+    $insOverdue->bind_param('iss', $storeId, $overdueName1, $overdueOrderTs1);
+    $insOverdue->execute();
+    $overdueId1 = (int) $db->insert_id;
+    $insOverdue->bind_param('iss', $storeId, $overdueName2, $overdueOrderTs2);
+    $insOverdue->execute();
+    $overdueId2 = (int) $db->insert_id;
+    try {
+        $dashOverdueRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+        $ordersOldestRes = http_request(
+            $baseUrl . '/admin/pesanan/pesanan.php?' . http_build_query(['status' => 'baru', 'sort' => 'oldest', 'q' => 'Antrean Lama ' . $suffix]),
+            null,
+            $adminJar
+        );
+        $csvOldestRes = http_request(
+            $baseUrl . '/admin/pesanan/export_csv.php?' . http_build_query(['status' => 'baru', 'sort' => 'oldest', 'q' => 'Antrean Lama ' . $suffix]),
+            null,
+            $adminJar
+        );
+        $pos1 = strpos($ordersOldestRes['body'], '#' . $overdueId1);
+        $pos2 = strpos($ordersOldestRes['body'], '#' . $overdueId2);
+        $csvPos1 = strpos($csvOldestRes['body'], '#' . $overdueId1);
+        $csvPos2 = strpos($csvOldestRes['body'], '#' . $overdueId2);
+        $emptyStoreMenuRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $emptyStoreId, null, $anonJar);
+        $checkoutAssetRes = http_request(
+            $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
+            null,
+            $anonJar
+        );
+        e2e_true(
+            $dashOverdueRes['status'] === 200
+                && str_contains($dashOverdueRes['body'], 'menunggu ≥ 15 mnt')
+                && str_contains($dashOverdueRes['body'], 'status=baru&amp;sort=oldest'),
+            'dashboard.php surfaces overdue pending orders pill linking to oldest-first queue'
+        );
+        e2e_true(
+            $ordersOldestRes['status'] === 200
+                && str_contains($ordersOldestRes['body'], 'menunggu ≥ 15 mnt')
+                && $pos1 !== false && $pos2 !== false && $pos1 < $pos2,
+            'pesanan.php surfaces overdue pending pill and orders FIFO with sort=oldest'
+        );
+        e2e_true(
+            $csvOldestRes['status'] === 200
+                && $csvPos1 !== false && $csvPos2 !== false && $csvPos1 < $csvPos2,
+            'export_csv.php respects sort=oldest order'
+        );
+        e2e_true(
+            $emptyStoreMenuRes['status'] === 200
+                && !str_contains($emptyStoreMenuRes['body'], 'data-rasa="pedas"'),
+            'page_menu.php hides unused rasa chips when store has no matching menus'
+        );
+        e2e_true(
+            $checkoutAssetRes['status'] === 200
+                && str_contains($checkoutAssetRes['body'], 'receipt.js?v=' . asset_version()),
+            'checkout.php loads receipt.js with current asset_version'
+        );
+    } finally {
+        $delOverdue = $db->prepare('DELETE FROM pesanan WHERE id_pesanan IN (?, ?)');
+        $delOverdue->bind_param('ii', $overdueId1, $overdueId2);
+        $delOverdue->execute();
+    }
+
     // cek_pesanan.php prunes stale session order IDs when an order no longer exists
     if ($createdOrderId > 0) {
         $delStaleOrder = $db->prepare('DELETE FROM pesanan WHERE id_pesanan = ?');

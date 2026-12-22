@@ -538,6 +538,30 @@ try {
         count($normMatchedRows) === 3,
         'build_order_filters matches all 08 and +62 phone variants in SQL'
     );
+
+    // 16. Verify order_sort_options, build_order_filters sort=oldest ordering, and order_return_query_from_post return_sort
+    $sortOpts = order_sort_options();
+    $oldestFilters = build_order_filters($retStoreId, ['sort' => 'oldest', 'q' => 'Retensi']);
+    $invalidSortFilters = build_order_filters($retStoreId, ['sort' => 'invalid_sort']);
+    $returnWithSort = order_return_query_from_post(['return_sort' => 'oldest', 'return_status' => 'baru'], null);
+    $returnInvalidSort = order_return_query_from_post(['return_sort' => 'bad'], null);
+    $oldestStmt = $db->prepare(
+        "SELECT p.id_pesanan, p.tanggal_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$oldestFilters['whereSql']} ORDER BY {$oldestFilters['orderSql']}"
+    );
+    $oldestStmt->bind_param($oldestFilters['types'], ...$oldestFilters['params']);
+    $oldestStmt->execute();
+    $oldestRows = $oldestStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    db_check_true(
+        isset($sortOpts['oldest'])
+            && ($oldestFilters['sort'] ?? '') === 'oldest'
+            && ($oldestFilters['activeQuery']['sort'] ?? '') === 'oldest'
+            && ($invalidSortFilters['sort'] ?? null) === ''
+            && ($returnWithSort['sort'] ?? '') === 'oldest'
+            && !isset($returnInvalidSort['sort'])
+            && count($oldestRows) >= 2
+            && (string) $oldestRows[0]['tanggal_pesanan'] <= (string) $oldestRows[1]['tanggal_pesanan'],
+        'order_sort_options and build_order_filters sort=oldest order oldest orders first and preserve return_sort'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();
