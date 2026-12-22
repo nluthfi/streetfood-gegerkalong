@@ -290,6 +290,26 @@ function fetch_order_item_summary(mysqli $db, array $filters): array
 }
 
 /**
+ * Aggregates top non-empty cancellation reasons for cancelled orders matching build_order_filters().
+ */
+function fetch_order_cancel_reasons(mysqli $db, array $filters, int $limit = 4): array
+{
+    $whereSql = (string) ($filters['whereSql'] ?? '');
+    $cancelWhere = $whereSql !== ''
+        ? $whereSql . " AND p.status = 'dibatalkan' AND TRIM(COALESCE(p.alasan_batal, '')) <> ''"
+        : "WHERE p.status = 'dibatalkan' AND TRIM(COALESCE(p.alasan_batal, '')) <> ''";
+    $safeLimit = max(1, min(10, $limit));
+    $sql = "SELECT TRIM(p.alasan_batal) AS reason, COUNT(*) AS cancel_count
+            FROM pesanan p
+            JOIN toko t ON t.id_toko = p.id_toko
+            $cancelWhere
+            GROUP BY TRIM(p.alasan_batal)
+            ORDER BY cancel_count DESC, reason ASC
+            LIMIT {$safeLimit}";
+    return run_order_summary_query($db, $sql, $filters);
+}
+
+/**
  * Aggregates order count and revenue per payment method for orders matching build_order_filters().
  */
 function fetch_order_payment_summary(mysqli $db, array $filters): array

@@ -65,7 +65,10 @@ $statusCounts['aktif'] = $statusCounts['baru'] + $statusCounts['diproses'] + $st
 $summarySql = "SELECT
                    COUNT(*) AS total,
                    COALESCE(SUM(CASE WHEN p.status = 'selesai' THEN 1 ELSE 0 END), 0) AS selesai_count,
-                   COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN p.total ELSE 0 END), 0) AS revenue
+                   COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS non_cancelled_count,
+                   COALESCE(SUM(CASE WHEN p.status = 'dibatalkan' THEN 1 ELSE 0 END), 0) AS cancelled_count,
+                   COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN p.total ELSE 0 END), 0) AS revenue,
+                   COALESCE(SUM(CASE WHEN p.status = 'dibatalkan' THEN p.total ELSE 0 END), 0) AS cancelled_revenue
                FROM pesanan p
                JOIN toko t ON t.id_toko = p.id_toko
                $whereSql";
@@ -77,7 +80,11 @@ $summaryStmt->execute();
 $summaryRow = $summaryStmt->get_result()->fetch_assoc() ?: [];
 $totalRows = (int) ($summaryRow['total'] ?? 0);
 $selesaiCount = (int) ($summaryRow['selesai_count'] ?? 0);
+$nonCancelledCount = (int) ($summaryRow['non_cancelled_count'] ?? 0);
+$cancelledCount = (int) ($summaryRow['cancelled_count'] ?? 0);
 $filteredRevenue = (int) ($summaryRow['revenue'] ?? 0);
+$cancelledRevenue = (int) ($summaryRow['cancelled_revenue'] ?? 0);
+$avgOrderValue = $nonCancelledCount > 0 ? (int) round($filteredRevenue / $nonCancelledCount) : 0;
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
 $buildPageHref = static function (int $targetPage) use ($activeQuery): string {
@@ -152,6 +159,7 @@ $channelSummary = fetch_order_channel_summary($koneksi, $filters);
 $customerSummary = fetch_customer_retention_summary($koneksi, $filters, 1);
 $uniqueFilteredCustomers = (int) ($customerSummary['unique_customers'] ?? 0);
 $repeatFilteredCustomers = (int) ($customerSummary['repeat_customers'] ?? 0);
+$cancelReasons = $cancelledCount > 0 ? fetch_order_cancel_reasons($koneksi, $filters) : [];
 $pageTitle = ($statusCounts['baru'] > 0 ? '(' . (int) $statusCounts['baru'] . ' Baru) ' : '') . 'Pesanan – Street Food';
 
 $renderOrderReturnFields = static function () use (
@@ -364,7 +372,7 @@ include '../../app/views/layout/sidebar.php';
         <div class="order-summary-strip" aria-label="Ringkasan penjualan sesuai filter">
             <div class="order-summary-item">
                 <span>Total Pesanan</span>
-                <strong><?= number_format($totalRows) ?></strong>
+                <strong><?= number_format($totalRows) ?><?php if ($cancelledCount > 0 && $statusFilter !== 'dibatalkan'): ?> <small class="text-muted fw-normal">(<?= number_format($cancelledCount) ?> batal)</small><?php endif; ?></strong>
             </div>
             <div class="order-summary-item">
                 <span>Pesanan Selesai</span>
@@ -375,14 +383,38 @@ include '../../app/views/layout/sidebar.php';
                 <strong><?= number_format($totalItemsSold) ?> porsi</strong>
             </div>
             <div class="order-summary-item">
+                <?php if ($statusFilter === 'dibatalkan'): ?>
+                <span>Nilai Dibatalkan</span>
+                <strong>Rp <?= number_format($cancelledRevenue, 0, ',', '.') ?></strong>
+                <?php else: ?>
                 <span>Omzet (Non-Dibatalkan)</span>
-                <strong>Rp <?= number_format($filteredRevenue, 0, ',', '.') ?></strong>
+                <strong>Rp <?= number_format($filteredRevenue, 0, ',', '.') ?><?php if ($avgOrderValue > 0): ?> <small class="text-muted fw-normal">· rata-rata Rp <?= number_format($avgOrderValue, 0, ',', '.') ?></small><?php endif; ?></strong>
+                <?php endif; ?>
             </div>
             <div class="order-summary-item">
                 <span>Pelanggan</span>
                 <strong><?= number_format($uniqueFilteredCustomers) ?> unik<?php if ($repeatFilteredCustomers > 0): ?> · <?= number_format($repeatFilteredCustomers) ?> berulang<?php endif; ?></strong>
             </div>
         </div>
+
+        <?php if ($cancelReasons): ?>
+        <div class="order-items-summary" aria-label="Alasan pembatalan terbanyak">
+            <span class="order-items-summary-label">Alasan batal terbanyak:</span>
+            <?php
+            $cancelFilterHref = 'pesanan.php?' . http_build_query(array_merge($activeQuery, ['status' => 'dibatalkan']));
+            foreach ($cancelReasons as $cr):
+                $crText = e($cr['reason']) . ' × ' . number_format((int) $cr['cancel_count']);
+            ?>
+            <?php if ($statusFilter !== 'dibatalkan'): ?>
+            <a href="<?= e($cancelFilterHref) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Filter pesanan dibatalkan">
+                <?= $crText ?>
+            </a>
+            <?php else: ?>
+            <span class="usage-pill usage-pill-warn"><?= $crText ?></span>
+            <?php endif; ?>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
 
         <?php if ($topFilteredItems): ?>
         <div class="order-items-summary" aria-label="Menu terlaris pada filter aktif">
