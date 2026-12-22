@@ -266,7 +266,10 @@ for (const rel of [
         },
     };
 
-    vm.runInNewContext(raw, ctx);
+    vm.runInNewContext(
+        fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + raw,
+        ctx
+    );
 
     // reconcileCartWithLiveMenu dropped sold-out #12 and updated #10 price 20000 -> 22000
     assert.equal(ids.cartSyncNotice.hidden, false);

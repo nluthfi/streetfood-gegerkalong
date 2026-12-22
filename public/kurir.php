@@ -350,25 +350,14 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
 <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 <script>
 (() => {
-    document.querySelectorAll('.courier-actions form').forEach((form) => {
-        const btn = form.querySelector('button[type="submit"]');
-        if (!btn) return;
-        const defaultHtml = btn.innerHTML;
-        form.addEventListener('submit', (e) => {
-            if (btn.disabled) {
-                e.preventDefault();
-                return;
-            }
-            btn.disabled = true;
-            btn.textContent = 'Memproses...';
-        });
-        if (typeof window.addEventListener === 'function') {
-            window.addEventListener('pageshow', () => {
-                btn.disabled = false;
-                btn.innerHTML = defaultHtml;
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindSubmitGuard === 'function') {
+        document.querySelectorAll('.courier-actions form').forEach((form) => {
+            window.streetfoodBindSubmitGuard(form, form.querySelector('button[type="submit"]'), {
+                pendingText: 'Memproses...',
+                restoreHtml: true,
             });
-        }
-    });
+        });
+    }
 
     if (typeof window !== 'undefined' && typeof window.streetfoodBindPublicAutoRefresh === 'function') {
         window.streetfoodBindPublicAutoRefresh({

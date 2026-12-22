@@ -1368,29 +1368,19 @@ $storeMetaDescription = implode(' · ', $metaParts);
         reviewCommentInput.addEventListener('input', () => syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.'));
         syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
     }
-    if (reviewForm && reviewSubmitBtn) {
-        const defaultReviewLabel = reviewSubmitBtn.textContent;
-        reviewForm.addEventListener('submit', (e) => {
-            if (reviewSubmitBtn.disabled) {
-                e.preventDefault();
-                return;
-            }
-            const nameOk = syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
-            const commentOk = syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
-            if (!nameOk || !commentOk) {
-                e.preventDefault();
-                if (typeof reviewForm.reportValidity === 'function') reviewForm.reportValidity();
-                return;
-            }
-            reviewSubmitBtn.disabled = true;
-            reviewSubmitBtn.textContent = 'Mengirim...';
+    if (typeof window !== 'undefined' && typeof window.streetfoodBindSubmitGuard === 'function') {
+        window.streetfoodBindSubmitGuard(reviewForm, reviewSubmitBtn, {
+            pendingText: 'Mengirim...',
+            beforeSubmit: () => {
+                const nameOk = syncReviewTextValidity(reviewNameInput, 'Nama pengulas tidak boleh hanya spasi.');
+                const commentOk = syncReviewTextValidity(reviewCommentInput, 'Komentar tidak boleh hanya spasi.');
+                if (!nameOk || !commentOk) {
+                    if (typeof reviewForm.reportValidity === 'function') reviewForm.reportValidity();
+                    return false;
+                }
+                return true;
+            },
         });
-        if (typeof window.addEventListener === 'function') {
-            window.addEventListener('pageshow', () => {
-                reviewSubmitBtn.disabled = false;
-                reviewSubmitBtn.textContent = defaultReviewLabel;
-            });
-        }
     }
 
     // Filter, sort, and expand customer reviews

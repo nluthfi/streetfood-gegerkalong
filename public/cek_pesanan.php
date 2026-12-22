@@ -731,24 +731,12 @@ $statusMeta = [
                 reasonInput.addEventListener('input', syncCancelChips);
             }
             const cancelSubmitBtn = document.getElementById('selfCancelSubmitBtn');
-            if (cancelSubmitBtn) {
-                const defaultCancelLabel = cancelSubmitBtn.textContent;
-                selfCancelForm.addEventListener('submit', (e) => {
-                    if (cancelSubmitBtn.disabled) {
-                        e.preventDefault();
-                        return;
-                    }
-                    cancelSubmitBtn.disabled = true;
-                    cancelSubmitBtn.textContent = 'Membatalkan...';
-                    if (closeCancelBtn) closeCancelBtn.disabled = true;
+            if (typeof window !== 'undefined' && typeof window.streetfoodBindSubmitGuard === 'function') {
+                window.streetfoodBindSubmitGuard(selfCancelForm, cancelSubmitBtn, {
+                    pendingText: 'Membatalkan...',
+                    onSubmit: () => { if (closeCancelBtn) closeCancelBtn.disabled = true; },
+                    onPageshow: () => { if (closeCancelBtn) closeCancelBtn.disabled = false; },
                 });
-                if (typeof window.addEventListener === 'function') {
-                    window.addEventListener('pageshow', () => {
-                        cancelSubmitBtn.disabled = false;
-                        cancelSubmitBtn.textContent = defaultCancelLabel;
-                        if (closeCancelBtn) closeCancelBtn.disabled = false;
-                    });
-                }
             }
         }
 

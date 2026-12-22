@@ -59,6 +59,37 @@
             if (digits.length >= minDigits && typeof onValid === 'function') onValid();
             return !invalid;
         };
+        window.streetfoodBindSubmitGuard = (form, btn, {
+            pendingText = 'Memproses...',
+            restoreHtml = false,
+            beforeSubmit = null,
+            onSubmit = null,
+            onPageshow = null,
+        } = {}) => {
+            if (!form || !btn) return;
+            const defaultContent = restoreHtml ? btn.innerHTML : btn.textContent;
+            form.addEventListener('submit', (e) => {
+                if (btn.disabled) {
+                    e.preventDefault();
+                    return;
+                }
+                if (typeof beforeSubmit === 'function' && beforeSubmit(e) === false) {
+                    e.preventDefault();
+                    return;
+                }
+                if (typeof onSubmit === 'function') onSubmit(e);
+                btn.disabled = true;
+                btn.textContent = pendingText;
+            });
+            if (typeof window.addEventListener === 'function') {
+                window.addEventListener('pageshow', () => {
+                    btn.disabled = false;
+                    if (restoreHtml) btn.innerHTML = defaultContent;
+                    else btn.textContent = defaultContent;
+                    if (typeof onPageshow === 'function') onPageshow();
+                });
+            }
+        };
         window.streetfoodBindAdminAutoRefresh = ({
             barId,
             textId,

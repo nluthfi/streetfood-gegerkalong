@@ -340,41 +340,37 @@ try {
         syncPhoneValidity();
     }
 
-    if (checkoutForm && submitBtn) {
-        const defaultLabel = submitBtn.textContent;
-        checkoutForm.addEventListener('submit', (e) => {
-            if (submitBtn.disabled) {
-                e.preventDefault();
-                return;
-            }
-            const nameValid = syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
-            const phoneValid = syncPhoneValidity();
-            if (!nameValid || !phoneValid) {
-                e.preventDefault();
-                if (typeof checkoutForm.reportValidity === 'function') checkoutForm.reportValidity();
-                return;
-            }
-            if (rememberBox) {
-                try {
-                    if (rememberBox.checked) {
-                        localStorage.setItem(PROFILE_KEY, JSON.stringify({
-                            nama: (namaInput ? namaInput.value : '').trim(),
-                            telepon: (telInput ? telInput.value : '').trim(),
-                            alamat: (addressInput ? addressInput.value : '').trim(),
-                        }));
-                    } else {
-                        localStorage.removeItem(PROFILE_KEY);
-                    }
-                } catch (_) {}
-            }
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Memproses...';
-        });
-        window.addEventListener('pageshow', () => {
-            submitBtn.disabled = false;
-            submitBtn.textContent = defaultLabel;
-            syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
-            syncPhoneValidity();
+    if (typeof window.streetfoodBindSubmitGuard === 'function') {
+        window.streetfoodBindSubmitGuard(checkoutForm, submitBtn, {
+            pendingText: 'Memproses...',
+            beforeSubmit: () => {
+                const nameValid = syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
+                const phoneValid = syncPhoneValidity();
+                if (!nameValid || !phoneValid) {
+                    if (typeof checkoutForm.reportValidity === 'function') checkoutForm.reportValidity();
+                    return false;
+                }
+                return true;
+            },
+            onSubmit: () => {
+                if (rememberBox) {
+                    try {
+                        if (rememberBox.checked) {
+                            localStorage.setItem(PROFILE_KEY, JSON.stringify({
+                                nama: (namaInput ? namaInput.value : '').trim(),
+                                telepon: (telInput ? telInput.value : '').trim(),
+                                alamat: (addressInput ? addressInput.value : '').trim(),
+                            }));
+                        } else {
+                            localStorage.removeItem(PROFILE_KEY);
+                        }
+                    } catch (_) {}
+                }
+            },
+            onPageshow: () => {
+                syncNonBlankValidity(namaInput, 'Nama pemesan tidak boleh hanya spasi.');
+                syncPhoneValidity();
+            },
         });
     }
 })();
