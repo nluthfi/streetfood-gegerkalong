@@ -184,28 +184,26 @@
         window.streetfoodBindStorefrontShortcuts = ({ dialogId, onEscape, searchInputId }) => {
             if (typeof document.addEventListener !== 'function') return;
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && typeof onEscape === 'function') onEscape();
-                if (e.key === 'Tab') {
-                    const dialog = document.getElementById(dialogId);
-                    if (dialog && dialog.classList.contains('show') && typeof dialog.querySelectorAll === 'function') {
-                        const focusable = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-                            .filter(el => !el.hidden);
-                        if (focusable.length) {
-                            const first = focusable[0];
-                            const last = focusable[focusable.length - 1];
-                            if (e.shiftKey && document.activeElement === first) {
-                                e.preventDefault();
-                                if (typeof last.focus === 'function') last.focus();
-                            } else if (!e.shiftKey && document.activeElement === last) {
-                                e.preventDefault();
-                                if (typeof first.focus === 'function') first.focus();
-                            }
+                const dialog = document.getElementById(dialogId);
+                const isDialogOpen = Boolean(dialog && dialog.classList.contains('show'));
+                if (e.key === 'Escape' && isDialogOpen && typeof onEscape === 'function') onEscape();
+                if (e.key === 'Tab' && isDialogOpen && typeof dialog.querySelectorAll === 'function') {
+                    const focusable = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+                        .filter(el => !el.hidden);
+                    if (focusable.length) {
+                        const first = focusable[0];
+                        const last = focusable[focusable.length - 1];
+                        if (e.shiftKey && document.activeElement === first) {
+                            e.preventDefault();
+                            if (typeof last.focus === 'function') last.focus();
+                        } else if (!e.shiftKey && document.activeElement === last) {
+                            e.preventDefault();
+                            if (typeof first.focus === 'function') first.focus();
                         }
                     }
                 }
                 if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                    const dialog = document.getElementById(dialogId);
-                    if (dialog && dialog.classList.contains('show')) return;
+                    if (isDialogOpen) return;
                     const tag = e.target && e.target.tagName;
                     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
                     const searchEl = document.getElementById(searchInputId);

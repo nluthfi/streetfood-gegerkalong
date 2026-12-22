@@ -87,6 +87,20 @@ $stmt_m->bind_param('i', $id_toko);
 $stmt_m->execute();
 $menus = $stmt_m->get_result()->fetch_all(MYSQLI_ASSOC);
 
+$storeRasaMap = [];
+foreach ($menus as $menuRow) {
+    foreach (explode(',', (string) ($menuRow['rasa_keys'] ?? '')) as $rKey) {
+        $rKey = trim($rKey);
+        if ($rKey !== '') {
+            $storeRasaMap[$rKey] = true;
+        }
+    }
+}
+$storeRasa = array_values(array_filter(
+    $allowedRasa,
+    static fn(string $r): bool => isset($storeRasaMap[$r]) || $r === $filter_rasa
+));
+
 // Ambil jumlah porsi terjual per menu (non-dibatalkan) untuk badge & filter Terlaris
 $soldStmt = $koneksi->prepare(
     "SELECT dp.id_menu, COALESCE(SUM(dp.jumlah), 0) AS qty_sold
@@ -382,7 +396,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
             <div class="menu-filter-bar">
                 <button type="button" class="rasa-chip <?= $filter_rasa === '' ? 'active' : '' ?>"
                     data-rasa="" onclick="selectRasa('')">Semua Rasa</button>
-                <?php foreach ($allowedRasa as $r): ?>
+                <?php foreach ($storeRasa as $r): ?>
                 <button type="button" class="rasa-chip <?= $filter_rasa === $r ? 'active' : '' ?>"
                     data-rasa="<?= e($r) ?>" onclick="selectRasa(<?= e(json_encode($r, JSON_UNESCAPED_UNICODE)) ?>)"><?= e(ucfirst($r)) ?></button>
                 <?php endforeach; ?>
