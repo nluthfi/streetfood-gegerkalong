@@ -308,7 +308,7 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
+            <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
             <?php if ($halalFilter !== '' || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="toko.php" class="btn btn-outline-secondary">Reset</a>

@@ -208,7 +208,7 @@ include '../../app/views/layout/sidebar.php';
                         </option>
                         <?php endforeach; ?>
                     </select>
-                    <input class="form-control flex-grow-1" style="min-width: 160px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari username atau toko..." aria-label="Kata kunci akun">
+                    <input class="form-control flex-grow-1" style="min-width: 160px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari username atau toko..." aria-label="Kata kunci akun">
                     <button type="submit" class="btn btn-outline-secondary">Filter</button>
                     <?php if ($hasUserFilters): ?>
                     <a href="users.php" class="btn btn-outline-secondary">Reset</a>

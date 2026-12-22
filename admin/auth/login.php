@@ -54,7 +54,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                     <label for="username" class="form-label text-light-gray small fw-medium mb-2">Username</label>
                     <div class="input-group-kustom">
                         <i class="bi bi-person-fill input-icon"></i>
-                        <input type="text" class="form-control-kustom" id="username" name="username" autocomplete="username" placeholder="Masukkan username Anda..." autofocus required>
+                        <input type="text" class="form-control-kustom" id="username" name="username" maxlength="255" autocomplete="username" placeholder="Masukkan username Anda..." autofocus required>
                     </div>
                 </div>
 

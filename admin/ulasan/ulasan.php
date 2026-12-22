@@ -397,7 +397,7 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="<?= $storeScopeId === null ? 'Cari nama pengulas, komentar, atau toko...' : 'Cari nama pengulas atau komentar...' ?>">
+            <input class="form-control flex-grow-1" style="min-width: 220px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="<?= $storeScopeId === null ? 'Cari nama pengulas, komentar, atau toko...' : 'Cari nama pengulas atau komentar...' ?>">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
             <?php if ($hasActiveFilters): ?>
             <a href="ulasan.php" class="btn btn-outline-secondary">Reset</a>

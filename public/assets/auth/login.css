@@ -135,7 +135,9 @@ body {
     transform: translateY(0);
 }
 .btn-accent-kustom:focus-visible,
-.text-secondary-gray:focus-visible {
+.text-secondary-gray:focus-visible,
+.form-control-kustom:focus-visible,
+.kustom-checkbox:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
 }

@@ -281,7 +281,7 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" value="<?= e($keyword) ?>" placeholder="Cari nama menu, deskripsi, atau toko...">
+            <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari nama menu, deskripsi, atau toko...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
             <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="menu.php" class="btn btn-outline-secondary">Reset</a>

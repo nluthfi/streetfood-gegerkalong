@@ -1026,17 +1026,20 @@ footer {
     color: var(--accent);
 }
 
+.admin-brand:focus-visible,
 .admin-logout:focus-visible,
 .btn:focus-visible,
 .page-link:focus-visible,
 .track-auto-refresh-btn:focus-visible,
 .form-check-input:focus-visible,
+.checkbox-card input:focus-visible,
 .btn-hero-secondary:focus-visible,
 .btn-detail:focus-visible,
 .btn-action:focus-visible,
 .status-tab:focus-visible,
 .dashboard-card-link:focus-visible,
 .review-store-link:focus-visible,
+.rating-badge:focus-visible,
 .usage-pill:focus-visible,
 .courier-map-link:focus-visible,
 .btn-copy-code:focus-visible,
