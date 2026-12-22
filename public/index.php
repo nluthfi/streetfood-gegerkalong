@@ -1155,7 +1155,17 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             updateAllStatus();
             syncStoreCartBadges();
             syncFavoritesFromStorage();
-            if (state.quickBuka || state.jam === 'now' || state.sort === 'buka_dulu') {
+            const restoredSearch = searchInputEl ? searchInputEl.value.trim().toLowerCase() : '';
+            const sortSelectEl = document.getElementById('sortSelect');
+            const restoredSort = sortSelectEl ? sortSelectEl.value : '';
+            if (searchClearEl) searchClearEl.classList.toggle('show', Boolean(searchInputEl && searchInputEl.value.trim() !== ''));
+            if (
+                restoredSearch !== state.search ||
+                restoredSort !== state.sort ||
+                state.quickBuka ||
+                state.jam === 'now' ||
+                state.sort === 'buka_dulu'
+            ) {
                 applyFilters(false);
             }
         });
