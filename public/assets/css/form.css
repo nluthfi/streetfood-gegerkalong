@@ -1027,8 +1027,10 @@ footer {
 }
 
 .admin-brand:focus-visible,
+.admin-nav .nav-link:focus-visible,
 .admin-logout:focus-visible,
 .btn:focus-visible,
+.modal-content .btn-close:focus-visible,
 .page-link:focus-visible,
 .track-auto-refresh-btn:focus-visible,
 .form-check-input:focus-visible,
@@ -1042,6 +1044,7 @@ footer {
 .rating-badge:focus-visible,
 .usage-pill:focus-visible,
 .courier-map-link:focus-visible,
+.hero-wa-link:focus-visible,
 .btn-copy-code:focus-visible,
 .password-toggle-btn:focus-visible,
 .form-button:focus-visible {
