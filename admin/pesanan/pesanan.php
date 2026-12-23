@@ -156,7 +156,7 @@ $totalItemsSold = array_sum(array_map(static fn(array $r): int => (int) $r['qty_
 $topFilteredItems = array_slice($itemSummary, 0, 5);
 $paymentSummary = fetch_order_payment_summary($koneksi, $filters);
 $channelSummary = fetch_order_channel_summary($koneksi, $filters);
-$customerSummary = fetch_customer_retention_summary($koneksi, $filters, 1);
+$customerSummary = fetch_customer_retention_summary($koneksi, $filters, 0);
 $uniqueFilteredCustomers = (int) ($customerSummary['unique_customers'] ?? 0);
 $repeatFilteredCustomers = (int) ($customerSummary['repeat_customers'] ?? 0);
 $cancelReasons = $cancelledCount > 0 ? fetch_order_cancel_reasons($koneksi, $filters) : [];

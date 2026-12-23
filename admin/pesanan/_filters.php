@@ -377,15 +377,18 @@ function fetch_customer_retention_summary(mysqli $db, array $filters, ?int $limi
         WHERE clean_phone <> ''
         GROUP BY phone_key";
 
-    $listSql = "SELECT phone_key, customer_name, latest_phone, order_count, total_spent, store_count, last_order_at
-                FROM ($groupSql) customer_groups
-                ORDER BY order_count DESC, total_spent DESC, last_order_at DESC, phone_key ASC";
-    if ($limit !== null && $limit > 0) {
-        $listSql .= ' LIMIT ' . (int) $limit;
+    $customers = [];
+    if ($limit === null || $limit > 0) {
+        $listSql = "SELECT phone_key, customer_name, latest_phone, order_count, total_spent, store_count, last_order_at
+                    FROM ($groupSql) customer_groups
+                    ORDER BY order_count DESC, total_spent DESC, last_order_at DESC, phone_key ASC";
+        if ($limit !== null) {
+            $listSql .= ' LIMIT ' . (int) $limit;
+        }
+        $customers = run_order_summary_query($db, $listSql, $filters);
     }
-    $customers = run_order_summary_query($db, $listSql, $filters);
 
-    if ($limit !== null && $limit > 0) {
+    if ($limit !== null) {
         $metricsSql = "SELECT
                 COUNT(*) AS unique_customers,
                 COALESCE(SUM(CASE WHEN order_count >= 2 THEN 1 ELSE 0 END), 0) AS repeat_customers,
