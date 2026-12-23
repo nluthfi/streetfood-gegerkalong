@@ -25,7 +25,9 @@ function menu_return_params(array $source, ?int $storeScopeId, string $prefix = 
     $query = [];
     $toko = filter_var($source[$prefix . 'toko'] ?? null, FILTER_VALIDATE_INT);
     $kategori = filter_var($source[$prefix . 'kategori'] ?? null, FILTER_VALIDATE_INT);
+    $rasa = filter_var($source[$prefix . 'rasa'] ?? null, FILTER_VALIDATE_INT);
     $status = trim((string) ($source[$prefix . 'status'] ?? ''));
+    $foto = trim((string) ($source[$prefix . 'foto'] ?? ''));
     $sort = trim((string) ($source[$prefix . 'sort'] ?? ''));
     $q = mb_substr(trim((string) ($source[$prefix . 'q'] ?? '')), 0, 100);
     $page = filter_var($source[$prefix . 'page'] ?? null, FILTER_VALIDATE_INT);
@@ -36,8 +38,14 @@ function menu_return_params(array $source, ?int $storeScopeId, string $prefix = 
     if ($kategori && $kategori > 0) {
         $query['kategori'] = $kategori;
     }
+    if ($rasa && $rasa > 0) {
+        $query['rasa'] = $rasa;
+    }
     if (in_array($status, ['tersedia', 'habis'], true)) {
         $query['status'] = $status;
+    }
+    if ($foto === 'kosong') {
+        $query['foto'] = 'kosong';
     }
     $sortOptions = menu_sort_options();
     if ($sort !== '' && isset($sortOptions[$sort])) {
@@ -58,7 +66,7 @@ function menu_return_params(array $source, ?int $storeScopeId, string $prefix = 
  */
 function render_menu_return_fields(array $filters): void
 {
-    foreach (['toko', 'kategori', 'status', 'sort', 'q', 'page'] as $key) {
+    foreach (['toko', 'kategori', 'rasa', 'status', 'foto', 'sort', 'q', 'page'] as $key) {
         $val = (string) ($filters[$key] ?? '');
         if ($val !== '') {
             echo '<input type="hidden" name="return_' . $key . '" value="' . e($val) . '">' . "\n";

@@ -13,7 +13,9 @@ $offset = ($page - 1) * $perPage;
 $keyword = (string) ($activeMenuFilters['q'] ?? '');
 $tokoFilter = $storeScopeId ?? (int) ($activeMenuFilters['toko'] ?? 0);
 $kategoriFilter = (int) ($activeMenuFilters['kategori'] ?? 0);
+$rasaFilter = (int) ($activeMenuFilters['rasa'] ?? 0);
 $statusFilter = (string) ($activeMenuFilters['status'] ?? '');
+$fotoFilter = (string) ($activeMenuFilters['foto'] ?? '');
 $menuSortOptions = menu_sort_options();
 $sortFilter = (string) ($activeMenuFilters['sort'] ?? '');
 
@@ -21,6 +23,7 @@ $stores = $storeScopeId === null
     ? $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC)
     : [];
 $categories = $koneksi->query('SELECT id_kategori, kategori_makanan FROM kategori ORDER BY kategori_makanan ASC')->fetch_all(MYSQLI_ASSOC);
+$rasas = $koneksi->query('SELECT id_rasa, nama_rasa FROM rasa ORDER BY nama_rasa ASC')->fetch_all(MYSQLI_ASSOC);
 
 $where = [];
 $params = [];
@@ -36,10 +39,18 @@ if ($kategoriFilter > 0) {
     $params[] = $kategoriFilter;
     $types .= 'i';
 }
+if ($rasaFilter > 0) {
+    $where[] = 'EXISTS (SELECT 1 FROM menu_rasa mr WHERE mr.id_menu = m.id_menu AND mr.id_rasa = ?)';
+    $params[] = $rasaFilter;
+    $types .= 'i';
+}
 if ($statusFilter === 'tersedia') {
     $where[] = 'm.is_available = 1';
 } elseif ($statusFilter === 'habis') {
     $where[] = 'm.is_available = 0';
+}
+if ($fotoFilter === 'kosong') {
+    $where[] = "TRIM(COALESCE(m.foto_menu, '')) = ''";
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
@@ -163,23 +174,26 @@ if ($menus) {
 
 if ($tokoFilter > 0) {
     $availStmt = $koneksi->prepare(
-        'SELECT COUNT(*) AS all_cnt,
+        "SELECT COUNT(*) AS all_cnt,
                 COALESCE(SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END), 0) AS tersedia_cnt,
-                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
+                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(foto_menu, '')) = '' THEN 1 ELSE 0 END), 0) AS no_photo_cnt
          FROM menu
-         WHERE id_toko = ?'
+         WHERE id_toko = ?"
     );
     $availStmt->bind_param('i', $tokoFilter);
     $availStmt->execute();
     $availRow = $availStmt->get_result()->fetch_assoc() ?: [];
 } else {
     $availRow = $koneksi->query(
-        'SELECT COUNT(*) AS all_cnt,
+        "SELECT COUNT(*) AS all_cnt,
                 COALESCE(SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END), 0) AS tersedia_cnt,
-                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt
-         FROM menu'
+                COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(foto_menu, '')) = '' THEN 1 ELSE 0 END), 0) AS no_photo_cnt
+         FROM menu"
     )->fetch_assoc() ?: [];
 }
+$noPhotoCount = (int) ($availRow['no_photo_cnt'] ?? 0);
 $menuStatusTabs = [
     '' => ['label' => 'Semua', 'count' => (int) ($availRow['all_cnt'] ?? 0)],
     'tersedia' => ['label' => 'Tersedia', 'count' => (int) ($availRow['tersedia_cnt'] ?? 0)],
@@ -247,6 +261,9 @@ include '../../app/views/layout/sidebar.php';
         </div>
 
         <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
+            <?php if ($fotoFilter === 'kosong'): ?>
+            <input type="hidden" name="foto" value="kosong">
+            <?php endif; ?>
             <?php if ($storeScopeId === null): ?>
             <select name="toko" class="form-select" style="max-width: 240px;" aria-label="Filter berdasarkan toko">
                 <option value="0">Semua Toko</option>
@@ -269,6 +286,16 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
+            <select name="rasa" class="form-select" style="max-width: 170px;" aria-label="Filter berdasarkan rasa">
+                <option value="0">Semua Rasa</option>
+                <?php foreach ($rasas as $rasaOpt):
+                    $rid = (int) $rasaOpt['id_rasa'];
+                ?>
+                <option value="<?= $rid ?>"<?= $rasaFilter === $rid ? ' selected' : '' ?>>
+                    <?= e(ucfirst((string) $rasaOpt['nama_rasa'])) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
             <select name="status" class="form-select" style="max-width: 180px;" aria-label="Filter ketersediaan menu">
                 <option value="">Semua Status</option>
                 <option value="tersedia"<?= $statusFilter === 'tersedia' ? ' selected' : '' ?>>Tersedia</option>
@@ -283,10 +310,29 @@ include '../../app/views/layout/sidebar.php';
             </select>
             <input class="form-control flex-grow-1" style="min-width: 200px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="<?= $storeScopeId === null ? 'Cari nama menu, deskripsi, atau toko...' : 'Cari nama menu atau deskripsi...' ?>">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
+            <?php if (($storeScopeId === null && $tokoFilter > 0) || $kategoriFilter > 0 || $rasaFilter > 0 || $statusFilter !== '' || $fotoFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="menu.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>
+
+        <?php if ($noPhotoCount > 0 || $fotoFilter === 'kosong'):
+            $noPhotoArgs = $activeMenuFilters;
+            unset($noPhotoArgs['page']);
+            if ($fotoFilter === 'kosong') {
+                unset($noPhotoArgs['foto']);
+            } else {
+                $noPhotoArgs['foto'] = 'kosong';
+            }
+            $noPhotoHref = 'menu.php' . ($noPhotoArgs ? '?' . http_build_query($noPhotoArgs) : '');
+        ?>
+        <div class="date-preset-links mb-3" role="navigation" aria-label="Triase kelengkapan foto menu">
+            <span class="order-items-summary-label">Kelengkapan:</span>
+            <a href="<?= e($noPhotoHref) ?>" class="usage-pill usage-pill-warn text-decoration-none<?= $fotoFilter === 'kosong' ? ' is-active-preset' : '' ?>"<?= $fotoFilter === 'kosong' ? ' aria-current="true"' : '' ?> title="<?= $fotoFilter === 'kosong' ? 'Tampilkan semua menu' : 'Filter menu yang belum memiliki foto' ?>">
+                <i class="fa-regular fa-image" aria-hidden="true"></i>
+                <span>Belum Ada Foto (<?= number_format($noPhotoCount) ?>)</span>
+            </a>
+        </div>
+        <?php endif; ?>
 
         <?php
         $hasAvailableMenus = false;
@@ -359,8 +405,25 @@ include '../../app/views/layout/sidebar.php';
                             <td><?= $offset + $i + 1 ?></td>
                             <td>
                                 <div><?= e($row['nama_menu']) ?></div>
-                                <?php if (($soldByMenu[$mid] ?? 0) > 0): ?>
-                                <small class="text-muted"><?= number_format($soldByMenu[$mid]) ?> terjual</small>
+                                <?php
+                                $rowSold = $soldByMenu[$mid] ?? 0;
+                                $rowRasas = $rasaByMenu[$mid] ?? [];
+                                $rowHasPhoto = trim((string) ($row['foto_menu'] ?? '')) !== '';
+                                $metaNotes = [];
+                                if ($rowSold > 0) {
+                                    $metaNotes[] = number_format($rowSold) . ' terjual';
+                                }
+                                if ($rowRasas) {
+                                    $metaNotes[] = implode(', ', array_map('ucfirst', $rowRasas));
+                                }
+                                ?>
+                                <?php if ($metaNotes): ?>
+                                <small class="text-muted"><?= e(implode(' · ', $metaNotes)) ?></small>
+                                <?php endif; ?>
+                                <?php if (!$rowHasPhoto): ?>
+                                <div class="mt-1">
+                                    <a href="<?= e('edit_menu.php?' . http_build_query(array_merge(['id' => $mid], $activeMenuFilters))) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Unggah foto untuk menu ini">Belum ada foto</a>
+                                </div>
                                 <?php endif; ?>
                             </td>
                             <td>
