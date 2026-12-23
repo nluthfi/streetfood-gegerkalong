@@ -17,6 +17,7 @@ $dateFrom = $filters['dari'];
 $dateTo = $filters['sampai'];
 $sortOptions = order_sort_options();
 $sortFilter = $filters['sort'];
+$catatanFilter = !empty($filters['catatan']);
 $orderSql = $filters['orderSql'];
 $whereSql = $filters['whereSql'];
 $params = $filters['params'];
@@ -68,7 +69,8 @@ $summarySql = "SELECT
                    COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN 1 ELSE 0 END), 0) AS non_cancelled_count,
                    COALESCE(SUM(CASE WHEN p.status = 'dibatalkan' THEN 1 ELSE 0 END), 0) AS cancelled_count,
                    COALESCE(SUM(CASE WHEN p.status <> 'dibatalkan' THEN p.total ELSE 0 END), 0) AS revenue,
-                   COALESCE(SUM(CASE WHEN p.status = 'dibatalkan' THEN p.total ELSE 0 END), 0) AS cancelled_revenue
+                   COALESCE(SUM(CASE WHEN p.status = 'dibatalkan' THEN p.total ELSE 0 END), 0) AS cancelled_revenue,
+                   COALESCE(SUM(CASE WHEN TRIM(COALESCE(p.catatan, '')) <> '' THEN 1 ELSE 0 END), 0) AS noted_count
                FROM pesanan p
                JOIN toko t ON t.id_toko = p.id_toko
                $whereSql";
@@ -84,6 +86,7 @@ $nonCancelledCount = (int) ($summaryRow['non_cancelled_count'] ?? 0);
 $cancelledCount = (int) ($summaryRow['cancelled_count'] ?? 0);
 $filteredRevenue = (int) ($summaryRow['revenue'] ?? 0);
 $cancelledRevenue = (int) ($summaryRow['cancelled_revenue'] ?? 0);
+$notedCount = (int) ($summaryRow['noted_count'] ?? 0);
 $avgOrderValue = $nonCancelledCount > 0 ? (int) round($filteredRevenue / $nonCancelledCount) : 0;
 $totalPages = max(1, (int) ceil($totalRows / $perPage));
 
@@ -172,6 +175,7 @@ $renderOrderReturnFields = static function () use (
     $dateFrom,
     $dateTo,
     $sortFilter,
+    $catatanFilter,
     $page
 ): void {
     echo '<input type="hidden" name="return_status" value="' . e($statusFilter) . '">' . "\n";
@@ -189,6 +193,9 @@ $renderOrderReturnFields = static function () use (
     echo '<input type="hidden" name="return_sampai" value="' . e($dateTo) . '">' . "\n";
     if ($sortFilter !== '') {
         echo '<input type="hidden" name="return_sort" value="' . e($sortFilter) . '">' . "\n";
+    }
+    if ($catatanFilter) {
+        echo '<input type="hidden" name="return_catatan" value="1">' . "\n";
     }
     echo '<input type="hidden" name="return_page" value="' . $page . '">' . "\n";
 };
@@ -341,6 +348,9 @@ include '../../app/views/layout/sidebar.php';
         }
         if ($sortFilter !== '') {
             $printMetaParts[] = 'Urutan: ' . ($sortOptions[$sortFilter]['label'] ?? $sortFilter);
+        }
+        if ($catatanFilter) {
+            $printMetaParts[] = 'Filter: Ada Catatan';
         }
         $printMetaParts[] = 'Dicetak: ' . date('d M Y, H:i') . ' WIB';
         ?>
@@ -497,6 +507,9 @@ include '../../app/views/layout/sidebar.php';
             <?php if ($statusFilter !== ''): ?>
             <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
             <?php endif; ?>
+            <?php if ($catatanFilter): ?>
+            <input type="hidden" name="catatan" value="1">
+            <?php endif; ?>
             <?php if ($storeScopeId === null): ?>
             <div>
                 <label for="filterToko" class="form-label small text-muted mb-1">Toko</label>
@@ -579,6 +592,20 @@ include '../../app/views/layout/sidebar.php';
                 <?= e($preset['label']) ?>
             </a>
             <?php endforeach; ?>
+            <?php if ($notedCount > 0 || $catatanFilter):
+                $noteArgs = $activeQuery;
+                if ($catatanFilter) {
+                    unset($noteArgs['catatan']);
+                } else {
+                    $noteArgs['catatan'] = '1';
+                }
+                $noteHref = 'pesanan.php' . ($noteArgs ? '?' . http_build_query($noteArgs) : '');
+            ?>
+            <a href="<?= e($noteHref) ?>" class="usage-pill text-decoration-none<?= $catatanFilter ? ' is-active-preset' : '' ?>"<?= $catatanFilter ? ' aria-current="true"' : '' ?> title="<?= $catatanFilter ? 'Tampilkan semua pesanan' : 'Filter hanya pesanan yang memiliki catatan pelanggan' ?>">
+                <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
+                <span>Ada Catatan (<?= number_format($notedCount) ?>)</span>
+            </a>
+            <?php endif; ?>
         </div>
 
         <?php

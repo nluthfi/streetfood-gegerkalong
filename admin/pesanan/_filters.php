@@ -65,6 +65,7 @@ function build_order_filters(?int $storeScopeId, array $query): array
     if (!isset($sortOptions[$sort])) {
         $sort = '';
     }
+    $catatanOnly = trim((string) ($query['catatan'] ?? '')) === '1';
 
     $where = [];
     $params = [];
@@ -107,6 +108,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
         $where[] = 'p.tanggal_pesanan <= ?';
         $params[] = $sampai . ' 23:59:59';
         $types .= 's';
+    }
+    if ($catatanOnly) {
+        $where[] = "TRIM(COALESCE(p.catatan, '')) <> ''";
     }
     if ($keyword !== '') {
         $cleanId = ltrim($keyword, '#');
@@ -166,6 +170,9 @@ function build_order_filters(?int $storeScopeId, array $query): array
     if ($sort !== '') {
         $activeQuery['sort'] = $sort;
     }
+    if ($catatanOnly) {
+        $activeQuery['catatan'] = '1';
+    }
 
     return [
         'allowedStatuses' => $allowedStatuses,
@@ -178,6 +185,7 @@ function build_order_filters(?int $storeScopeId, array $query): array
         'dari' => $dari,
         'sampai' => $sampai,
         'sort' => $sort,
+        'catatan' => $catatanOnly,
         'orderSql' => $sortOptions[$sort]['sql'],
         'whereSql' => $where ? ('WHERE ' . implode(' AND ', $where)) : '',
         'params' => $params,
@@ -234,6 +242,9 @@ function order_return_query_from_post(array $post, ?int $storeScopeId): array
     $returnSort = trim((string) ($post['return_sort'] ?? ''));
     if ($returnSort !== '' && isset(order_sort_options()[$returnSort])) {
         $returnQuery['sort'] = $returnSort;
+    }
+    if (trim((string) ($post['return_catatan'] ?? '')) === '1') {
+        $returnQuery['catatan'] = '1';
     }
 
     $returnPage = filter_var($post['return_page'] ?? null, FILTER_VALIDATE_INT);
