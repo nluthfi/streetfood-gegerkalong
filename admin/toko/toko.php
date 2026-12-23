@@ -8,6 +8,8 @@ require_once __DIR__ . '/_filters.php';
 $activeTokoFilters = toko_return_params($_GET);
 $halalFilter = (string) ($activeTokoFilters['halal'] ?? '');
 $statusFilter = (string) ($activeTokoFilters['status'] ?? '');
+$mitraFilter = (string) ($activeTokoFilters['mitra'] ?? '');
+$bayarFilter = (string) ($activeTokoFilters['bayar'] ?? '');
 $tokoSortOptions = toko_sort_options();
 $sortFilter = (string) ($activeTokoFilters['sort'] ?? '');
 $keyword = (string) ($activeTokoFilters['q'] ?? '');
@@ -29,6 +31,20 @@ if ($statusFilter === 'aktif') {
     $where[] = 't.is_paused = 1';
 } elseif ($statusFilter === 'setup') {
     $where[] = toko_setup_incomplete_sql();
+}
+if ($mitraFilter === 'none') {
+    $where[] = 'NOT EXISTS (SELECT 1 FROM toko_mitra tm WHERE tm.id_toko = t.id_toko)';
+} elseif ($mitraFilter !== '') {
+    $where[] = 'EXISTS (SELECT 1 FROM toko_mitra tm WHERE tm.id_toko = t.id_toko AND tm.id_mitra = ?)';
+    $params[] = (int) $mitraFilter;
+    $types .= 'i';
+}
+if ($bayarFilter === 'none') {
+    $where[] = 'NOT EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko)';
+} elseif ($bayarFilter !== '') {
+    $where[] = 'EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko AND mt.id_metode = ?)';
+    $params[] = (int) $bayarFilter;
+    $types .= 'i';
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
@@ -229,6 +245,9 @@ $mitraByToko = $storeMeta['mitraByToko'];
 $metodeByToko = $storeMeta['metodeByToko'];
 $ownerByToko = $storeMeta['ownerByToko'];
 
+$allMitra = $koneksi->query('SELECT id_mitra, nama_mitra FROM mitra ORDER BY nama_mitra ASC')->fetch_all(MYSQLI_ASSOC);
+$allBayar = $koneksi->query('SELECT id_metode, metode_pembayaran FROM bayar ORDER BY metode_pembayaran ASC')->fetch_all(MYSQLI_ASSOC);
+
 $exportTokoArgs = $activeTokoFilters;
 unset($exportTokoArgs['page']);
 $exportTokoHref = 'toko.php?' . http_build_query(array_merge($exportTokoArgs, ['export' => 'csv']));
@@ -310,6 +329,28 @@ include '../../app/views/layout/sidebar.php';
                 <option value="tutup"<?= $statusFilter === 'tutup' ? ' selected' : '' ?>>Tutup Sementara (<?= number_format($pausedAllToko) ?>)</option>
                 <option value="setup"<?= $statusFilter === 'setup' ? ' selected' : '' ?>>Perlu Setup (<?= number_format($setupAllToko) ?>)</option>
             </select>
+            <select name="mitra" class="form-select" style="max-width: 185px;" aria-label="Filter berdasarkan mitra">
+                <option value="">Semua Mitra</option>
+                <option value="none"<?= $mitraFilter === 'none' ? ' selected' : '' ?>>Tanpa Mitra</option>
+                <?php foreach ($allMitra as $mOpt):
+                    $midOpt = (string) (int) $mOpt['id_mitra'];
+                ?>
+                <option value="<?= e($midOpt) ?>"<?= $mitraFilter === $midOpt ? ' selected' : '' ?>>
+                    <?= e($mOpt['nama_mitra']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
+            <select name="bayar" class="form-select" style="max-width: 205px;" aria-label="Filter berdasarkan metode pembayaran">
+                <option value="">Semua Pembayaran</option>
+                <option value="none"<?= $bayarFilter === 'none' ? ' selected' : '' ?>>Belum Ada Bayar</option>
+                <?php foreach ($allBayar as $bOpt):
+                    $bidOpt = (string) (int) $bOpt['id_metode'];
+                ?>
+                <option value="<?= e($bidOpt) ?>"<?= $bayarFilter === $bidOpt ? ' selected' : '' ?>>
+                    <?= e($bOpt['metode_pembayaran']) ?>
+                </option>
+                <?php endforeach; ?>
+            </select>
             <select name="sort" class="form-select" style="max-width: 215px;" aria-label="Urutkan toko">
                 <?php foreach ($tokoSortOptions as $sortKey => $sortMeta): ?>
                 <option value="<?= e($sortKey) ?>"<?= $sortFilter === $sortKey ? ' selected' : '' ?>>
@@ -319,7 +360,7 @@ include '../../app/views/layout/sidebar.php';
             </select>
             <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            <?php if ($halalFilter !== '' || $statusFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
+            <?php if ($halalFilter !== '' || $statusFilter !== '' || $mitraFilter !== '' || $bayarFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="toko.php" class="btn btn-outline-secondary">Reset</a>
             <?php endif; ?>
         </form>

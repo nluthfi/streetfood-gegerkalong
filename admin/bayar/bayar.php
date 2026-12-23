@@ -88,7 +88,13 @@ $errorMessages = [
                                 <?php render_logo_thumbnail($row['logo'] ?? '', 'Logo ' . $row['metode_pembayaran'], 'fa-money-bill-wave'); ?>
                             </td>
                             <td><?= e($row['metode_pembayaran']) ?></td>
-                            <td><span class="usage-pill"><?= number_format($jumlahToko) ?> toko</span></td>
+                            <td>
+                                <?php if ($jumlahToko > 0): ?>
+                                <a href="<?= e(app_url('admin/toko/toko.php?' . http_build_query(['bayar' => $idMetode]))) ?>" class="usage-pill" title="Lihat toko yang menerima metode ini"><?= number_format($jumlahToko) ?> toko</a>
+                                <?php else: ?>
+                                <span class="usage-pill">0 toko</span>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <?php if ($payOrders > 0): ?>
                                 <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['bayar' => $idMetode]))) ?>" class="review-store-link">

@@ -86,7 +86,13 @@ $errorMessages = [
                                 <?php render_logo_thumbnail($row['logo'] ?? '', 'Logo ' . $row['nama_mitra'], 'fa-building-columns'); ?>
                             </td>
                             <td><?= e($row['nama_mitra']) ?></td>
-                            <td><span class="usage-pill"><?= number_format($jumlahToko) ?> toko</span></td>
+                            <td>
+                                <?php if ($jumlahToko > 0): ?>
+                                <a href="<?= e(app_url('admin/toko/toko.php?' . http_build_query(['mitra' => $idMitra]))) ?>" class="usage-pill" title="Lihat toko yang bermitra ini"><?= number_format($jumlahToko) ?> toko</a>
+                                <?php else: ?>
+                                <span class="usage-pill">0 toko</span>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <?php if ($totalDeliv > 0): ?>
                                 <a href="<?= e(app_url('admin/pesanan/pesanan.php?' . http_build_query(['mitra' => $idMitra]))) ?>" class="review-store-link">

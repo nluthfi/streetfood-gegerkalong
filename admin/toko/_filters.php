@@ -38,6 +38,8 @@ function toko_return_params(array $source, string $prefix = ''): array
     $query = [];
     $halal = trim((string) ($source[$prefix . 'halal'] ?? ''));
     $status = trim((string) ($source[$prefix . 'status'] ?? ''));
+    $rawMitra = trim((string) ($source[$prefix . 'mitra'] ?? ''));
+    $rawBayar = trim((string) ($source[$prefix . 'bayar'] ?? ''));
     $sort = trim((string) ($source[$prefix . 'sort'] ?? ''));
     $q = mb_substr(trim((string) ($source[$prefix . 'q'] ?? '')), 0, 100);
     $page = filter_var($source[$prefix . 'page'] ?? null, FILTER_VALIDATE_INT);
@@ -47,6 +49,16 @@ function toko_return_params(array $source, string $prefix = ''): array
     }
     if (in_array($status, ['aktif', 'tutup', 'setup'], true)) {
         $query['status'] = $status;
+    }
+    if ($rawMitra === 'none') {
+        $query['mitra'] = 'none';
+    } elseif ($rawMitra !== '' && ctype_digit($rawMitra) && (int) $rawMitra > 0) {
+        $query['mitra'] = (string) (int) $rawMitra;
+    }
+    if ($rawBayar === 'none') {
+        $query['bayar'] = 'none';
+    } elseif ($rawBayar !== '' && ctype_digit($rawBayar) && (int) $rawBayar > 0) {
+        $query['bayar'] = (string) (int) $rawBayar;
     }
     $sortOptions = toko_sort_options();
     if ($sort !== '' && isset($sortOptions[$sort])) {
@@ -67,7 +79,7 @@ function toko_return_params(array $source, string $prefix = ''): array
  */
 function render_toko_return_fields(array $filters): void
 {
-    foreach (['halal', 'status', 'sort', 'q', 'page'] as $key) {
+    foreach (['halal', 'status', 'mitra', 'bayar', 'sort', 'q', 'page'] as $key) {
         $val = (string) ($filters[$key] ?? '');
         if ($val !== '') {
             echo '<input type="hidden" name="return_' . $key . '" value="' . e($val) . '">' . "\n";
