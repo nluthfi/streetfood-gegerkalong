@@ -44,12 +44,13 @@ if ($storeScopeId !== null) {
             1 AS total_toko,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ?) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE id_toko = ? AND is_available = 0) AS menu_habis,
+            (SELECT COUNT(*) FROM menu WHERE id_toko = ? AND TRIM(COALESCE(foto_menu, '')) = '') AS no_photo_menu,
             (SELECT COUNT(*) FROM metode_toko WHERE id_toko = ?) AS total_metode,
             0 AS total_pembayaran,
             (SELECT COUNT(*) FROM review WHERE id_toko = ?) AS total_ulasan,
             (SELECT COUNT(*) FROM review WHERE id_toko = ? AND rating <= 3) AS low_reviews
     ");
-    $statsStmt->bind_param('iiiii', $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId);
+    $statsStmt->bind_param('iiiiii', $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId, $storeScopeId);
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
 } else {
@@ -62,6 +63,7 @@ if ($storeScopeId !== null) {
             (SELECT COUNT(*) FROM toko t WHERE {$setupIncompleteSql}) AS setup_toko,
             (SELECT COUNT(*) FROM menu) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE is_available = 0) AS menu_habis,
+            (SELECT COUNT(*) FROM menu WHERE TRIM(COALESCE(foto_menu, '')) = '') AS no_photo_menu,
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
             (SELECT COUNT(*) FROM review) AS total_ulasan,
             (SELECT COUNT(*) FROM review WHERE rating <= 3) AS low_reviews
@@ -214,6 +216,7 @@ foreach ($peakHours as $ph) {
 }
 $totalMenuCount = (int) ($stats['total_menu'] ?? 0);
 $menuHabisCount = (int) ($stats['menu_habis'] ?? 0);
+$noPhotoMenuCount = (int) ($stats['no_photo_menu'] ?? 0);
 $totalMetodeCount = (int) ($stats['total_metode'] ?? 0);
 $lowReviewsCount = (int) ($stats['low_reviews'] ?? 0);
 
@@ -689,6 +692,12 @@ include '../app/views/layout/sidebar.php';
                 <a href="<?= app_url('admin/menu/menu.php?status=habis') ?>" class="usage-pill usage-pill-warn text-decoration-none">
                     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                     <span><?= number_format($menuHabisCount) ?> menu habis</span>
+                </a>
+                <?php endif; ?>
+                <?php if ($noPhotoMenuCount > 0): ?>
+                <a href="<?= app_url('admin/menu/menu.php?foto=kosong') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-regular fa-image" aria-hidden="true"></i>
+                    <span><?= number_format($noPhotoMenuCount) ?> belum ada foto</span>
                 </a>
                 <?php endif; ?>
                 <a href="<?= app_url('admin/pesanan/export_csv.php?mode=items') ?>" class="btn btn-outline-success">
