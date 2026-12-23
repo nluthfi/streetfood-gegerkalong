@@ -607,14 +607,32 @@ check_true(
     'render_logo_edit_field passthrough wrapper has been removed'
 );
 
-$tokoSetupParams = toko_return_params(['status' => 'setup', 'halal' => 'tersertifikasi', 'q' => 'test']);
+$tokoSetupParams = toko_return_params([
+    'status' => 'setup',
+    'halal' => 'tersertifikasi',
+    'mitra' => 'none',
+    'bayar' => '5',
+    'q' => 'test',
+]);
+$tokoInvalidFilterParams = toko_return_params([
+    'mitra' => 'abc',
+    'bayar' => '0',
+]);
+ob_start();
+render_toko_return_fields($tokoSetupParams);
+$tokoReturnFieldsHtml = ob_get_clean();
 $tokoSetupSql = toko_setup_incomplete_sql();
 check_true(
     ($tokoSetupParams['status'] ?? '') === 'setup'
+        && ($tokoSetupParams['mitra'] ?? '') === 'none'
+        && ($tokoSetupParams['bayar'] ?? '') === '5'
+        && !isset($tokoInvalidFilterParams['mitra'], $tokoInvalidFilterParams['bayar'])
+        && str_contains($tokoReturnFieldsHtml, 'name="return_mitra" value="none"')
+        && str_contains($tokoReturnFieldsHtml, 'name="return_bayar" value="5"')
         && str_contains($tokoSetupSql, 'FROM menu')
         && str_contains($tokoSetupSql, 'FROM metode_toko')
         && str_contains($tokoSetupSql, 'FROM users'),
-    'toko_return_params preserves status=setup and toko_setup_incomplete_sql checks menus, payments, and active owners'
+    'toko_return_params and render_toko_return_fields validate and preserve status/mitra/bayar filters'
 );
 
 $notedFilters = build_order_filters(null, ['catatan' => '1']);

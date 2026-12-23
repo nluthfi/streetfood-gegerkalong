@@ -1012,8 +1012,10 @@ for (const rel of [
         .replace(/<\?=\s*\(int\)\s*\$order\['total'\]\s*\?>/, '35000')
         .replace(/<\?=\s*json_encode\(date\([\s\S]*?\?>/, '"01 Dec 2026, 17:00"');
 
+    const successSess = makeStorage();
     const successCtx = {
         localStorage: storage,
+        sessionStorage: successSess,
         setTimeout,
         window: {
             print: () => { printCalls += 1; },
@@ -1030,6 +1032,10 @@ for (const rel of [
     };
     vm.runInNewContext(successScript + '\n' + receiptJs, successCtx);
     assert.equal(storage.getItem('streetfood_cart_toko_2'), null);
+    assert.equal(successSess.getItem('streetfood_cart_cleared_42'), '1');
+    storage.setItem('streetfood_cart_toko_2', '{"99":{"qty":1}}');
+    vm.runInNewContext(successScript, successCtx);
+    assert.equal(storage.getItem('streetfood_cart_toko_2'), '{"99":{"qty":1}}');
     const saved = JSON.parse(storage.getItem('streetfood_recent_orders'));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].id, 42);
@@ -4652,6 +4658,8 @@ for (const rel of [
             assert.match(styleCssFull, /\.reviews-older-note a:focus-visible/);
             assert.match(styleCssFull, /\.courier-call-link[\s\S]*?color:\s*#111827\s*!important/);
             assert.match(styleCssFull, /\.track-cancel-reason[\s\S]*?color:\s*#991b1b\s*!important/);
+            assert.match(styleCssFull, /\.modal\.show \.admin-alert-error[\s\S]*?color:\s*#991b1b\s*!important/);
+            assert.match(styleCssFull, /body:not\(\.modal-open\) \.order-summary-item strong[\s\S]*?color:\s*#111827\s*!important/);
 
             // Verify store popularity sort (pesanan_desc) on public/index.php
             const popGridChildren = [];

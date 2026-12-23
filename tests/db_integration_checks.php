@@ -680,6 +680,41 @@ try {
         $menuTriStmt->get_result()->num_rows === 1,
         'menu missing-photo and rasa EXISTS predicates match tagged menu without photo'
     );
+
+    // 22. Verify toko mitra/bayar EXISTS/NOT EXISTS filter predicates and no_photo_menu dashboard count
+    $noMitraStmt = $db->prepare('SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND NOT EXISTS (SELECT 1 FROM toko_mitra tm WHERE tm.id_toko = t.id_toko)');
+    $noMitraStmt->bind_param('i', $setupStoreId);
+    $noMitraStmt->execute();
+    $noMitraCount = $noMitraStmt->get_result()->num_rows;
+    $noBayarStmt = $db->prepare('SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND NOT EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko)');
+    $noBayarStmt->bind_param('i', $setupStoreId);
+    $noBayarStmt->execute();
+    $noBayarCount = $noBayarStmt->get_result()->num_rows;
+    db_check_true(
+        $noMitraCount === 1 && $noBayarCount === 1,
+        'toko NOT EXISTS mitra/bayar predicates match store without delivery or payment links'
+    );
+
+    sync_relation_ids($db, 'toko_mitra', 'id_toko', 'id_mitra', $setupStoreId, [$mitraId], true);
+    sync_relation_ids($db, 'metode_toko', 'id_toko', 'id_metode', $setupStoreId, [$metodeId], true);
+    $hasMitraStmt = $db->prepare('SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND EXISTS (SELECT 1 FROM toko_mitra tm WHERE tm.id_toko = t.id_toko AND tm.id_mitra = ?)');
+    $hasMitraStmt->bind_param('ii', $setupStoreId, $mitraId);
+    $hasMitraStmt->execute();
+    $hasMitraCount = $hasMitraStmt->get_result()->num_rows;
+    $hasBayarStmt = $db->prepare('SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko AND mt.id_metode = ?)');
+    $hasBayarStmt->bind_param('ii', $setupStoreId, $metodeId);
+    $hasBayarStmt->execute();
+    $hasBayarCount = $hasBayarStmt->get_result()->num_rows;
+    $noPhotoDashStmt = $db->prepare("SELECT COUNT(*) AS cnt FROM menu WHERE id_toko = ? AND TRIM(COALESCE(foto_menu, '')) = ''");
+    $noPhotoDashStmt->bind_param('i', $setupStoreId);
+    $noPhotoDashStmt->execute();
+    $noPhotoDashCount = (int) $noPhotoDashStmt->get_result()->fetch_assoc()['cnt'];
+    db_check_true(
+        $hasMitraCount === 1
+            && $hasBayarCount === 1
+            && $noPhotoDashCount === 1,
+        'toko EXISTS mitra/bayar predicates and dashboard no_photo_menu count match linked store and photo-less menu'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

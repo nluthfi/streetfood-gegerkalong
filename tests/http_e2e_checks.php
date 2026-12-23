@@ -2233,11 +2233,14 @@ try {
     clear_rate_limit('login_attempts');
 
     $indexBadgeRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
+    $storeHeroOrderRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $customerJar);
     e2e_true(
         $indexBadgeRes['status'] === 200
             && (!$mitraRow || str_contains($indexBadgeRes['body'], 'mitra-badge'))
-            && (!$metodeRow || (str_contains($indexBadgeRes['body'], 'card-bayar-row') && str_contains($indexBadgeRes['body'], 'bayar-badge'))),
-        'public/index.php renders mitra and payment badges via shared helper'
+            && (!$metodeRow || (str_contains($indexBadgeRes['body'], 'card-bayar-row') && str_contains($indexBadgeRes['body'], 'bayar-badge')))
+            && $storeHeroOrderRes['status'] === 200
+            && str_contains($storeHeroOrderRes['body'], 'dipesan'),
+        'public/index.php renders mitra/payment badges and page_menu.php hero renders store order count'
     );
 
     $adminDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
@@ -2439,11 +2442,25 @@ try {
         'admin/toko/toko.php flags stores missing menus/payment and shows modal status, hours, and quick links'
     );
     $setupTokoList = http_request($baseUrl . '/admin/toko/toko.php?status=setup&q=' . urlencode($emptyStoreName), null, $adminJar);
+    $tokoNoBayarList = http_request($baseUrl . '/admin/toko/toko.php?bayar=none&q=' . urlencode($emptyStoreName), null, $adminJar);
+    $tokoNoMitraList = http_request($baseUrl . '/admin/toko/toko.php?mitra=none&q=' . urlencode($emptyStoreName), null, $adminJar);
+    $bayarMasterRes = http_request($baseUrl . '/admin/bayar/bayar.php', null, $adminJar);
+    $mitraMasterRes = http_request($baseUrl . '/admin/mitra/mitra.php', null, $adminJar);
     e2e_true(
         $setupTokoList['status'] === 200
             && str_contains($setupTokoList['body'], 'Perlu Setup')
-            && str_contains($setupTokoList['body'], $emptyStoreName),
-        'admin/toko/toko.php?status=setup filters stores needing setup'
+            && str_contains($setupTokoList['body'], $emptyStoreName)
+            && str_contains($setupTokoList['body'], 'name="mitra"')
+            && str_contains($setupTokoList['body'], 'name="bayar"')
+            && $tokoNoBayarList['status'] === 200
+            && str_contains($tokoNoBayarList['body'], $emptyStoreName)
+            && $tokoNoMitraList['status'] === 200
+            && str_contains($tokoNoMitraList['body'], $emptyStoreName)
+            && $bayarMasterRes['status'] === 200
+            && str_contains($bayarMasterRes['body'], 'admin/toko/toko.php?bayar=')
+            && $mitraMasterRes['status'] === 200
+            && str_contains($mitraMasterRes['body'], 'admin/toko/toko.php?mitra='),
+        'admin/toko/toko.php filters setup/mitra/bayar and bayar.php/mitra.php link store counts to toko.php'
     );
 
     $menuTriageRes = http_request($baseUrl . '/admin/menu/menu.php?foto=kosong&toko=' . $storeId, null, $adminJar);
@@ -2474,7 +2491,7 @@ try {
         'admin/menu/edit_menu.php includes availability badge, sold count, quick links, Duplikat, and Lihat Etalase shortcuts'
     );
 
-    // dashboard.php Menu Terlaris includes Rekap Menu CSV link and checkout.php shows Dashboard link when signed in
+    // dashboard.php Menu Terlaris includes Rekap Menu CSV link, and checkout.php shows Dashboard link when signed in
     $dashMenuCsvRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
     $signedInCheckoutRes = http_request(
         $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
@@ -2534,6 +2551,34 @@ try {
             && !str_contains($activeEditTokoRes['body'], 'Belum ada menu'),
         'admin/toko/edit_toko.php displays menu counts, readiness warnings, missing payment warning, and Google Maps link'
     );
+
+    $noPhotoTestMenuId = 0;
+    try {
+        $insNoPhotoMenu = $db->prepare(
+            "INSERT INTO menu (id_toko, id_kategori, nama_menu, foto_menu, deskripsi, harga, is_available) VALUES (?, ?, 'Menu Uji Tanpa Foto', '', 'Tes pill tanpa foto dashboard', 9000, 1)"
+        );
+        $insNoPhotoMenu->bind_param('ii', $emptyStoreId, $katId);
+        $insNoPhotoMenu->execute();
+        $noPhotoTestMenuId = (int) $db->insert_id;
+
+        $adminNoPhotoDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+        $ownerNoPhotoDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $emptyOwnerJar);
+        e2e_true(
+            $adminNoPhotoDashRes['status'] === 200
+                && str_contains($adminNoPhotoDashRes['body'], 'admin/menu/menu.php?foto=kosong')
+                && str_contains($adminNoPhotoDashRes['body'], 'belum ada foto')
+                && $ownerNoPhotoDashRes['status'] === 200
+                && str_contains($ownerNoPhotoDashRes['body'], 'admin/menu/menu.php?foto=kosong')
+                && str_contains($ownerNoPhotoDashRes['body'], 'belum ada foto'),
+            'admin/dashboard.php surfaces belum-ada-foto triage pill for super-admin and store owner'
+        );
+    } finally {
+        if ($noPhotoTestMenuId > 0) {
+            $delNoPhotoMenu = $db->prepare('DELETE FROM menu WHERE id_menu = ?');
+            $delNoPhotoMenu->bind_param('i', $noPhotoTestMenuId);
+            $delNoPhotoMenu->execute();
+        }
+    }
 
     $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
     for ($rl = 0; $rl < 10; $rl++) {
