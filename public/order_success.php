@@ -238,11 +238,22 @@ $storeWaUrl = $storeWaCta['url'];
 </main>
 <script>
 try {
-    localStorage.removeItem('streetfood_cart_toko_<?= (int)$toko ?>');
+    const orderId = <?= (int) $order['id_pesanan'] ?>;
+    const clearedKey = 'streetfood_cart_cleared_' + orderId;
+    let alreadyCleared = false;
+    try {
+        alreadyCleared = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(clearedKey) === '1';
+    } catch (_) {}
+    if (!alreadyCleared) {
+        localStorage.removeItem('streetfood_cart_toko_<?= (int)$toko ?>');
+        try {
+            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(clearedKey, '1');
+        } catch (_) {}
+    }
     const RECENT_KEY = 'streetfood_recent_orders';
     const current = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
     const entry = {
-        id: <?= (int) $order['id_pesanan'] ?>,
+        id: orderId,
         toko: <?= json_encode((string) $order['nama_toko'], JSON_UNESCAPED_UNICODE) ?>,
         total: <?= (int) $order['total'] ?>,
         created_at: <?= json_encode(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan'])), JSON_UNESCAPED_UNICODE) ?>
