@@ -22,6 +22,7 @@ $harga_map = [];
 $rasa_map = [];
 $kategori_map = [];
 $review_count_map = [];
+$order_count_map = [];
 if ($all_toko_ids) {
     $ids_str = implode(',', array_map('intval', $all_toko_ids));
     $r_mitra = $koneksi->query(
@@ -99,6 +100,17 @@ if ($all_toko_ids) {
     );
     while ($rrv = $r_rev->fetch_assoc()) {
         $review_count_map[(int) $rrv['id_toko']] = (int) $rrv['cnt'];
+    }
+
+    // ambil jumlah pesanan non-dibatalkan per toko
+    $r_ord = $koneksi->query(
+        "SELECT id_toko, COUNT(*) AS cnt
+         FROM pesanan
+         WHERE id_toko IN ($ids_str) AND status <> 'dibatalkan'
+         GROUP BY id_toko"
+    );
+    while ($ror = $r_ord->fetch_assoc()) {
+        $order_count_map[(int) $ror['id_toko']] = (int) $ror['cnt'];
     }
 }
 
@@ -227,6 +239,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                 <select class="sort-select" id="sortSelect" aria-label="Urutkan toko" onchange="applyFilters()">
                     <option value="">Urutkan</option>
                     <option value="buka_dulu">Buka Sekarang Dulu</option>
+                    <option value="pesanan_desc">Paling Ramai Dipesan</option>
                     <option value="rating_desc">Rating Tertinggi</option>
                     <option value="ulasan_desc">Ulasan Terbanyak</option>
                     <option value="rating_asc">Rating Terendah</option>
@@ -245,6 +258,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                 $hoursLabel = format_operating_hours($row['jam_buka'] ?? null, $row['jam_tutup'] ?? null);
                 $rating = $row['rating'] ? number_format($row['rating'], 1) : null;
                 $reviewCount = (int) ($review_count_map[(int) $row['id_toko']] ?? 0);
+                $orderCount = (int) ($order_count_map[(int) $row['id_toko']] ?? 0);
                 $min_harga = isset($harga_map[$row['id_toko']]) ? $harga_map[$row['id_toko']] : 0;
                 $menuAvail = $menu_avail_map[$row['id_toko']] ?? ['avail' => 0, 'total' => 0];
             ?>
@@ -259,7 +273,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                 data-paused="<?= (int) ($row['is_paused'] ?? 0) ?>"
                 data-has-avail="<?= $menuAvail['avail'] > 0 ? '1' : '0' ?>"
                 data-has-notice="<?= trim((string) ($row['catatan_toko'] ?? '')) !== '' ? '1' : '0' ?>"
-                data-rating="<?= (float)$row['rating'] ?>" data-review-count="<?= $reviewCount ?>" data-min-harga="<?= (int) $min_harga ?>"
+                data-rating="<?= (float)$row['rating'] ?>" data-review-count="<?= $reviewCount ?>" data-orders="<?= $orderCount ?>" data-min-harga="<?= (int) $min_harga ?>"
                 data-kategori-ids="<?= e(implode(',', $kategori_map[$row['id_toko']] ?? [])) ?>"
                 data-mitra-ids="<?= e(implode(',', array_column($mitras,'id_mitra'))) ?>"
                 data-bayar-ids="<?= e(implode(',', array_column($bayar_map[$row['id_toko']] ?? [], 'id_metode'))) ?>"
@@ -304,8 +318,15 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                     <?php if ($hoursLabel !== ''): ?>
                     <div class="card-hours"><i class="fas fa-clock"></i><span><?= e($hoursLabel) ?></span></div>
                     <?php endif; ?>
-                    <?php if ((int) $min_harga > 0): ?>
-                    <div class="card-price"><i class="fas fa-tag" aria-hidden="true"></i><span>Mulai Rp <?= number_format((int) $min_harga, 0, ',', '.') ?></span></div>
+                    <?php if ((int) $min_harga > 0 || $orderCount > 0): ?>
+                    <div class="card-price">
+                        <?php if ((int) $min_harga > 0): ?>
+                        <span><i class="fas fa-tag" aria-hidden="true"></i> Mulai Rp <?= number_format((int) $min_harga, 0, ',', '.') ?></span>
+                        <?php endif; ?>
+                        <?php if ($orderCount > 0): ?>
+                        <span><?= (int) $min_harga > 0 ? '· ' : '' ?><i class="fas fa-bag-shopping" aria-hidden="true"></i> <?= number_format($orderCount) ?>× dipesan</span>
+                        <?php endif; ?>
+                    </div>
                     <?php endif; ?>
                     <?php $storeNotice = trim((string) ($row['catatan_toko'] ?? '')); ?>
                     <?php if ($storeNotice !== ''): ?>
@@ -936,6 +957,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         const grid = document.getElementById('storesGrid');
         const numRating = el => parseFloat(el.dataset.rating) || 0;
         const numReviews = el => parseInt(el.dataset.reviewCount, 10) || 0;
+        const numOrders = el => parseInt(el.dataset.orders, 10) || 0;
         const numOrder = el => parseInt(el.dataset.order, 10) || 0;
         visible.sort((a, b) => {
             if (state.sort === 'buka_dulu') {
@@ -946,6 +968,9 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                 const ab = b.dataset.hasAvail === '0' ? 0 : 1;
                 if (ab !== aa) return ab - aa;
                 return (numRating(b) - numRating(a)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
+            }
+            if (state.sort === 'pesanan_desc') {
+                return (numOrders(b) - numOrders(a)) || (numRating(b) - numRating(a)) || (numReviews(b) - numReviews(a)) || (numOrder(a) - numOrder(b));
             }
             if (state.sort === 'ulasan_desc') {
                 return (numReviews(b) - numReviews(a)) || (numRating(b) - numRating(a)) || (numOrder(a) - numOrder(b));
