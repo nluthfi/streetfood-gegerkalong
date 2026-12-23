@@ -184,6 +184,11 @@ if ($r) {
     }
 }
 
+$storeOrderStmt = $koneksi->prepare("SELECT COUNT(*) AS cnt FROM pesanan WHERE id_toko = ? AND status <> 'dibatalkan'");
+$storeOrderStmt->bind_param('i', $id_toko);
+$storeOrderStmt->execute();
+$storeOrderCount = (int) ($storeOrderStmt->get_result()->fetch_assoc()['cnt'] ?? 0);
+
 $reviewSuccess = ($_GET['review'] ?? '') === 'success';
 $reviewErrorMessages = [
     'rate' => 'Terlalu banyak ulasan dalam waktu singkat. Silakan tunggu beberapa menit.',
@@ -300,6 +305,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
                 <div class="hero-meta">
                     <?php if ($toko['rating']): ?>
                     <a href="#reviewsSection" class="meta-item rating-item" style="text-decoration:none" title="Lihat ulasan pelanggan"><i class="fas fa-star" aria-hidden="true"></i> <?= e($rating_text) ?><?= $totalReviews > 0 ? ' (' . number_format($totalReviews) . ' ulasan)' : '' ?></a>
+                    <?php endif; ?>
+                    <?php if ($storeOrderCount > 0): ?>
+                    <div class="meta-item"><i class="fas fa-bag-shopping" style="color:var(--accent)" aria-hidden="true"></i> <?= number_format($storeOrderCount) ?>× dipesan</div>
                     <?php endif; ?>
                     <?php if ($toko['lokasi']):
                         $storeMapsUrl = google_maps_search_url($toko['lokasi']);
