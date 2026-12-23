@@ -347,6 +347,17 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
                         <?php endforeach; ?>
                     </div>
                     <?php endif; ?>
+                    <?php $bayars = $bayar_map[$row['id_toko']] ?? []; ?>
+                    <?php if ($bayars): ?>
+                    <div class="mitra-row card-bayar-row">
+                        <?php foreach ($bayars as $b): ?>
+                        <span class="bayar-badge">
+                            <?= public_badge_icon_html($b['logo'] ?? null, 'fa-wallet') ?>
+                            <?= e($b['metode_pembayaran']) ?>
+                        </span>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
                     <div class="store-cart-pill" data-cart-store="<?= (int) $row['id_toko'] ?>" hidden></div>
                 </div>
                 </a>
