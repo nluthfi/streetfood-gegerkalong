@@ -9,6 +9,7 @@
 (() => {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     const nonBlankSel = 'input[type="text"][required], input[type="search"][required], input:not([type])[required], textarea[required]';
+    const telSel = 'input[type="tel"][required]';
     const syncNonBlankField = (field) => {
         if (!field || !field.required || field.disabled || field.hidden || typeof field.setCustomValidity !== 'function') {
             return true;
@@ -18,8 +19,21 @@
         field.setCustomValidity(invalid ? 'Isian tidak boleh hanya spasi.' : '');
         return !invalid;
     };
+    const syncTelField = (field) => {
+        if (!field || !field.required || field.disabled || field.hidden || typeof field.setCustomValidity !== 'function') {
+            return true;
+        }
+        const raw = field.value || '';
+        const digits = raw.replace(/\D/g, '');
+        const invalid = raw !== '' && digits.length < 6;
+        field.setCustomValidity(invalid ? 'Nomor telepon minimal 6 digit angka.' : '');
+        return !invalid;
+    };
     document.querySelectorAll(nonBlankSel).forEach((field) => {
         field.addEventListener('input', () => syncNonBlankField(field));
+    });
+    document.querySelectorAll(telSel).forEach((field) => {
+        field.addEventListener('input', () => syncTelField(field));
     });
 
     const actionSel = [
@@ -40,8 +54,9 @@
         form.addEventListener('submit', (e) => {
             if (e && e.defaultPrevented) return;
             if (typeof form.querySelectorAll === 'function') {
-                const fields = [...form.querySelectorAll(nonBlankSel)];
-                if (fields.some((field) => !syncNonBlankField(field))) {
+                const textBad = [...form.querySelectorAll(nonBlankSel)].some((field) => !syncNonBlankField(field));
+                const telBad = [...form.querySelectorAll(telSel)].some((field) => !syncTelField(field));
+                if (textBad || telBad) {
                     e.preventDefault();
                     if (typeof form.reportValidity === 'function') form.reportValidity();
                     return;

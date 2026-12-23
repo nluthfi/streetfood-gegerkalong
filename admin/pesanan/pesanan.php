@@ -910,7 +910,12 @@ include '../../app/views/layout/sidebar.php';
             }
         };
         if (form) statusSyncByForm.set(form, syncFormFields);
-        select.addEventListener('change', syncFormFields);
+        select.addEventListener('change', () => {
+            syncFormFields();
+            if (select.value === 'dibatalkan' && reasonInput && typeof reasonInput.focus === 'function') {
+                reasonInput.focus();
+            }
+        });
         if (mitraSelect) mitraSelect.addEventListener('change', syncFormFields);
         if (form && typeof form.addEventListener === 'function') {
             form.addEventListener('submit', (e) => {
