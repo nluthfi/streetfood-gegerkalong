@@ -4068,6 +4068,7 @@ a.meta-item.rating-item:hover {
 .review-form input:focus-visible,
 .review-form textarea:focus-visible,
 .btn-more-reviews:focus-visible,
+.reviews-older-note a:focus-visible,
 .btn-reset-sm:focus-visible,
 .btn-reset-inline:focus-visible,
 .checkbox-item input:focus-visible,

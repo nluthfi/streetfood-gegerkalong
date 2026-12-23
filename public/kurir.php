@@ -5,7 +5,7 @@ require_once '../app/config/database.php';
 require_once '../app/views/layout/public_error.php';
 
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
-$token = trim((string) ($isPost ? ($_POST['token'] ?? '') : ($_GET['token'] ?? '')));
+$token = strtolower(trim((string) ($isPost ? ($_POST['token'] ?? '') : ($_GET['token'] ?? ''))));
 
 if ($isPost) {
     verify_csrf();
