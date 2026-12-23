@@ -3343,10 +3343,18 @@ body {
     body:not(.modal-open) .custom-table th,
     body:not(.modal-open) .custom-table td,
     body:not(.modal-open) .review-store-link,
-    .modal.show .review-store-link {
+    .modal.show .review-store-link,
+    .courier-call-link {
         color: #111827 !important;
         border-color: #d1d5db !important;
         background: transparent !important;
+        text-decoration: none !important;
+    }
+
+    .track-cancel-reason {
+        background: #fef2f2 !important;
+        color: #991b1b !important;
+        border-color: #ef4444 !important;
     }
 
     body:not(.modal-open) .order-items-preview,
