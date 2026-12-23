@@ -25,14 +25,6 @@ function render_logo_thumbnail(?string $filename, string $alt, string $fallbackI
 }
 
 /**
- * Renders an optional logo replacement field with current image preview and live FileReader preview.
- */
-function render_logo_edit_field(?string $filename, string $alt, string $fallbackIcon): void
-{
-    render_image_upload_field('logo', 'Ganti Logo (opsional)', 'Logo Saat Ini', $filename, 'logo', $alt, $fallbackIcon, false, true);
-}
-
-/**
  * Renders a file upload input with current/live image preview and fallback icon.
  */
 function render_image_upload_field(

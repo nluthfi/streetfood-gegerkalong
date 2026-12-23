@@ -49,7 +49,7 @@ require_once '../../app/views/layout/alerts.php';
                         required>
                 </div>
 
-                <?php render_logo_edit_field($bayar['logo'] ?? '', 'Logo ' . $bayar['metode_pembayaran'], 'fa-money-bill-wave'); ?>
+                <?php render_image_upload_field('logo', 'Ganti Logo (opsional)', 'Logo Saat Ini', $bayar['logo'] ?? '', 'logo', 'Logo ' . $bayar['metode_pembayaran'], 'fa-money-bill-wave', false, true); ?>
 
                 <div class="form-action">
                     <button type="submit" class="form-button primary">

@@ -49,7 +49,7 @@ require_once '../../app/views/layout/alerts.php';
                         required>
                 </div>
 
-                <?php render_logo_edit_field($mitra['logo'] ?? '', 'Logo ' . $mitra['nama_mitra'], 'fa-building-columns'); ?>
+                <?php render_image_upload_field('logo', 'Ganti Logo (opsional)', 'Logo Saat Ini', $mitra['logo'] ?? '', 'logo', 'Logo ' . $mitra['nama_mitra'], 'fa-building-columns', false, true); ?>
 
                 <div class="form-action">
                     <button type="submit" class="form-button primary">
