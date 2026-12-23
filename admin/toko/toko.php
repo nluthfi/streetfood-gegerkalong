@@ -433,7 +433,7 @@ include '../../app/views/layout/sidebar.php';
                                     ));
                                     if ($owners === []) {
                                         $ownerLabel = 'Buat akun';
-                                        $ownerPillClass = 'usage-pill';
+                                        $ownerPillClass = 'usage-pill usage-pill-warn';
                                         $ownerTitle = 'Buat akun pemilik toko ini';
                                     } elseif ($activeOwners !== []) {
                                         $ownerLabel = count($activeOwners) === 1

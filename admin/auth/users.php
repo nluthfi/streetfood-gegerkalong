@@ -132,7 +132,7 @@ include '../../app/views/layout/sidebar.php';
                         <input type="text" id="username" name="username" class="form-control"
                             minlength="3" maxlength="50" pattern="[A-Za-z0-9_.-]{3,50}"
                             title="3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung"
-                            placeholder="Contoh: pemilik_yamin" required>
+                            placeholder="Contoh: pemilik_yamin"<?= ($tokoFilter > 0 && !$users) ? ' autofocus' : '' ?> required>
                     </div>
 
                     <div class="mb-3">

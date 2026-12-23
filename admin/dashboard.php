@@ -6,6 +6,7 @@ require_admin();
 include '../app/views/layout/alerts.php';
 include '../app/config/database.php';
 require_once __DIR__ . '/pesanan/_filters.php';
+require_once __DIR__ . '/toko/_filters.php';
 
 $storeScopeId = current_user_store_id();
 $storeName = '';
@@ -52,11 +53,13 @@ if ($storeScopeId !== null) {
     $statsStmt->execute();
     $stats = $statsStmt->get_result()->fetch_assoc();
 } else {
+    $setupIncompleteSql = toko_setup_incomplete_sql();
     $stats = $koneksi->query("
         SELECT
             (SELECT COUNT(*) FROM mitra) AS total_mitra,
             (SELECT COUNT(*) FROM toko) AS total_toko,
             (SELECT COUNT(*) FROM toko WHERE is_paused = 1) AS paused_toko,
+            (SELECT COUNT(*) FROM toko t WHERE {$setupIncompleteSql}) AS setup_toko,
             (SELECT COUNT(*) FROM menu) AS total_menu,
             (SELECT COUNT(*) FROM menu WHERE is_available = 0) AS menu_habis,
             (SELECT COUNT(*) FROM bayar) AS total_pembayaran,
@@ -316,6 +319,13 @@ include '../app/views/layout/sidebar.php';
                     <input id="quickCatatanToko" type="text" name="catatan_toko" maxlength="255" class="form-control form-control-sm dashboard-notice-input" value="<?= e($storeNotice) ?>" placeholder="Info singkat toko (opsional: antrean/promo)..." aria-label="Info operasional toko">
                     <button type="submit" class="btn btn-sm btn-outline-warning">Simpan Jam &amp; Info</button>
                 </form>
+                <?php elseif ((int) ($stats['setup_toko'] ?? 0) > 0): ?>
+                <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
+                    <a href="<?= app_url('admin/toko/toko.php?status=setup') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-wrench" aria-hidden="true"></i>
+                        <span><?= number_format((int) $stats['setup_toko']) ?> toko perlu setup</span>
+                    </a>
+                </div>
                 <?php endif; ?>
             </div>
             <div class="dashboard-quick-actions">
@@ -446,14 +456,24 @@ include '../app/views/layout/sidebar.php';
 
         <?php if ($storeScopeId === null):
             $pausedTokoCount = (int) ($stats['paused_toko'] ?? 0);
+            $setupTokoCount = (int) ($stats['setup_toko'] ?? 0);
+            $tokoCardHref = $pausedTokoCount > 0
+                ? 'admin/toko/toko.php?status=tutup'
+                : ($setupTokoCount > 0 ? 'admin/toko/toko.php?status=setup' : 'admin/toko/toko.php');
+            $tokoCardParts = [];
+            if ($pausedTokoCount > 0) {
+                $tokoCardParts[] = number_format($pausedTokoCount) . ' tutup sementara';
+            }
+            if ($setupTokoCount > 0) {
+                $tokoCardParts[] = number_format($setupTokoCount) . ' perlu setup';
+            }
+            $tokoCardSub = $tokoCardParts ? implode(' · ', $tokoCardParts) : 'Semua toko aktif & siap';
         ?>
-        <a href="<?= app_url($pausedTokoCount > 0 ? 'admin/toko/toko.php?status=tutup' : 'admin/toko/toko.php') ?>" class="dashboard-card dashboard-card-link">
+        <a href="<?= app_url($tokoCardHref) ?>" class="dashboard-card dashboard-card-link">
             <div>
                 <h6>Total Toko</h6>
                 <h3><?= number_format((int) $stats['total_toko']) ?></h3>
-                <span class="dashboard-card-sub">
-                    <?= $pausedTokoCount > 0 ? number_format($pausedTokoCount) . ' tutup sementara · cek daftar' : 'Semua toko aktif' ?>
-                </span>
+                <span class="dashboard-card-sub"><?= e($tokoCardSub) ?></span>
             </div>
             <div class="card-icon">
                 <i class="fa-solid fa-store" aria-hidden="true"></i>
