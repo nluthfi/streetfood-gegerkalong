@@ -1457,8 +1457,11 @@ try {
         $courierToken = $tm[1];
 
         $courierGet = http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar);
+        $courierUpperGet = http_request($baseUrl . '/public/kurir.php?token=' . strtoupper($courierToken), null, $anonJar);
         e2e_true(
             $courierGet['status'] === 200
+                && $courierUpperGet['status'] === 200
+                && str_contains($courierUpperGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
                 && str_contains($courierGet['body'], 'Muat Ulang')
@@ -2232,8 +2235,9 @@ try {
     $indexBadgeRes = http_request($baseUrl . '/public/index.php', null, $customerJar);
     e2e_true(
         $indexBadgeRes['status'] === 200
-            && (!$mitraRow || str_contains($indexBadgeRes['body'], 'mitra-badge')),
-        'public/index.php renders mitra badges via shared helper'
+            && (!$mitraRow || str_contains($indexBadgeRes['body'], 'mitra-badge'))
+            && (!$metodeRow || (str_contains($indexBadgeRes['body'], 'card-bayar-row') && str_contains($indexBadgeRes['body'], 'bayar-badge'))),
+        'public/index.php renders mitra and payment badges via shared helper'
     );
 
     $adminDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
@@ -2405,6 +2409,20 @@ try {
     $insEmptyStore->execute();
     $emptyStoreId = (int) $db->insert_id;
 
+    $tokoNoOwnerWarn = http_request($baseUrl . '/admin/toko/toko.php?status=setup&q=' . urlencode($emptyStoreName), null, $adminJar);
+    $usersEmptyStoreFocus = http_request($baseUrl . '/admin/auth/users.php?toko=' . $emptyStoreId, null, $adminJar);
+    $dashSetupRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
+    e2e_true(
+        $tokoNoOwnerWarn['status'] === 200
+            && str_contains($tokoNoOwnerWarn['body'], 'class="usage-pill usage-pill-warn" title="Buat akun pemilik toko ini"')
+            && $usersEmptyStoreFocus['status'] === 200
+            && preg_match('/id="username"[^>]*autofocus/', $usersEmptyStoreFocus['body']) === 1
+            && $dashSetupRes['status'] === 200
+            && str_contains($dashSetupRes['body'], 'toko.php?status=setup')
+            && str_contains($dashSetupRes['body'], 'perlu setup'),
+        'dashboard and toko.php highlight setup-incomplete stores and users.php autofocuses missing owner creation'
+    );
+
     $emptyOwnerName = 'e2e_empty_' . $suffix;
     $insUser->bind_param('sssi', $emptyOwnerName, $hash, $roleToko, $emptyStoreId);
     $insUser->execute();
@@ -2426,6 +2444,22 @@ try {
             && str_contains($setupTokoList['body'], 'Perlu Setup')
             && str_contains($setupTokoList['body'], $emptyStoreName),
         'admin/toko/toko.php?status=setup filters stores needing setup'
+    );
+
+    $menuTriageRes = http_request($baseUrl . '/admin/menu/menu.php?foto=kosong&toko=' . $storeId, null, $adminJar);
+    $menuRasaRow = $db->query('SELECT id_rasa FROM rasa ORDER BY id_rasa ASC LIMIT 1')->fetch_assoc();
+    $menuRasaId = (int) ($menuRasaRow['id_rasa'] ?? 0);
+    $menuRasaRes = $menuRasaId > 0
+        ? http_request($baseUrl . '/admin/menu/menu.php?rasa=' . $menuRasaId, null, $adminJar)
+        : ['status' => 200, 'body' => 'name="rasa"'];
+    e2e_true(
+        $menuTriageRes['status'] === 200
+            && str_contains($menuTriageRes['body'], 'name="rasa"')
+            && str_contains($menuTriageRes['body'], 'Belum Ada Foto')
+            && str_contains($menuTriageRes['body'], 'name="foto" value="kosong"')
+            && $menuRasaRes['status'] === 200
+            && str_contains($menuRasaRes['body'], 'name="rasa"'),
+        'admin/menu/menu.php supports rasa and foto=kosong triage filters'
     );
 
     // edit_menu.php exposes status badge, sold count, quick nav pills, Duplikat, and Lihat Etalase shortcuts

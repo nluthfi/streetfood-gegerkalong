@@ -655,6 +655,31 @@ try {
         $setupCheckStmt->get_result()->num_rows === 1,
         'toko_setup_incomplete_sql matches a store missing menus, payment methods, or active owners'
     );
+
+    // 21. Verify menu rasa EXISTS and missing-photo SQL predicates
+    $db->query("INSERT INTO menu (id_toko, id_kategori, nama_menu, foto_menu, deskripsi, harga, is_available) VALUES ($setupStoreId, $katId, 'Menu Tanpa Foto', '', 'Uji filter foto dan rasa', 11000, 1)");
+    $noPhotoMenuId = (int) $db->insert_id;
+    $rasaRow = $db->query('SELECT id_rasa FROM rasa ORDER BY id_rasa ASC LIMIT 1')->fetch_assoc();
+    $testRasaId = (int) ($rasaRow['id_rasa'] ?? 0);
+    if ($testRasaId > 0) {
+        $insMenuRasa = $db->prepare('INSERT INTO menu_rasa (id_menu, id_rasa) VALUES (?, ?)');
+        $insMenuRasa->bind_param('ii', $noPhotoMenuId, $testRasaId);
+        $insMenuRasa->execute();
+    }
+    $menuTriStmt = $db->prepare(
+        "SELECT m.id_menu FROM menu m WHERE m.id_toko = ? AND TRIM(COALESCE(m.foto_menu, '')) = ''"
+        . ($testRasaId > 0 ? ' AND EXISTS (SELECT 1 FROM menu_rasa mr WHERE mr.id_menu = m.id_menu AND mr.id_rasa = ?)' : '')
+    );
+    if ($testRasaId > 0) {
+        $menuTriStmt->bind_param('ii', $setupStoreId, $testRasaId);
+    } else {
+        $menuTriStmt->bind_param('i', $setupStoreId);
+    }
+    $menuTriStmt->execute();
+    db_check_true(
+        $menuTriStmt->get_result()->num_rows === 1,
+        'menu missing-photo and rasa EXISTS predicates match tagged menu without photo'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

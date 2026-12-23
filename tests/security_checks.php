@@ -301,23 +301,35 @@ $_SESSION = [];
 $menuRet = menu_return_params([
     'toko' => '5',
     'kategori' => '2',
+    'rasa' => '4',
     'status' => 'habis',
+    'foto' => 'kosong',
     'sort' => 'terlaris',
     'q' => 'yamin',
     'page' => '3',
 ], null);
 check_true(
-    $menuRet === ['toko' => 5, 'kategori' => 2, 'status' => 'habis', 'sort' => 'terlaris', 'q' => 'yamin', 'page' => 3],
-    'menu_return_params preserves valid super-admin filters'
+    $menuRet === ['toko' => 5, 'kategori' => 2, 'rasa' => 4, 'status' => 'habis', 'foto' => 'kosong', 'sort' => 'terlaris', 'q' => 'yamin', 'page' => 3],
+    'menu_return_params preserves valid super-admin filters including rasa and foto=kosong'
 );
 $scopedRet = menu_return_params([
     'return_toko' => '5',
+    'return_rasa' => '0',
+    'return_foto' => 'other',
     'return_status' => 'tersedia',
     'return_page' => '1',
 ], 2, 'return_');
 check_true(
     $scopedRet === ['status' => 'tersedia'],
-    'menu_return_params drops toko for scoped owners and omits page 1'
+    'menu_return_params drops toko for scoped owners, rejects invalid rasa/foto, and omits page 1'
+);
+ob_start();
+render_menu_return_fields(['rasa' => 4, 'foto' => 'kosong']);
+$menuReturnFieldsHtml = ob_get_clean();
+check_true(
+    str_contains($menuReturnFieldsHtml, 'name="return_rasa" value="4"')
+        && str_contains($menuReturnFieldsHtml, 'name="return_foto" value="kosong"'),
+    'render_menu_return_fields outputs hidden inputs for rasa and foto filters'
 );
 
 ob_start();

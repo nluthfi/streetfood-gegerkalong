@@ -4643,10 +4643,13 @@ for (const rel of [
 
             assert.match(formCss, /\.admin-nav \.nav-link:focus-visible/);
             assert.match(formCss, /\.modal-content \.btn-close:focus-visible/);
+            assert.match(formCss, /\.order-status-badge:focus-visible/);
             assert.match(formCss, /\.hero-wa-link:focus-visible/);
             assert.match(formCss, /\.admin-cancel-reason-input:focus-visible/);
             assert.match(formCss, /\.dashboard-hours-form input:focus-visible/);
 
+            assert.match(styleCssFull, /\.mitra-row \.bayar-badge/);
+            assert.match(styleCssFull, /\.reviews-older-note a:focus-visible/);
             assert.match(styleCssFull, /\.courier-call-link[\s\S]*?color:\s*#111827\s*!important/);
             assert.match(styleCssFull, /\.track-cancel-reason[\s\S]*?color:\s*#991b1b\s*!important/);
 
