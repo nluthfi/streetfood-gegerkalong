@@ -799,6 +799,37 @@ try {
     $adminOrdersCheck = http_request($baseUrl . '/admin/pesanan/pesanan.php', null, $adminJar);
     e2e_true(
         $adminOrdersCheck['status'] === 200
+            && str_contains($adminOrdersCheck['body'], 'Ada Catatan ('),
+        'admin/pesanan/pesanan.php renders Ada Catatan quick filter pill'
+    );
+    $notedOrdersRes = http_request($baseUrl . '/admin/pesanan/pesanan.php?catatan=1', null, $ownerJar);
+    e2e_true(
+        $notedOrdersRes['status'] === 200
+            && str_contains($notedOrdersRes['body'], '#' . $createdOrderId),
+        'admin/pesanan/pesanan.php?catatan=1 filters orders with customer notes'
+    );
+
+    $publicHomeOrders = http_request($baseUrl . '/public/index.php', null, $customerJar);
+    e2e_true(
+        $publicHomeOrders['status'] === 200
+            && str_contains($publicHomeOrders['body'], 'value="pesanan_desc"')
+            && str_contains($publicHomeOrders['body'], '× dipesan'),
+        'public/index.php renders Paling Ramai sort and store order count indicator'
+    );
+
+    if ($metodeRow && $mitraRow) {
+        $editBayarPage = http_request($baseUrl . '/admin/bayar/edit_bayar.php?id=' . (int) $metodeRow['id_metode'], null, $adminJar);
+        $editMitraPage = http_request($baseUrl . '/admin/mitra/edit_mitra.php?id=' . (int) $mitraRow['id_mitra'], null, $adminJar);
+        e2e_true(
+            $editBayarPage['status'] === 200
+                && str_contains($editBayarPage['body'], 'Ganti Logo (opsional)')
+                && $editMitraPage['status'] === 200
+                && str_contains($editMitraPage['body'], 'Ganti Logo (opsional)'),
+            'edit_bayar.php and edit_mitra.php render image upload fields directly without wrapper'
+        );
+    }
+    e2e_true(
+        $adminOrdersCheck['status'] === 200
             && str_contains($adminOrdersCheck['body'], 'pesanan.php?toko=' . $storeId),
         'super-admin pesanan table links store name to store-filtered orders'
     );
@@ -2388,6 +2419,13 @@ try {
             && str_contains($tokoWarnRes['body'], 'Jam Operasional')
             && str_contains($tokoWarnRes['body'], 'Lihat Etalase'),
         'admin/toko/toko.php flags stores missing menus/payment and shows modal status, hours, and quick links'
+    );
+    $setupTokoList = http_request($baseUrl . '/admin/toko/toko.php?status=setup&q=' . urlencode($emptyStoreName), null, $adminJar);
+    e2e_true(
+        $setupTokoList['status'] === 200
+            && str_contains($setupTokoList['body'], 'Perlu Setup')
+            && str_contains($setupTokoList['body'], $emptyStoreName),
+        'admin/toko/toko.php?status=setup filters stores needing setup'
     );
 
     // edit_menu.php exposes status badge, sold count, quick nav pills, Duplikat, and Lihat Etalase shortcuts

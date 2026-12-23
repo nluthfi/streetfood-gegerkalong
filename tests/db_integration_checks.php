@@ -618,6 +618,43 @@ try {
         count($noteRows) === 1 && count($reasonRows) === 2,
         'build_order_filters searches customer notes and cancellation reasons accurately in SQL'
     );
+
+    // 19. Verify metrics-only fetch_customer_retention_summary($limit = 0) and catatan=1 SQL filter
+    $retMetricsOnly = fetch_customer_retention_summary($db, build_order_filters($retStoreId, ['q' => 'Retensi']), 0);
+    db_check_true(
+        (int) ($retMetricsOnly['unique_customers'] ?? 0) === 1
+            && (int) ($retMetricsOnly['repeat_customers'] ?? 0) === 1
+            && (int) ($retMetricsOnly['total_orders'] ?? 0) === 2
+            && ($retMetricsOnly['customers'] ?? null) === [],
+        'fetch_customer_retention_summary with limit=0 returns aggregate metrics without fetching customer rows'
+    );
+
+    $catatanOnlyFilter = build_order_filters($retStoreId, ['catatan' => '1', 'q' => 'Pemesan Catatan']);
+    $catatanStmt = $db->prepare("SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$catatanOnlyFilter['whereSql']}");
+    $catatanStmt->bind_param($catatanOnlyFilter['types'], ...$catatanOnlyFilter['params']);
+    $catatanStmt->execute();
+    $catatanRows = $catatanStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $noNoteFilter = build_order_filters($retStoreId, ['catatan' => '1', 'q' => 'Retensi']);
+    $noNoteStmt = $db->prepare("SELECT p.id_pesanan FROM pesanan p JOIN toko t ON t.id_toko = p.id_toko {$noNoteFilter['whereSql']}");
+    $noNoteStmt->bind_param($noNoteFilter['types'], ...$noNoteFilter['params']);
+    $noNoteStmt->execute();
+    $noNoteRows = $noNoteStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    db_check_true(
+        count($catatanRows) === 1 && count($noNoteRows) === 0,
+        'build_order_filters with catatan=1 returns only orders with non-blank customer notes'
+    );
+
+    // 20. Verify toko_setup_incomplete_sql matches store missing menus/payments/owners
+    require_once __DIR__ . '/../admin/toko/_filters.php';
+    $db->query("INSERT INTO toko (nama_toko, foto_outlet, lokasi, jam_buka, jam_tutup, status_halal, no_telepon) VALUES ('Toko Setup Check', '', 'Jl. Gegerkalong', '08:00:00', '20:00:00', 'tersertifikasi', '081234567890')");
+    $setupStoreId = (int) $db->insert_id;
+    $setupCheckStmt = $db->prepare('SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND ' . toko_setup_incomplete_sql());
+    $setupCheckStmt->bind_param('i', $setupStoreId);
+    $setupCheckStmt->execute();
+    db_check_true(
+        $setupCheckStmt->get_result()->num_rows === 1,
+        'toko_setup_incomplete_sql matches a store missing menus, payment methods, or active owners'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();

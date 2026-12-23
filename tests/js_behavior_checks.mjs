@@ -4644,6 +4644,96 @@ for (const rel of [
             assert.match(formCss, /\.admin-nav \.nav-link:focus-visible/);
             assert.match(formCss, /\.modal-content \.btn-close:focus-visible/);
             assert.match(formCss, /\.hero-wa-link:focus-visible/);
+            assert.match(formCss, /\.admin-cancel-reason-input:focus-visible/);
+            assert.match(formCss, /\.dashboard-hours-form input:focus-visible/);
+
+            assert.match(styleCssFull, /\.courier-call-link[\s\S]*?color:\s*#111827\s*!important/);
+            assert.match(styleCssFull, /\.track-cancel-reason[\s\S]*?color:\s*#991b1b\s*!important/);
+
+            // Verify store popularity sort (pesanan_desc) on public/index.php
+            const popGridChildren = [];
+            const popCardA = makeElement({ classes: ['store-card'], dataset: { id: '1', order: '0', orders: '2', rating: '4.9', reviewCount: '10', title: 'alpha', nama: 'alpha', jamBuka: '08:00', jamTutup: '22:00', paused: '0', hasAvail: '1', minHarga: '10000' } });
+            const popCardB = makeElement({ classes: ['store-card'], dataset: { id: '2', order: '1', orders: '15', rating: '4.5', reviewCount: '4', title: 'beta', nama: 'beta', jamBuka: '08:00', jamTutup: '22:00', paused: '0', hasAvail: '1', minHarga: '12000' } });
+            const popGrid = makeElement({ id: 'storesGrid' });
+            popGrid.appendChild = (c) => { popGridChildren.push(c); return c; };
+            const popSort = makeElement({ id: 'sortSelect', value: 'pesanan_desc', options: [{ value: '' }, { value: 'pesanan_desc' }] });
+            const popCtx = {
+                localStorage: makeStorage(),
+                setTimeout,
+                clearTimeout,
+                setInterval() {},
+                URLSearchParams,
+                Intl,
+                window: {
+                    location: { pathname: '/public/index.php', search: '?sort=pesanan_desc' },
+                    history: { replaceState() {} },
+                },
+                document: {
+                    hidden: false,
+                    getElementById: (id) => ({
+                        searchInput: makeElement({ id: 'searchInput' }),
+                        searchClear: makeElement({ id: 'searchClear' }),
+                        sortSelect: popSort,
+                        countVisible: makeElement({ id: 'countVisible' }),
+                        emptyState: makeElement({ id: 'emptyState' }),
+                        'chip-all': makeElement({ id: 'chip-all' }),
+                        storesGrid: popGrid,
+                    }[id] || null),
+                    querySelectorAll: (sel) => (sel === '.store-card' ? [popCardA, popCardB] : []),
+                },
+            };
+            vm.runInNewContext(extractScripts('public/index.php')[0], popCtx);
+            assert.equal(popGridChildren.map(c => c.dataset.id).join(','), '2,1');
+
+            // Verify footer tel digit guard and pesanan cancel-reason focus
+            const telForm = makeElement({ dataset: {} });
+            const badTelField = makeElement({ value: '12345' });
+            badTelField.required = true;
+            let telValidityMsg = '';
+            let telReported = false;
+            badTelField.setCustomValidity = (msg) => { telValidityMsg = msg; };
+            telForm.querySelectorAll = (sel) => (sel.includes('tel') ? [badTelField] : []);
+            telForm.reportValidity = () => { telReported = true; };
+            vm.runInNewContext(extractScripts('app/views/layout/footer.php')[0], {
+                window: { addEventListener() {} },
+                document: {
+                    querySelectorAll(sel) {
+                        if (sel.includes('type="tel"')) return [badTelField];
+                        if (sel.includes('proses_tambah.php')) return [telForm];
+                        return [];
+                    },
+                },
+            });
+            let telBlocked = false;
+            telForm.dispatchEvent('submit', { preventDefault() { telBlocked = true; } });
+            assert.equal(telBlocked, true);
+            assert.equal(telReported, true);
+            assert.match(telValidityMsg, /6 digit/);
+            badTelField.value = '08123456';
+            badTelField.dispatchEvent('input');
+            assert.equal(telValidityMsg, '');
+
+            const orderSelect = makeElement({ value: 'baru' });
+            const orderReasonInput = makeElement({ value: '' });
+            let reasonFocused = false;
+            orderReasonInput.focus = () => { reasonFocused = true; };
+            const orderRowForm = makeElement({});
+            orderRowForm.querySelector = (sel) => (sel === '[data-cancel-reason]' ? orderReasonInput : null);
+            orderSelect.closest = () => orderRowForm;
+            vm.runInNewContext(extractScripts('admin/pesanan/pesanan.php')[0], {
+                window: { location: { origin: 'http://localhost' } },
+                document: {
+                    hidden: false,
+                    addEventListener() {},
+                    getElementById: () => null,
+                    querySelectorAll: (sel) => (sel === '[data-status-select]' ? [orderSelect] : []),
+                },
+            });
+            orderSelect.value = 'dibatalkan';
+            orderSelect.dispatchEvent('change');
+            assert.equal(orderReasonInput.hidden, false);
+            assert.equal(orderReasonInput.disabled, false);
+            assert.equal(reasonFocused, true);
         }
     }
 }

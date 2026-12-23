@@ -588,4 +588,31 @@ check_true(
     'render_order_quick_status_button renders full/compact quick action buttons and skips terminal statuses'
 );
 
+require_once __DIR__ . '/../app/views/layout/media.php';
+require_once __DIR__ . '/../admin/toko/_filters.php';
+check_true(
+    !function_exists('render_logo_edit_field'),
+    'render_logo_edit_field passthrough wrapper has been removed'
+);
+
+$tokoSetupParams = toko_return_params(['status' => 'setup', 'halal' => 'tersertifikasi', 'q' => 'test']);
+$tokoSetupSql = toko_setup_incomplete_sql();
+check_true(
+    ($tokoSetupParams['status'] ?? '') === 'setup'
+        && str_contains($tokoSetupSql, 'FROM menu')
+        && str_contains($tokoSetupSql, 'FROM metode_toko')
+        && str_contains($tokoSetupSql, 'FROM users'),
+    'toko_return_params preserves status=setup and toko_setup_incomplete_sql checks menus, payments, and active owners'
+);
+
+$notedFilters = build_order_filters(null, ['catatan' => '1']);
+$notedReturn = order_return_query_from_post(['return_catatan' => '1', 'return_status' => 'baru'], null);
+check_true(
+    $notedFilters['catatan'] === true
+        && ($notedFilters['activeQuery']['catatan'] ?? '') === '1'
+        && str_contains($notedFilters['whereSql'], "TRIM(COALESCE(p.catatan, '')) <> ''")
+        && ($notedReturn['catatan'] ?? '') === '1',
+    'build_order_filters and order_return_query_from_post support and preserve catatan=1'
+);
+
 echo "All security and validation checks passed.\n";
