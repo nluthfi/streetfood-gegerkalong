@@ -21,6 +21,16 @@ function toko_sort_options(): array
 }
 
 /**
+ * Returns the SQL predicate matching stores missing menus, payment methods, or an active owner account.
+ */
+function toko_setup_incomplete_sql(): string
+{
+    return "(NOT EXISTS (SELECT 1 FROM menu m WHERE m.id_toko = t.id_toko)"
+        . " OR NOT EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko)"
+        . " OR NOT EXISTS (SELECT 1 FROM users u WHERE u.role = 'toko' AND u.id_toko = t.id_toko AND u.is_active = 1))";
+}
+
+/**
  * Extracts validated admin toko filter and pagination state from GET or return_* POST keys.
  */
 function toko_return_params(array $source, string $prefix = ''): array
@@ -35,7 +45,7 @@ function toko_return_params(array $source, string $prefix = ''): array
     if (in_array($halal, ['tersertifikasi', 'belum tersertifikasi', 'non halal'], true)) {
         $query['halal'] = $halal;
     }
-    if (in_array($status, ['aktif', 'tutup'], true)) {
+    if (in_array($status, ['aktif', 'tutup', 'setup'], true)) {
         $query['status'] = $status;
     }
     $sortOptions = toko_sort_options();

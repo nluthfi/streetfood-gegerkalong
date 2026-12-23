@@ -27,6 +27,8 @@ if ($statusFilter === 'aktif') {
     $where[] = 't.is_paused = 0';
 } elseif ($statusFilter === 'tutup') {
     $where[] = 't.is_paused = 1';
+} elseif ($statusFilter === 'setup') {
+    $where[] = toko_setup_incomplete_sql();
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
@@ -205,11 +207,16 @@ $stmt->bind_param($listTypes, ...$listParams);
 $stmt->execute();
 $toko = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
+$setupIncompleteSql = toko_setup_incomplete_sql();
 $storeStatusStats = $koneksi->query(
-    'SELECT COUNT(*) AS total_cnt, COALESCE(SUM(CASE WHEN is_paused = 1 THEN 1 ELSE 0 END), 0) AS paused_cnt FROM toko'
+    "SELECT COUNT(*) AS total_cnt,
+            COALESCE(SUM(CASE WHEN t.is_paused = 1 THEN 1 ELSE 0 END), 0) AS paused_cnt,
+            COALESCE(SUM(CASE WHEN {$setupIncompleteSql} THEN 1 ELSE 0 END), 0) AS setup_cnt
+     FROM toko t"
 )->fetch_assoc() ?: [];
 $totalAllToko = (int) ($storeStatusStats['total_cnt'] ?? 0);
 $pausedAllToko = (int) ($storeStatusStats['paused_cnt'] ?? 0);
+$setupAllToko = (int) ($storeStatusStats['setup_cnt'] ?? 0);
 $activeAllToko = max(0, $totalAllToko - $pausedAllToko);
 
 $storeMeta = $loadStoreMeta($toko);
@@ -229,6 +236,7 @@ $tokoStatusTabs = [
     '' => ['label' => 'Semua', 'count' => $totalAllToko],
     'aktif' => ['label' => 'Aktif', 'count' => $activeAllToko],
     'tutup' => ['label' => 'Tutup Sementara', 'count' => $pausedAllToko],
+    'setup' => ['label' => 'Perlu Setup', 'count' => $setupAllToko],
 ];
 $tokoTabBaseArgs = $activeTokoFilters;
 unset($tokoTabBaseArgs['status'], $tokoTabBaseArgs['page']);
@@ -300,6 +308,7 @@ include '../../app/views/layout/sidebar.php';
                 <option value="">Semua Operasional</option>
                 <option value="aktif"<?= $statusFilter === 'aktif' ? ' selected' : '' ?>>Aktif (<?= number_format($activeAllToko) ?>)</option>
                 <option value="tutup"<?= $statusFilter === 'tutup' ? ' selected' : '' ?>>Tutup Sementara (<?= number_format($pausedAllToko) ?>)</option>
+                <option value="setup"<?= $statusFilter === 'setup' ? ' selected' : '' ?>>Perlu Setup (<?= number_format($setupAllToko) ?>)</option>
             </select>
             <select name="sort" class="form-select" style="max-width: 215px;" aria-label="Urutkan toko">
                 <?php foreach ($tokoSortOptions as $sortKey => $sortMeta): ?>
