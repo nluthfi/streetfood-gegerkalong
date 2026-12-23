@@ -3299,9 +3299,16 @@ body {
     .track-status-desc,
     .text-muted,
     .order-summary-item span,
+    .order-summary-item strong small,
+    .table-header p,
     .order-items-summary-label,
     .orders-print-header span {
         color: #4b5563 !important;
+    }
+
+    body:not(.modal-open) .order-summary-item strong,
+    body:not(.modal-open) .table-header h4 {
+        color: #111827 !important;
     }
 
     body:not(.modal-open) .main-content {
@@ -3352,7 +3359,8 @@ body {
         text-decoration: none !important;
     }
 
-    .track-cancel-reason {
+    .track-cancel-reason,
+    .modal.show .admin-alert-error {
         background: #fef2f2 !important;
         color: #991b1b !important;
         border-color: #ef4444 !important;
