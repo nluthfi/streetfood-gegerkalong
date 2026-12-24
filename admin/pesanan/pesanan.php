@@ -257,12 +257,17 @@ include '../../app/views/layout/sidebar.php';
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <p class="mb-0">Menampilkan <?= number_format(count($orders)) ?> dari <?= number_format($totalRows) ?> pesanan</p>
                     <?php if ($overdueBaruCount > 0):
-                        $overdueArgs = ['status' => 'baru', 'sort' => 'oldest'];
-                        if ($storeScopeId === null && $tokoFilter > 0) {
-                            $overdueArgs['toko'] = $tokoFilter;
+                        $isOverdueActive = $statusFilter === 'baru' && $sortFilter === 'oldest';
+                        $overdueArgs = $activeQuery;
+                        if ($isOverdueActive) {
+                            unset($overdueArgs['status'], $overdueArgs['sort']);
+                        } else {
+                            $overdueArgs['status'] = 'baru';
+                            $overdueArgs['sort'] = 'oldest';
                         }
+                        $overdueHref = 'pesanan.php' . ($overdueArgs ? '?' . http_build_query($overdueArgs) : '');
                     ?>
-                    <a href="<?= e('pesanan.php?' . http_build_query($overdueArgs)) ?>" class="usage-pill usage-pill-warn text-decoration-none" title="Filter pesanan baru yang menunggu konfirmasi 15 menit atau lebih">
+                    <a href="<?= e($overdueHref) ?>" class="usage-pill usage-pill-warn text-decoration-none<?= $isOverdueActive ? ' is-active-preset' : '' ?>"<?= $isOverdueActive ? ' aria-current="true"' : '' ?> title="<?= $isOverdueActive ? 'Hapus filter antrean menunggu' : 'Filter pesanan baru yang menunggu konfirmasi 15 menit atau lebih' ?>">
                         <i class="fa-solid fa-clock" aria-hidden="true"></i>
                         <span><?= number_format($overdueBaruCount) ?> menunggu ≥ 15 mnt</span>
                     </a>
