@@ -671,7 +671,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
                 </button>
             </div>
             <?php if (count($reviews) > 5): ?>
-            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1" data-default-expanded="1"' : '' ?>>
+            <button type="button" class="btn-more-reviews" id="toggleReviewsBtn" aria-expanded="<?= $showAllReviews ? 'true' : 'false' ?>" onclick="toggleMoreReviews()"<?= $showAllReviews ? ' data-expanded="1" data-default-expanded="1"' : '' ?>>
                 <?= $showAllReviews ? 'Sembunyikan ulasan' : 'Lihat ' . (count($reviews) - 5) . ' ulasan lainnya' ?>
             </button>
             <?php endif; ?>
@@ -1448,6 +1448,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         });
         if (btn) {
             btn.hidden = matching.length <= 5;
+            if (typeof btn.setAttribute === 'function') {
+                btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+            }
             if (matching.length > 5) {
                 btn.textContent = isExpanded
                     ? 'Sembunyikan ulasan'
