@@ -1042,6 +1042,7 @@ footer {
 .order-status-badge:focus-visible,
 .dashboard-card-link:focus-visible,
 .review-store-link:focus-visible,
+.review-dist-item:focus-visible,
 .rating-badge:focus-visible,
 .usage-pill:focus-visible,
 .custom-badge:focus-visible,
@@ -1051,6 +1052,8 @@ footer {
 .password-toggle-btn:focus-visible,
 .admin-cancel-reason-input:focus-visible,
 .dashboard-hours-form input:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
 .admin-alert-success a:focus-visible,
 .admin-alert-error a:focus-visible,
 .form-button:focus-visible {

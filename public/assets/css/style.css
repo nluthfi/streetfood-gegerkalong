@@ -3335,6 +3335,7 @@ body {
     .success-items-heading,
     .success-header p,
     .track-meta-row span:first-child,
+    .track-items h3,
     .track-date,
     .track-updated-at,
     .track-status-desc,
@@ -3442,6 +3443,13 @@ body {
         background: #dbeafe !important;
         color: #1e40af !important;
         border-color: #3b82f6 !important;
+    }
+
+    .status-badge-dikirim,
+    .order-status-dikirim {
+        background: #e0f2fe !important;
+        color: #075985 !important;
+        border-color: #0284c7 !important;
     }
 
     .status-badge-selesai,
