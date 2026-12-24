@@ -189,7 +189,7 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
                     <span>Pengiriman Pesanan #<?= $orderId ?></span>
                     <button type="button" id="copyOrderCodeBtn" class="btn-copy-code" data-copy-order="#<?= $orderId ?>">Salin</button>
                 </div>
-                <h2><?= e($order['nama_toko']) ?></h2>
+                <h1 class="track-store-title"><?= e($order['nama_toko']) ?></h1>
                 <p class="track-date">
                     <i class="far fa-clock" aria-hidden="true"></i>
                     <?= e(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan']))) ?> WIB
@@ -287,7 +287,7 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
             </div>
             <div class="track-meta-row">
                 <span>Pembayaran</span>
-                <strong><?= e($order['metode_pembayaran'] ?: '-') ?></strong>
+                <strong><?= e($order['metode_pembayaran'] ?: 'Bayar di Tempat') ?></strong>
             </div>
             <?php if (!empty($order['catatan'])): ?>
             <div class="track-meta-row">

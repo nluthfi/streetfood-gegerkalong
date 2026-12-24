@@ -882,6 +882,13 @@ body {
     flex-wrap: wrap;
 }
 
+.hero-name-title {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    display: inline;
+}
+
 .status-pill {
     padding: 4px 12px;
     border-radius: 20px;
@@ -1915,6 +1922,7 @@ body {
     margin-bottom: 4px;
 }
 
+.track-result-top h1,
 .track-result-top h2 {
     font-size: 20px;
     font-weight: 800;
@@ -3316,6 +3324,7 @@ body {
     .success-total,
     .track-total,
     .track-order-id,
+    .track-result h1,
     .track-result h2 {
         color: #111827 !important;
     }
@@ -3396,7 +3405,8 @@ body {
     body:not(.modal-open) .custom-table td,
     body:not(.modal-open) .review-store-link,
     .modal.show .review-store-link,
-    .courier-call-link {
+    .courier-call-link,
+    .hero-tel-link {
         color: #111827 !important;
         border-color: #d1d5db !important;
         background: transparent !important;

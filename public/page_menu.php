@@ -282,7 +282,7 @@ $storeMetaDescription = implode(' · ', $metaParts);
             <div class="hero-overlay"></div>
             <div class="hero-info">
                 <div class="hero-name">
-                    <?= e($toko['nama_toko']) ?>
+                    <h1 class="hero-name-title"><?= e($toko['nama_toko']) ?></h1>
                     <?php if ($is_paused): ?>
                     <span class="status-pill status-tutup">● Tutup Sementara</span>
                     <?php elseif ($is_buka !== null): ?>
