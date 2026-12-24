@@ -34,7 +34,7 @@ if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
 }
 
 $stmt = $koneksi->prepare(
-    'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko,
+    'SELECT p.*, t.nama_toko, t.lokasi AS lokasi_toko, t.no_telepon AS telepon_toko, t.catatan_toko,
             m.nama_mitra, b.metode_pembayaran
      FROM pesanan p
      JOIN toko t ON t.id_toko = p.id_toko
@@ -185,7 +185,10 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
     <section class="track-card track-result">
         <div class="track-result-top">
             <div>
-                <div class="track-order-id">Pengiriman Pesanan #<?= $orderId ?></div>
+                <div class="track-order-id receipt-code-wrap">
+                    <span>Pengiriman Pesanan #<?= $orderId ?></span>
+                    <button type="button" id="copyOrderCodeBtn" class="btn-copy-code" data-copy-order="#<?= $orderId ?>">Salin</button>
+                </div>
                 <h2><?= e($order['nama_toko']) ?></h2>
                 <p class="track-date">
                     <i class="far fa-clock" aria-hidden="true"></i>
@@ -235,6 +238,13 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
                     </a>
                     <?php endif; ?>
                 </span>
+            </div>
+            <?php endif; ?>
+            <?php $courierStoreNotice = trim((string) ($order['catatan_toko'] ?? '')); ?>
+            <?php if ($courierStoreNotice !== ''): ?>
+            <div class="track-meta-row">
+                <span>Info Toko</span>
+                <span><?= e($courierStoreNotice) ?></span>
             </div>
             <?php endif; ?>
             <div class="track-meta-row">
