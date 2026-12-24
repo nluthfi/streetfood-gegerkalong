@@ -30,14 +30,14 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
 </head>
 <body>
 
-    <div class="login-container d-flex align-items-center justify-content-center">
+    <main class="login-container d-flex align-items-center justify-content-center">
         <div class="login-box card p-4 p-sm-5 text-center">
             
             <div class="login-logo mb-3">
                 🍜 STREET FOOD <span>GEGERKALONG</span>
             </div>
             
-            <h2 class="h5 text-white fw-bold mb-1">Selamat Datang</h2>
+            <h1 class="h5 text-white fw-bold mb-1">Selamat Datang</h1>
             <p class="subtitle mb-4">Silakan masuk ke akun Anda</p>
 
             <?php if ($errorMessage !== ''): ?>
@@ -78,7 +78,7 @@ $errorMessage = $errorMessages[$errorCode] ?? '';
                 </a>
             </div>
         </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
