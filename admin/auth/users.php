@@ -66,7 +66,18 @@ $userStats = $koneksi->query(
 )->fetch_assoc() ?: [];
 $hasUserFilters = $roleFilter !== '' || $statusFilter !== '' || $tokoFilter > 0 || $keyword !== '';
 
-$stores = $koneksi->query('SELECT id_toko, nama_toko FROM toko ORDER BY nama_toko ASC')->fetch_all(MYSQLI_ASSOC);
+$stores = $koneksi->query(
+    "SELECT t.id_toko, t.nama_toko,
+            COALESCE(SUM(CASE WHEN u.role = 'toko' AND u.is_active = 1 THEN 1 ELSE 0 END), 0) AS active_owner_cnt
+     FROM toko t
+     LEFT JOIN users u ON u.id_toko = t.id_toko
+     GROUP BY t.id_toko, t.nama_toko
+     ORDER BY t.nama_toko ASC"
+)->fetch_all(MYSQLI_ASSOC);
+$storesWithoutOwner = count(array_filter(
+    $stores,
+    static fn(array $s): bool => (int) ($s['active_owner_cnt'] ?? 0) === 0
+));
 $currentUserId = (int) ($_SESSION['id_user'] ?? 0);
 
 $renderUserReturnFields = static function () use ($roleFilter, $statusFilter, $tokoFilter, $keyword): void {
@@ -162,7 +173,7 @@ include '../../app/views/layout/sidebar.php';
                                 $sid = (int) $store['id_toko'];
                             ?>
                             <option value="<?= $sid ?>"<?= $tokoFilter === $sid ? ' selected' : '' ?>>
-                                <?= e($store['nama_toko']) ?>
+                                <?= e($store['nama_toko']) ?><?= (int) ($store['active_owner_cnt'] ?? 0) === 0 ? ' (belum ada akun)' : '' ?>
                             </option>
                             <?php endforeach; ?>
                         </select>
@@ -185,6 +196,12 @@ include '../../app/views/layout/sidebar.php';
                             <?= number_format((int) ($userStats['active_toko_cnt'] ?? 0)) ?> pemilik toko aktif
                         </p>
                     </div>
+                    <?php if ($storesWithoutOwner > 0): ?>
+                    <a href="<?= e(app_url('admin/toko/toko.php?status=setup')) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>
+                        <span><?= number_format($storesWithoutOwner) ?> toko belum ada akun aktif</span>
+                    </a>
+                    <?php endif; ?>
                 </div>
 
                 <form method="GET" class="d-flex gap-2 mb-3 flex-wrap">
