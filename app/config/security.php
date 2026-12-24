@@ -565,6 +565,14 @@ function phone_variants(string $digits): array
     return array_values(array_unique($variants));
 }
 
+/**
+ * Returns a SQL expression stripping formatting characters from a phone column.
+ */
+function normalized_phone_sql(string $column = 'p.no_telepon'): string
+{
+    return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM({$column}), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
+}
+
 function phones_match(string $inputPhone, string $storedPhone): bool
 {
     $inputDigits = normalize_phone_digits($inputPhone);

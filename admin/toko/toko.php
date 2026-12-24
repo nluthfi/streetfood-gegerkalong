@@ -48,10 +48,25 @@ if ($bayarFilter === 'none') {
 }
 if ($keyword !== '') {
     $like = "%{$keyword}%";
-    $where[] = '(t.nama_toko LIKE ? OR t.lokasi LIKE ?)';
-    $params[] = $like;
-    $params[] = $like;
-    $types .= 'ss';
+    $clauses = [
+        't.nama_toko LIKE ?',
+        't.lokasi LIKE ?',
+        't.no_telepon LIKE ?',
+        't.catatan_toko LIKE ?',
+        "EXISTS (SELECT 1 FROM users uq WHERE uq.role = 'toko' AND uq.id_toko = t.id_toko AND uq.username LIKE ?)",
+    ];
+    array_push($params, $like, $like, $like, $like, $like);
+    $types .= 'sssss';
+    $keywordDigits = normalize_phone_digits($keyword);
+    if (strlen($keywordDigits) >= 6 && preg_match('/^[0-9+\s().-]+$/', $keyword) === 1) {
+        $normPhoneSql = normalized_phone_sql('t.no_telepon');
+        foreach (phone_variants($keywordDigits) as $variant) {
+            $clauses[] = "{$normPhoneSql} LIKE ?";
+            $params[] = "%{$variant}%";
+            $types .= 's';
+        }
+    }
+    $where[] = '(' . implode(' OR ', $clauses) . ')';
 }
 
 $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
@@ -358,7 +373,7 @@ include '../../app/views/layout/sidebar.php';
                 </option>
                 <?php endforeach; ?>
             </select>
-            <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari nama toko atau lokasi...">
+            <input class="form-control flex-grow-1" style="min-width: 210px;" type="search" name="q" maxlength="100" value="<?= e($keyword) ?>" placeholder="Cari nama toko, lokasi, telepon, info, atau pemilik...">
             <button type="submit" class="btn btn-outline-secondary">Filter</button>
             <?php if ($halalFilter !== '' || $statusFilter !== '' || $mitraFilter !== '' || $bayarFilter !== '' || $sortFilter !== '' || $keyword !== ''): ?>
             <a href="toko.php" class="btn btn-outline-secondary">Reset</a>

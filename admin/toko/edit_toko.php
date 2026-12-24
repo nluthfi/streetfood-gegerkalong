@@ -68,13 +68,17 @@ $editStatusBadge = store_operational_badge(
 $storeRating = !empty($toko['rating']) ? (float) $toko['rating'] : null;
 
 $menuStatStmt = $koneksi->prepare(
-    'SELECT COUNT(*) AS total_cnt, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt FROM menu WHERE id_toko = ?'
+    "SELECT COUNT(*) AS total_cnt,
+            COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS habis_cnt,
+            COALESCE(SUM(CASE WHEN TRIM(COALESCE(foto_menu, '')) = '' THEN 1 ELSE 0 END), 0) AS no_photo_cnt
+     FROM menu WHERE id_toko = ?"
 );
 $menuStatStmt->bind_param('i', $id);
 $menuStatStmt->execute();
 $menuStats = $menuStatStmt->get_result()->fetch_assoc() ?: [];
 $editMenuCount = (int) ($menuStats['total_cnt'] ?? 0);
 $editMenuHabisCount = (int) ($menuStats['habis_cnt'] ?? 0);
+$editNoPhotoCount = (int) ($menuStats['no_photo_cnt'] ?? 0);
 
 include '../../app/views/layout/header.php';
 include '../../app/views/layout/sidebar.php';
@@ -124,6 +128,13 @@ include '../../app/views/layout/sidebar.php';
                     ?>
                     <a href="<?= e(app_url($habisHref)) ?>" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <?= $editMenuHabisCount === $editMenuCount ? 'Semua menu habis' : number_format($editMenuHabisCount) . ' menu habis' ?>
+                    </a>
+                    <?php endif; ?>
+                    <?php if ($editNoPhotoCount > 0):
+                        $noPhotoHref = 'admin/menu/menu.php?' . http_build_query($storeScopeId === null ? ['toko' => $storeTid, 'foto' => 'kosong'] : ['foto' => 'kosong']);
+                    ?>
+                    <a href="<?= e(app_url($noPhotoHref)) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-regular fa-image" aria-hidden="true"></i> <?= number_format($editNoPhotoCount) ?> belum ada foto
                     </a>
                     <?php endif; ?>
                     <?php if ($metode_selected === []): ?>

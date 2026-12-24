@@ -20,14 +20,6 @@ function order_sort_options(): array
 }
 
 /**
- * Returns a SQL expression stripping formatting characters from a phone column.
- */
-function normalized_phone_sql(string $column = 'p.no_telepon'): string
-{
-    return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM({$column}), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
-}
-
-/**
  * Builds shared order filter state and prepared SQL WHERE clauses for pesanan list and CSV export.
  */
 function build_order_filters(?int $storeScopeId, array $query): array
