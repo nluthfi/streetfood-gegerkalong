@@ -514,21 +514,11 @@ $statusMeta = [
             'created_at' => date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan'])),
         ], JSON_UNESCAPED_UNICODE) : 'null' ?>;
 
-        function readRecentOrders() {
-            try {
-                const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-                if (!Array.isArray(parsed)) return [];
-                return parsed.filter(o => o && Number.isInteger(Number(o.id)) && Number(o.id) > 0).slice(0, 8);
-            } catch (_) {
-                return [];
-            }
-        }
+        const readRecentOrders = () =>
+            typeof window.streetfoodReadRecentOrders === 'function' ? window.streetfoodReadRecentOrders() : [];
 
-        if (verifiedOrder && verifiedOrder.id) {
-            try {
-                const next = [verifiedOrder, ...readRecentOrders().filter(o => Number(o.id) !== Number(verifiedOrder.id))].slice(0, 8);
-                localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-            } catch (_) {}
+        if (verifiedOrder && verifiedOrder.id && typeof window.streetfoodRememberRecentOrder === 'function') {
+            window.streetfoodRememberRecentOrder(verifiedOrder);
         }
 
         const box = document.getElementById('recentOrdersBox');

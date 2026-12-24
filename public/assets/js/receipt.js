@@ -41,8 +41,36 @@
         } catch (_) {}
     };
 
+    const RECENT_ORDERS_KEY = 'streetfood_recent_orders';
+    const readRecentOrders = () => {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(RECENT_ORDERS_KEY) || '[]');
+            if (!Array.isArray(parsed)) return [];
+            return parsed.filter(o => o && Number.isInteger(Number(o.id)) && Number(o.id) > 0).slice(0, 8);
+        } catch (_) {
+            return [];
+        }
+    };
+    const rememberRecentOrder = (entry) => {
+        const orderId = Number(entry && entry.id);
+        if (!entry || !Number.isInteger(orderId) || orderId <= 0) return [];
+        const normalized = {
+            id: orderId,
+            toko: String(entry.toko || ''),
+            total: Math.max(0, parseInt(entry.total, 10) || 0),
+            created_at: String(entry.created_at || ''),
+        };
+        const next = [normalized, ...readRecentOrders().filter(o => Number(o.id) !== orderId)].slice(0, 8);
+        try {
+            localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(next));
+        } catch (_) {}
+        return next;
+    };
+
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
+        window.streetfoodReadRecentOrders = readRecentOrders;
+        window.streetfoodRememberRecentOrder = rememberRecentOrder;
         window.streetfoodSyncNonBlankValidity = (input, message) => {
             if (!input || typeof input.setCustomValidity !== 'function') return true;
             const raw = input.value || '';

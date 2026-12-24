@@ -1030,7 +1030,7 @@ for (const rel of [
             }[id] || null),
         },
     };
-    vm.runInNewContext(successScript + '\n' + receiptJs, successCtx);
+    vm.runInNewContext(receiptJs + '\n' + successScript, successCtx);
     assert.equal(storage.getItem('streetfood_cart_toko_2'), null);
     assert.equal(successSess.getItem('streetfood_cart_cleared_42'), '1');
     storage.setItem('streetfood_cart_toko_2', '{"99":{"qty":1}}');

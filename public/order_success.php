@@ -236,6 +236,7 @@ $storeWaUrl = $storeWaCta['url'];
         </div>
     </div>
 </main>
+<script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 <script>
 try {
     const orderId = <?= (int) $order['id_pesanan'] ?>;
@@ -250,19 +251,16 @@ try {
             if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(clearedKey, '1');
         } catch (_) {}
     }
-    const RECENT_KEY = 'streetfood_recent_orders';
-    const current = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    const entry = {
-        id: orderId,
-        toko: <?= json_encode((string) $order['nama_toko'], JSON_UNESCAPED_UNICODE) ?>,
-        total: <?= (int) $order['total'] ?>,
-        created_at: <?= json_encode(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan'])), JSON_UNESCAPED_UNICODE) ?>
-    };
-    const next = [entry, ...(Array.isArray(current) ? current : []).filter(o => o && Number(o.id) !== entry.id)].slice(0, 8);
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined' && typeof window.streetfoodRememberRecentOrder === 'function') {
+        window.streetfoodRememberRecentOrder({
+            id: orderId,
+            toko: <?= json_encode((string) $order['nama_toko'], JSON_UNESCAPED_UNICODE) ?>,
+            total: <?= (int) $order['total'] ?>,
+            created_at: <?= json_encode(date('d M Y, H:i', strtotime((string) $order['tanggal_pesanan'])), JSON_UNESCAPED_UNICODE) ?>
+        });
+    }
 } catch (_) {}
 </script>
-<script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
 <script>
 if (typeof window !== 'undefined' && typeof window.streetfoodBindPublicAutoRefresh === 'function') {
     window.streetfoodBindPublicAutoRefresh({
