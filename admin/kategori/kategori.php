@@ -13,6 +13,17 @@ $result = $koneksi->query(
      ORDER BY k.id_kategori ASC'
 );
 $categories = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+$soldOutCatCount = 0;
+$emptyCatCount = 0;
+foreach ($categories as $catRow) {
+    $catMenuCnt = (int) ($catRow['jumlah_menu'] ?? 0);
+    $catAvailCnt = (int) ($catRow['jumlah_tersedia'] ?? 0);
+    if ($catMenuCnt === 0) {
+        $emptyCatCount++;
+    } elseif ($catAvailCnt === 0) {
+        $soldOutCatCount++;
+    }
+}
 
 $salesByCat = [];
 $salesRes = $koneksi->query(
@@ -83,7 +94,19 @@ $errorMessages = [
                 <p>Kategori makanan yang tersedia (<?= number_format(count($categories)) ?> kategori)</p>
             </div>
 
-            <div class="d-flex gap-2 flex-wrap">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($soldOutCatCount > 0): ?>
+                <a href="<?= e(app_url('admin/menu/menu.php?status=habis')) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span><?= number_format($soldOutCatCount) ?> kategori semua menu habis</span>
+                </a>
+                <?php endif; ?>
+                <?php if ($emptyCatCount > 0): ?>
+                <span class="usage-pill">
+                    <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+                    <span><?= number_format($emptyCatCount) ?> kategori kosong</span>
+                </span>
+                <?php endif; ?>
                 <a href="kategori.php?export=csv" class="btn btn-outline-success">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Kategori CSV
                 </a>
@@ -128,7 +151,9 @@ $errorMessages = [
                             </td>
                             <td>
                                 <?php if ($catSales['qty_sold'] > 0): ?>
-                                <span><?= number_format($catSales['qty_sold']) ?> porsi · Rp <?= number_format($catSales['revenue'], 0, ',', '.') ?></span>
+                                <a href="<?= e(app_url('admin/menu/menu.php?' . http_build_query(['kategori' => $idKategori, 'sort' => 'terlaris']))) ?>" class="review-store-link" title="Lihat menu terlaris di kategori ini">
+                                    <?= number_format($catSales['qty_sold']) ?> porsi · Rp <?= number_format($catSales['revenue'], 0, ',', '.') ?>
+                                </a>
                                 <?php else: ?>
                                 <span class="text-muted">0 porsi</span>
                                 <?php endif; ?>
