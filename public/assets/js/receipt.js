@@ -77,14 +77,14 @@
         try {
             const parsed = JSON.parse(localStorage.getItem(FAV_STORES_KEY) || '[]');
             if (Array.isArray(parsed)) {
-                return new Set(parsed.map(String).filter(id => /^\d+$/.test(id)));
+                return new Set(parsed.map(String).filter(id => /^[1-9]\d*$/.test(id)));
             }
         } catch (_) {}
         return new Set();
     };
     const writeFavoriteStores = (favs) => {
         try {
-            const normalized = [...favs].map(String).filter(id => /^\d+$/.test(id));
+            const normalized = [...favs].map(String).filter(id => /^[1-9]\d*$/.test(id));
             localStorage.setItem(FAV_STORES_KEY, JSON.stringify(normalized));
         } catch (_) {}
     };

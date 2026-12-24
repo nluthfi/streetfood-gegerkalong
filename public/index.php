@@ -535,7 +535,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     function toggleFavoriteStore(id) {
         const key = String(id);
-        if (!/^\d+$/.test(key)) return;
+        if (!/^[1-9]\d*$/.test(key)) return;
         if (favoriteStores.has(key)) favoriteStores.delete(key);
         else favoriteStores.add(key);
         saveFavoriteStores();
