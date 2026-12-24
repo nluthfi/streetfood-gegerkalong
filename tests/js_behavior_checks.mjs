@@ -4745,6 +4745,79 @@ for (const rel of [
             assert.equal(orderReasonInput.hidden, false);
             assert.equal(orderReasonInput.disabled, false);
             assert.equal(reasonFocused, true);
+
+            // Verify unified receipt.js recent-orders helper sanitizes corrupt IDs and caps at 8
+            const recentStorage = makeStorage({
+                streetfood_recent_orders: JSON.stringify([
+                    { id: 0, toko: 'Bad Zero' },
+                    { id: 'abc', toko: 'Bad NaN' },
+                    { id: 101, toko: 'Valid 1', total: 10000, created_at: '01 Dec' },
+                ]),
+            });
+            const recentWin = {};
+            vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8'), {
+                localStorage: recentStorage,
+                sessionStorage: makeStorage(),
+                window: recentWin,
+                document: { getElementById: () => null },
+                navigator: {},
+            });
+            assert.equal(recentWin.streetfoodReadRecentOrders().map(o => o.id).join(','), '101');
+            recentWin.streetfoodRememberRecentOrder({ id: -5, toko: 'Invalid' });
+            assert.equal(recentWin.streetfoodReadRecentOrders().map(o => o.id).join(','), '101');
+            for (let idx = 201; idx <= 209; idx += 1) {
+                recentWin.streetfoodRememberRecentOrder({ id: idx, toko: 'Toko ' + idx, total: 15000, created_at: '24 Dec' });
+            }
+            const cappedOrders = recentWin.streetfoodReadRecentOrders();
+            assert.equal(cappedOrders.length, 8);
+            assert.equal(cappedOrders[0].id, 209);
+            assert.equal(cappedOrders[7].id, 202);
+
+            // Verify toggleReviewsBtn aria-expanded sync in page_menu.php and CSS print/focus rules
+            const toggleRevBtn = makeElement({ id: 'toggleReviewsBtn', dataset: { expanded: '0', defaultExpanded: '0' } });
+            const revCards = Array.from({ length: 7 }, (_, i) => makeElement({
+                classes: ['review-card', ...(i >= 5 ? ['is-hidden-review'] : [])],
+                dataset: { rating: '5', order: String(i) },
+            }));
+            const revList = makeElement({ id: 'reviewsList' });
+            const revEls = {
+                reviewsList: revList,
+                toggleReviewsBtn: toggleRevBtn,
+                reviewRatingFilter: makeElement({ value: '0' }),
+                reviewSortSelect: makeElement({ value: 'newest' }),
+            };
+            const revCtx = {
+                STORE_ID: 1,
+                STORE_CAN_ORDER: true,
+                localStorage: makeStorage(),
+                sessionStorage: makeStorage(),
+                setTimeout,
+                clearTimeout,
+                window: { location: { pathname: '/public/page_menu.php', search: '', hash: '' }, history: { replaceState() {} }, addEventListener() {} },
+                document: {
+                    getElementById: (id) => (revEls[id] ||= makeElement({ id })),
+                    querySelectorAll: (sel) => (sel === '#reviewsList .review-card' ? revCards : []),
+                },
+            };
+            const revScript = extractScripts('public/page_menu.php')[0]
+                .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 1;')
+                .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
+                .replace(/search: [^\n]*/, 'search: "",')
+                .replace(/rasa: [^\n]*/, 'rasa: "",')
+                .replace(/kat: [^\n]*/, 'kat: 0,')
+                .replace(/terlaris: [^\n]*/, 'terlaris: false,')
+                .replace(/tersedia: [^\n]*/, 'tersedia: false,')
+                .replace(/sort: [^\n]*/, 'sort: "",');
+            vm.runInNewContext(revScript, revCtx);
+            assert.equal(toggleRevBtn.getAttribute('aria-expanded'), 'false');
+            revCtx.toggleMoreReviews();
+            assert.equal(toggleRevBtn.getAttribute('aria-expanded'), 'true');
+
+            const styleCssText = fs.readFileSync(path.join(rootDir, 'public/assets/css/style.css'), 'utf8');
+            const formCssText = fs.readFileSync(path.join(rootDir, 'public/assets/css/form.css'), 'utf8');
+            assert.match(styleCssText, /\.success-icon\s*\{[\s\S]*?#166534/);
+            assert.match(styleCssText, /\.success-icon\.is-cancelled\s*\{[\s\S]*?#991b1b/);
+            assert.match(formCssText, /\.custom-badge:focus-visible/);
         }
     }
 }

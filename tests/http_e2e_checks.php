@@ -242,7 +242,7 @@ try {
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
             && str_contains($receiptRes['body'], 'Cek Pesanan')
             && str_contains($receiptRes['body'], 'nav-order-badge')
-            && str_contains($receiptRes['body'], 'streetfood_recent_orders')
+            && str_contains($receiptRes['body'], 'streetfoodRememberRecentOrder')
             && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
             && str_contains($receiptRes['body'], 'printReceiptBtn')
             && str_contains($receiptRes['body'], 'reorderBtn')
@@ -1463,6 +1463,7 @@ try {
                 && $courierUpperGet['status'] === 200
                 && str_contains($courierUpperGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
+                && str_contains($courierGet['body'], 'id="copyOrderCodeBtn"')
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
                 && str_contains($courierGet['body'], 'Muat Ulang')
                 && str_contains($courierGet['body'], 'courierAutoRefreshBar')
@@ -1635,6 +1636,20 @@ try {
             $baseUrl . '/public/checkout.php?id_toko=' . $storeId . '&cart=' . rawurlencode($cartPayload),
             null,
             $customerJar
+        );
+        $courierNoticeRes = $courierToken !== ''
+            ? http_request($baseUrl . '/public/kurir.php?token=' . $courierToken, null, $anonJar)
+            : null;
+        $tokoNoticeSearchRes = http_request(
+            $baseUrl . '/admin/toko/toko.php?' . http_build_query(['q' => $noticeMarker]),
+            null,
+            $adminJar
+        );
+        e2e_true(
+            ($courierNoticeRes === null || ($courierNoticeRes['status'] === 200 && str_contains($courierNoticeRes['body'], 'Info Toko') && str_contains($courierNoticeRes['body'], $noticeMarker)))
+                && $tokoNoticeSearchRes['status'] === 200
+                && str_contains($tokoNoticeSearchRes['body'], $storeName),
+            'kurir.php renders store operational notice and toko.php search matches catatan_toko'
         );
         e2e_true(
             $publicNoticeIndex['status'] === 200
@@ -2458,9 +2473,19 @@ try {
             && str_contains($tokoNoMitraList['body'], $emptyStoreName)
             && $bayarMasterRes['status'] === 200
             && str_contains($bayarMasterRes['body'], 'admin/toko/toko.php?bayar=')
+            && str_contains($bayarMasterRes['body'], 'admin/toko/toko.php?bayar=none')
+            && str_contains($bayarMasterRes['body'], 'toko belum ada bayar')
             && $mitraMasterRes['status'] === 200
-            && str_contains($mitraMasterRes['body'], 'admin/toko/toko.php?mitra='),
-        'admin/toko/toko.php filters setup/mitra/bayar and bayar.php/mitra.php link store counts to toko.php'
+            && str_contains($mitraMasterRes['body'], 'admin/toko/toko.php?mitra=')
+            && str_contains($mitraMasterRes['body'], 'admin/toko/toko.php?mitra=none')
+            && str_contains($mitraMasterRes['body'], 'toko tanpa mitra'),
+        'admin/toko/toko.php filters setup/mitra/bayar and bayar.php/mitra.php link store counts and unconfigured alerts to toko.php'
+    );
+
+    $tokoOwnerSearchRes = http_request($baseUrl . '/admin/toko/toko.php?' . http_build_query(['q' => $emptyOwnerName]), null, $adminJar);
+    e2e_true(
+        $tokoOwnerSearchRes['status'] === 200 && str_contains($tokoOwnerSearchRes['body'], $emptyStoreName),
+        'admin/toko/toko.php searches stores by owner username'
     );
 
     $menuTriageRes = http_request($baseUrl . '/admin/menu/menu.php?foto=kosong&toko=' . $storeId, null, $adminJar);
@@ -2563,14 +2588,18 @@ try {
 
         $adminNoPhotoDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $adminJar);
         $ownerNoPhotoDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $emptyOwnerJar);
+        $ownerNoPhotoEditTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $emptyStoreId, null, $emptyOwnerJar);
         e2e_true(
             $adminNoPhotoDashRes['status'] === 200
                 && str_contains($adminNoPhotoDashRes['body'], 'admin/menu/menu.php?foto=kosong')
                 && str_contains($adminNoPhotoDashRes['body'], 'belum ada foto')
                 && $ownerNoPhotoDashRes['status'] === 200
                 && str_contains($ownerNoPhotoDashRes['body'], 'admin/menu/menu.php?foto=kosong')
-                && str_contains($ownerNoPhotoDashRes['body'], 'belum ada foto'),
-            'admin/dashboard.php surfaces belum-ada-foto triage pill for super-admin and store owner'
+                && str_contains($ownerNoPhotoDashRes['body'], 'belum ada foto')
+                && $ownerNoPhotoEditTokoRes['status'] === 200
+                && str_contains($ownerNoPhotoEditTokoRes['body'], 'admin/menu/menu.php?foto=kosong')
+                && str_contains($ownerNoPhotoEditTokoRes['body'], 'belum ada foto'),
+            'admin/dashboard.php and edit_toko.php surface belum-ada-foto triage pill for super-admin and store owner'
         );
     } finally {
         if ($noPhotoTestMenuId > 0) {
@@ -2941,8 +2970,10 @@ try {
         e2e_true(
             $ordersOldestRes['status'] === 200
                 && str_contains($ordersOldestRes['body'], 'menunggu ≥ 15 mnt')
+                && str_contains($ordersOldestRes['body'], 'is-active-preset')
+                && str_contains($ordersOldestRes['body'], 'Hapus filter antrean menunggu')
                 && $pos1 !== false && $pos2 !== false && $pos1 < $pos2,
-            'pesanan.php surfaces overdue pending pill and orders FIFO with sort=oldest'
+            'pesanan.php surfaces toggleable overdue pending pill and orders FIFO with sort=oldest'
         );
         e2e_true(
             $csvOldestRes['status'] === 200

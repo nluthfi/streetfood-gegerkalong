@@ -645,4 +645,10 @@ check_true(
     'build_order_filters and order_return_query_from_post support and preserve catatan=1'
 );
 
+check_true(
+    normalized_phone_sql('t.no_telepon') === "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(t.no_telepon), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')"
+        && asset_version() === '20261224a',
+    'normalized_phone_sql is centralized in security.php and asset_version is updated'
+);
+
 echo "All security and validation checks passed.\n";

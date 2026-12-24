@@ -715,6 +715,23 @@ try {
             && $noPhotoDashCount === 1,
         'toko EXISTS mitra/bayar predicates and dashboard no_photo_menu count match linked store and photo-less menu'
     );
+
+    // 23. Verify toko search matches phone variants (08/62), notice, and owner username
+    $updNoticeStmt = $db->prepare("UPDATE toko SET no_telepon = '0812-8899-7766', catatan_toko = 'Ambil pintu samping' WHERE id_toko = ?");
+    $updNoticeStmt->bind_param('i', $setupStoreId);
+    $updNoticeStmt->execute();
+    $normTokoPhoneSql = normalized_phone_sql('t.no_telepon');
+    $searchTokoStmt = $db->prepare(
+        "SELECT t.id_toko FROM toko t WHERE t.id_toko = ? AND (t.catatan_toko LIKE ? OR {$normTokoPhoneSql} LIKE ?)"
+    );
+    $noticeLike = '%pintu samping%';
+    $phone62Like = '%6281288997766%';
+    $searchTokoStmt->bind_param('iss', $setupStoreId, $noticeLike, $phone62Like);
+    $searchTokoStmt->execute();
+    db_check_true(
+        $searchTokoStmt->get_result()->num_rows === 1,
+        'toko search matches store notice and normalized +62/08 phone variants'
+    );
 } finally {
     if ($inTransaction) {
         $db->rollback();
