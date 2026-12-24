@@ -1560,7 +1560,16 @@ body {
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
+}
+
+.reviews-header-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .reviews-header::before {
@@ -2239,7 +2248,6 @@ body {
 
 /* Interactive star rating picker & review list */
 .review-summary-pill {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -2250,6 +2258,26 @@ body {
     color: var(--accent);
     font-size: 12px;
     font-weight: 700;
+}
+
+.review-write-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: 0.15s ease;
+}
+
+.review-write-link:hover {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--blue);
 }
 
 .star-picker-fieldset {
@@ -3304,6 +3332,7 @@ body {
     }
 
     .success-row span:first-child,
+    .success-items-heading,
     .success-header p,
     .track-meta-row span:first-child,
     .track-date,
@@ -4088,6 +4117,7 @@ a.meta-item.rating-item:hover {
 .review-form input:focus-visible,
 .review-form textarea:focus-visible,
 .btn-more-reviews:focus-visible,
+.review-write-link:focus-visible,
 .reviews-older-note a:focus-visible,
 .btn-reset-sm:focus-visible,
 .btn-reset-inline:focus-visible,

@@ -600,12 +600,18 @@ $storeMetaDescription = implode(' · ', $metaParts);
         <div class="reviews-section" id="reviewsSection">
             <div class="reviews-header">
                 <span>Ulasan Pelanggan</span>
-                <?php if ($totalReviews > 0): ?>
-                <span class="review-summary-pill">
-                    <i class="fas fa-star" aria-hidden="true"></i>
-                    <span><?= e(number_format((float) $revSummary['avg_rating'], 1)) ?> (<?= number_format($totalReviews) ?> ulasan)</span>
-                </span>
-                <?php endif; ?>
+                <div class="reviews-header-actions">
+                    <?php if ($totalReviews > 0): ?>
+                    <span class="review-summary-pill">
+                        <i class="fas fa-star" aria-hidden="true"></i>
+                        <span><?= e(number_format((float) $revSummary['avg_rating'], 1)) ?> (<?= number_format($totalReviews) ?> ulasan)</span>
+                    </span>
+                    <?php endif; ?>
+                    <a href="#reviews" class="review-write-link">
+                        <i class="fas fa-pen" aria-hidden="true"></i>
+                        <span>Tulis Ulasan</span>
+                    </a>
+                </div>
             </div>
             <?php if (empty($reviews)): ?>
             <div class="no-review"><i class="far fa-comment-dots" aria-hidden="true"

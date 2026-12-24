@@ -64,6 +64,7 @@ $storeWaUrl = $storeWaCta['url'];
         .success-row span:first-child{color:var(--text-muted)}
         .success-status{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px}
         .success-items{display:grid;gap:10px;margin-bottom:18px}
+        .success-items-heading{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:10px}
         .success-item{display:flex;justify-content:space-between;gap:12px;font-size:14px}
         .success-total{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding-top:14px;border-top:1px solid var(--border);color:var(--accent)}
         .success-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
@@ -192,7 +193,10 @@ $storeWaUrl = $storeWaCta['url'];
             <?php endif; ?>
         </div>
 
-        <?php if ($details): ?>
+        <?php if ($details):
+            $totalReceiptQty = array_sum(array_map(static fn(array $d): int => (int) ($d['jumlah'] ?? 0), $details));
+        ?>
+        <div class="success-items-heading">Rincian Pesanan (<?= number_format($totalReceiptQty) ?> porsi)</div>
         <div class="success-items">
             <?php foreach ($details as $d): ?>
             <div class="success-item">

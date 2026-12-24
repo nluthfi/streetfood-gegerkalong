@@ -411,9 +411,11 @@ $statusMeta = [
                 <?php endif; ?>
             </div>
 
-            <?php if ($details): ?>
+            <?php if ($details):
+                $totalTrackQty = array_sum(array_map(static fn(array $item): int => (int) ($item['jumlah'] ?? 0), $details));
+            ?>
             <div class="track-items">
-                <h3>Rincian Menu</h3>
+                <h3>Rincian Menu (<?= number_format($totalTrackQty) ?> porsi)</h3>
                 <?php foreach ($details as $item): ?>
                 <div class="track-item-row">
                     <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?></span>

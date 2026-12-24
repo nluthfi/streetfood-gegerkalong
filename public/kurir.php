@@ -297,9 +297,11 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
             <?php endif; ?>
         </div>
 
-        <?php if ($details): ?>
+        <?php if ($details):
+            $totalCourierQty = array_sum(array_map(static fn(array $item): int => (int) ($item['jumlah'] ?? 0), $details));
+        ?>
         <div class="track-items">
-            <h3>Daftar Item</h3>
+            <h3>Daftar Item (<?= number_format($totalCourierQty) ?> porsi)</h3>
             <?php foreach ($details as $item): ?>
             <div class="track-item-row">
                 <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?></span>
