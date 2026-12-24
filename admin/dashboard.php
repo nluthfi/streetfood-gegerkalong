@@ -1165,6 +1165,14 @@ include '../app/views/layout/sidebar.php';
                         $revShort = mb_strlen($revComment, 'UTF-8') > 90
                             ? mb_substr($revComment, 0, 87, 'UTF-8') . '…'
                             : $revComment;
+                        $revLinkArgs = [
+                            'rating' => $revStars,
+                            'q' => (string) ($rev['nama_pengulas'] ?? ''),
+                        ];
+                        if ($storeScopeId === null && !empty($rev['id_toko'])) {
+                            $revLinkArgs['toko'] = (int) $rev['id_toko'];
+                        }
+                        $revDetailHref = app_url('admin/ulasan/ulasan.php?' . http_build_query($revLinkArgs));
                     ?>
                     <tr>
                         <td><?= e($rev['nama_pengulas']) ?></td>
@@ -1176,10 +1184,10 @@ include '../app/views/layout/sidebar.php';
                         </td>
                         <?php endif; ?>
                         <td>
-                            <span class="rating-badge" aria-label="Rating <?= $revStars ?> dari 5">
+                            <a href="<?= e($revDetailHref) ?>" class="rating-badge text-decoration-none" title="Lihat ulasan ini" aria-label="Rating <?= $revStars ?> dari 5">
                                 <span class="rating-stars" aria-hidden="true"><?= str_repeat('★', $revStars) . str_repeat('☆', 5 - $revStars) ?></span>
                                 <span><?= $revStars ?>/5</span>
-                            </span>
+                            </a>
                         </td>
                         <td><div class="review-comment-preview"><?= e($revShort) ?></div></td>
                         <td><?= e(date('d/m/Y H:i', strtotime((string) $rev['tanggal_review']))) ?></td>

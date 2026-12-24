@@ -142,6 +142,11 @@ include '../../app/views/layout/sidebar.php';
                         <i class="fa-solid fa-credit-card" aria-hidden="true"></i> Belum ada metode bayar
                     </a>
                     <?php endif; ?>
+                    <?php if ($mitra_selected === []): ?>
+                    <a href="#mitraSection" class="usage-pill text-decoration-none" title="Pilih mitra pengiriman jika toko melayani antar">
+                        <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Belum ada mitra
+                    </a>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -224,7 +229,7 @@ include '../../app/views/layout/sidebar.php';
                     </select>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-4" id="mitraSection">
                     <span id="mitraGroupLabel" class="section-title">Pilih Mitra :</span>
                     <div class="checkbox-container" role="group" aria-labelledby="mitraGroupLabel">
                         <?php while ($m = mysqli_fetch_assoc($mitra)): ?>
