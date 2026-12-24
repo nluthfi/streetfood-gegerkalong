@@ -4785,6 +4785,18 @@ for (const rel of [
             recentWin.streetfoodWriteFavoriteStores(new Set(['9', 'bad', '15']));
             assert.equal(recentStorage.getItem('streetfood_favorite_stores'), JSON.stringify(['9', '15']));
 
+            // Verify unified receipt.js customer-profile helpers normalize & clear safely
+            recentStorage.setItem('streetfood_customer_profile', JSON.stringify(['invalid']));
+            assert.equal(recentWin.streetfoodReadCustomerProfile(), null);
+            recentWin.streetfoodWriteCustomerProfile({ nama: '  Budi  ', telepon: ' 08123456789 ', alamat: '  Jl. Gegerkalong  ' });
+            assert.deepEqual({ ...recentWin.streetfoodReadCustomerProfile() }, {
+                nama: 'Budi',
+                telepon: '08123456789',
+                alamat: 'Jl. Gegerkalong',
+            });
+            recentWin.streetfoodClearCustomerProfile();
+            assert.equal(recentWin.streetfoodReadCustomerProfile(), null);
+
             // Verify toggleReviewsBtn aria-expanded sync in page_menu.php and CSS print/focus rules
             const toggleRevBtn = makeElement({ id: 'toggleReviewsBtn', dataset: { expanded: '0', defaultExpanded: '0' } });
             const revCards = Array.from({ length: 7 }, (_, i) => makeElement({
@@ -4830,6 +4842,12 @@ for (const rel of [
             assert.match(styleCssText, /\.success-icon\s*\{[\s\S]*?#166534/);
             assert.match(styleCssText, /\.success-icon\.is-cancelled\s*\{[\s\S]*?#991b1b/);
             assert.match(styleCssText, /\.status-badge-dikirim,\s*\.order-status-dikirim\s*\{[\s\S]*?#075985/);
+            assert.match(styleCssText, /\.item-unit-price\s*\{/);
+            assert.match(styleCssText, /\.hero-name-title\s*\{/);
+            assert.match(styleCssText, /\.track-result-top h1,\s*\.track-result-top h2\s*\{/);
+            assert.match(styleCssText, /\.track-result h1,\s*\.track-result h2\s*\{/);
+            assert.match(styleCssText, /\.courier-call-link,\s*\.hero-tel-link\s*\{/);
+            assert.match(styleCssText, /\.checkout-store-meta span\s*\{[\s\S]*?flex-wrap:\s*wrap/);
             assert.match(styleCssText, /\.review-write-link:focus-visible/);
             assert.match(formCssText, /\.custom-badge:focus-visible/);
             assert.match(formCssText, /\.review-dist-item:focus-visible/);

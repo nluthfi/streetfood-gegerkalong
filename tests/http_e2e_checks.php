@@ -200,6 +200,7 @@ try {
     );
     $expectedReceiptMapsUrl = google_maps_search_url($menuRow['lokasi'] ?? null);
     $expectedCheckoutTotal = number_format((int) $menuRow['harga'] * 2, 0, ',', '.');
+    $expectedCheckoutTelUrl = tel_url($menuRow['no_telepon'] ?? null);
     e2e_true(
         $checkoutRes['status'] === 200
             && str_contains($checkoutRes['body'], 'Ubah Keranjang')
@@ -207,8 +208,10 @@ try {
             && str_contains($checkoutRes['body'], 'Buat Pesanan · Rp ' . $expectedCheckoutTotal)
             && (!$metodeRow || str_contains($checkoutRes['body'], 'bayar-badge'))
             && (!$mitraRow || (str_contains($checkoutRes['body'], 'Pengiriman tersedia:') && str_contains($checkoutRes['body'], 'mitra-badge')))
+            && (empty($menuRow['lokasi']) || str_contains($checkoutRes['body'], 'id="copyCheckoutStoreAddressBtn"'))
+            && ($expectedCheckoutTelUrl === null || (str_contains($checkoutRes['body'], e($expectedCheckoutTelUrl)) && str_contains($checkoutRes['body'], 'hero-wa-link')))
             && ($expectedReceiptMapsUrl === null || str_contains($checkoutRes['body'], e($expectedReceiptMapsUrl))),
-        'customer checkout GET returns 200 with edit-cart link, formatted submit total, payment & delivery badges, and store Maps link'
+        'customer checkout GET returns 200 with edit-cart link, formatted submit total, payment & delivery badges, store contact, copy button, and store Maps link'
     );
     $checkoutCsrf = extract_csrf($checkoutRes['body'], 'checkout.php');
 
@@ -249,6 +252,7 @@ try {
             && str_contains($receiptRes['body'], 'id="receiptAutoRefreshBar"')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
             && str_contains($receiptRes['body'], 'Rincian Pesanan (2 porsi)')
+            && str_contains($receiptRes['body'], '(@ Rp ' . number_format((int) $menuRow['harga'], 0, ',', '.') . ')')
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'Konfirmasi via WhatsApp'))
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
@@ -326,6 +330,7 @@ try {
     $storePageRes = http_request($baseUrl . '/public/page_menu.php?id_toko=' . $storeId, null, $anonJar);
     e2e_true(
         $storePageRes['status'] === 200
+            && str_contains($storePageRes['body'], '<h1 class="hero-name-title">')
             && str_contains($storePageRes['body'], 'hero-wa-link')
             && str_contains($storePageRes['body'], 'Tersedia Saja (')
             && str_contains($storePageRes['body'], 'class="review-write-link"')
@@ -363,6 +368,7 @@ try {
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
             && str_contains($trackPost['body'], 'Rincian Menu (2 porsi)')
+            && str_contains($trackPost['body'], '(@ Rp ' . number_format((int) $menuRow['harga'], 0, ',', '.') . ')')
             && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
             && ($expectedTrackTelUrl === null || str_contains($trackPost['body'], e($expectedTrackTelUrl)))
             && (!$mitraRow || (str_contains($trackPost['body'], $deliveryAddress) && str_contains($trackPost['body'], e((string) $expectedDeliveryMapsUrl)))),
@@ -1468,6 +1474,7 @@ try {
                 && $courierUpperGet['status'] === 200
                 && str_contains($courierUpperGet['body'], '#' . $createdOrderId)
                 && str_contains($courierGet['body'], '#' . $createdOrderId)
+                && str_contains($courierGet['body'], '<h1 class="track-store-title">')
                 && str_contains($courierGet['body'], 'id="copyOrderCodeBtn"')
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
                 && str_contains($courierGet['body'], 'Muat Ulang')
@@ -1810,9 +1817,10 @@ try {
             && str_contains($ownerDashReviews['body'], 'Ulasan Terbaru')
             && str_contains($ownerDashReviews['body'], $revHighMarker)
             && str_contains($ownerDashReviews['body'], 'admin/ulasan/ulasan.php?rating=low')
+            && str_contains($ownerDashReviews['body'], 'admin/ulasan/ulasan.php?rating=5&amp;q=')
             && str_contains($ownerDashReviews['body'], 'perlu perhatian')
             && (!$otherStoreRow || !str_contains($ownerDashReviews['body'], $otherRevMarker)),
-        'store owner dashboard renders scoped Ulasan Terbaru panel and low-rating triage link'
+        'store owner dashboard renders scoped Ulasan Terbaru panel, linked review ratings, and low-rating triage link'
     );
 
     $ownerLowReviews = http_request($baseUrl . '/admin/ulasan/ulasan.php?rating=low', null, $ownerJar);
@@ -1845,8 +1853,9 @@ try {
     e2e_true(
         $adminDashReviews['status'] === 200
             && str_contains($adminDashReviews['body'], 'Ulasan Terbaru')
-            && str_contains($adminDashReviews['body'], $revHighMarker),
-        'super-admin dashboard renders Ulasan Terbaru panel'
+            && str_contains($adminDashReviews['body'], $revHighMarker)
+            && str_contains($adminDashReviews['body'], 'toko=' . $storeId),
+        'super-admin dashboard renders Ulasan Terbaru panel with store-scoped review links'
     );
 
     // Temporarily mark all menus of tested store sold out and verify catalog badge
@@ -2455,14 +2464,19 @@ try {
     $emptyOwnerUserId = (int) $db->insert_id;
 
     $tokoWarnRes = http_request($baseUrl . '/admin/toko/toko.php?q=' . urlencode($emptyStoreName), null, $adminJar);
+    $editEmptyTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $emptyStoreId, null, $adminJar);
     e2e_true(
         $tokoWarnRes['status'] === 200
             && str_contains($tokoWarnRes['body'], 'Belum ada menu')
             && str_contains($tokoWarnRes['body'], 'Belum ada bayar')
             && str_contains($tokoWarnRes['body'], 'Status Operasional')
             && str_contains($tokoWarnRes['body'], 'Jam Operasional')
-            && str_contains($tokoWarnRes['body'], 'Lihat Etalase'),
-        'admin/toko/toko.php flags stores missing menus/payment and shows modal status, hours, and quick links'
+            && str_contains($tokoWarnRes['body'], 'Lihat Etalase')
+            && $editEmptyTokoRes['status'] === 200
+            && str_contains($editEmptyTokoRes['body'], 'Belum ada metode bayar')
+            && str_contains($editEmptyTokoRes['body'], 'Belum ada mitra')
+            && str_contains($editEmptyTokoRes['body'], 'id="mitraSection"'),
+        'admin/toko/toko.php and edit_toko.php flag stores missing menus/payment/mitra and show status, hours, and quick links'
     );
     $setupTokoList = http_request($baseUrl . '/admin/toko/toko.php?status=setup&q=' . urlencode($emptyStoreName), null, $adminJar);
     $tokoNoBayarList = http_request($baseUrl . '/admin/toko/toko.php?bayar=none&q=' . urlencode($emptyStoreName), null, $adminJar);
