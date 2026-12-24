@@ -23,6 +23,9 @@ foreach (fetch_order_payment_summary($koneksi, build_order_filters(null, [])) as
         $payPerfById[$payId] = $payRow;
     }
 }
+$storesWithoutBayar = (int) ($koneksi->query(
+    'SELECT COUNT(*) AS cnt FROM toko t WHERE NOT EXISTS (SELECT 1 FROM metode_toko mt WHERE mt.id_toko = t.id_toko)'
+)->fetch_assoc()['cnt'] ?? 0);
 
 $successMessages = [
     'tambah' => 'Metode pembayaran berhasil ditambahkan.',
@@ -49,7 +52,13 @@ $errorMessages = [
                 <p>Metode pembayaran yang tersedia (<?= number_format(count($methods)) ?> metode)</p>
             </div>
 
-            <div class="d-flex gap-2 flex-wrap">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($storesWithoutBayar > 0): ?>
+                <a href="<?= e(app_url('admin/toko/toko.php?bayar=none')) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
+                    <span><?= number_format($storesWithoutBayar) ?> toko belum ada bayar</span>
+                </a>
+                <?php endif; ?>
                 <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=bayar')) ?>" class="btn btn-outline-success">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Bayar CSV
                 </a>

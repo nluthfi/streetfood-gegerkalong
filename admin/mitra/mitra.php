@@ -20,6 +20,9 @@ $mitraPerfById = [];
 foreach (fetch_mitra_delivery_summary($koneksi, build_order_filters(null, [])) as $perfRow) {
     $mitraPerfById[(int) $perfRow['id_mitra']] = $perfRow;
 }
+$storesWithoutMitra = (int) ($koneksi->query(
+    'SELECT COUNT(*) AS cnt FROM toko t WHERE NOT EXISTS (SELECT 1 FROM toko_mitra tm WHERE tm.id_toko = t.id_toko)'
+)->fetch_assoc()['cnt'] ?? 0);
 
 $successMessages = [
     'tambah' => 'Data mitra berhasil ditambahkan.',
@@ -46,7 +49,13 @@ $errorMessages = [
                 <p>Mitra Street Food yang tersedia (<?= number_format(count($mitras)) ?> mitra)</p>
             </div>
 
-            <div class="d-flex gap-2 flex-wrap">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <?php if ($storesWithoutMitra > 0): ?>
+                <a href="<?= e(app_url('admin/toko/toko.php?mitra=none')) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
+                    <span><?= number_format($storesWithoutMitra) ?> toko tanpa mitra</span>
+                </a>
+                <?php endif; ?>
                 <a href="<?= e(app_url('admin/pesanan/export_csv.php?mode=mitra')) ?>" class="btn btn-outline-success">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i> Rekap Antar CSV
                 </a>

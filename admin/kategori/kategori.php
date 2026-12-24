@@ -119,7 +119,7 @@ $errorMessages = [
                             <td><?= e($row['kategori_makanan']) ?></td>
                             <td>
                                 <?php if ($jumlahMenu > 0): ?>
-                                <a href="<?= e(app_url('admin/menu/menu.php?kategori=' . $idKategori)) ?>" class="usage-pill text-decoration-none" title="Lihat menu di kategori ini">
+                                <a href="<?= e(app_url('admin/menu/menu.php?kategori=' . $idKategori)) ?>" class="usage-pill<?= $jumlahTersedia === 0 ? ' usage-pill-warn' : '' ?> text-decoration-none" title="<?= e($jumlahTersedia === 0 ? 'Semua menu di kategori ini sedang habis' : 'Lihat menu di kategori ini') ?>">
                                     <?= number_format($jumlahTersedia) ?> / <?= number_format($jumlahMenu) ?> menu
                                 </a>
                                 <?php else: ?>
