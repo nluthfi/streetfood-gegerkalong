@@ -248,6 +248,7 @@ try {
             && str_contains($receiptRes['body'], 'reorderBtn')
             && str_contains($receiptRes['body'], 'id="receiptAutoRefreshBar"')
             && str_contains($receiptRes['body'], 'Waktu Pesan')
+            && str_contains($receiptRes['body'], 'Rincian Pesanan (2 porsi)')
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'Konfirmasi via WhatsApp'))
             && ($expectedStoreTelUrl === null || str_contains($receiptRes['body'], 'href="' . e($expectedStoreTelUrl) . '"'))
             && ($expectedReceiptMapsUrl === null || str_contains($receiptRes['body'], e($expectedReceiptMapsUrl)))
@@ -327,6 +328,7 @@ try {
         $storePageRes['status'] === 200
             && str_contains($storePageRes['body'], 'hero-wa-link')
             && str_contains($storePageRes['body'], 'Tersedia Saja (')
+            && str_contains($storePageRes['body'], 'class="review-write-link"')
             && (!$mitraRow || str_contains($storePageRes['body'], 'assets/images/logo/'))
             && !str_contains($storePageRes['body'], 'admin/dashboard.php'),
         'public/page_menu.php renders WhatsApp contact link, logo badges, available menu count chip, and hides Dashboard link when anonymous'
@@ -360,6 +362,7 @@ try {
             && str_contains($trackPost['body'], 'selfCancelReasonPresets')
             && str_contains($trackPost['body'], 'reorderBtn')
             && str_contains($trackPost['body'], 'id="trackAutoRefreshBar"')
+            && str_contains($trackPost['body'], 'Rincian Menu (2 porsi)')
             && ($expectedTrackMapsUrl === null || str_contains($trackPost['body'], e($expectedTrackMapsUrl)))
             && ($expectedTrackTelUrl === null || str_contains($trackPost['body'], e($expectedTrackTelUrl)))
             && (!$mitraRow || (str_contains($trackPost['body'], $deliveryAddress) && str_contains($trackPost['body'], e((string) $expectedDeliveryMapsUrl)))),
@@ -445,9 +448,11 @@ try {
     $adminLoginPage = http_request($baseUrl . '/admin/auth/login.php', null, $adminJar);
     e2e_true(
         $adminLoginPage['status'] === 200
+            && str_contains($adminLoginPage['body'], '<main class="login-container')
+            && str_contains($adminLoginPage['body'], '<h1 class="h5')
             && str_contains($adminLoginPage['body'], '>Username</label>')
             && !str_contains($adminLoginPage['body'], 'Username atau Email'),
-        'admin/auth/login.php displays clean Username label'
+        'admin/auth/login.php displays clean Username label and semantic main/h1 landmark'
     );
     $adminLoginCsrf = extract_csrf($adminLoginPage['body'], 'admin login');
     $adminLoginPost = http_request(
@@ -1473,6 +1478,7 @@ try {
                 && str_contains($courierGet['body'], rawurlencode('sedang dalam perjalanan'))
                 && str_contains($courierGet['body'], rawurlencode('Alamat antar'))
                 && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
+                && str_contains($courierGet['body'], 'Daftar Item (2 porsi)')
                 && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
             'kurir.php renders order details, completion button, auto-refresh bar, store address copy, refresh link, status-aware WhatsApp link, Maps link, and copy address button'
         );
@@ -2435,6 +2441,8 @@ try {
             && str_contains($tokoNoOwnerWarn['body'], 'class="usage-pill usage-pill-warn" title="Buat akun pemilik toko ini"')
             && $usersEmptyStoreFocus['status'] === 200
             && preg_match('/id="username"[^>]*autofocus/', $usersEmptyStoreFocus['body']) === 1
+            && str_contains($usersEmptyStoreFocus['body'], 'toko belum ada akun aktif')
+            && str_contains($usersEmptyStoreFocus['body'], e($emptyStoreName) . ' (belum ada akun)')
             && $dashSetupRes['status'] === 200
             && str_contains($dashSetupRes['body'], 'toko.php?status=setup')
             && str_contains($dashSetupRes['body'], 'perlu setup'),
@@ -3040,6 +3048,7 @@ try {
                     && $kategoriPageRes['status'] === 200
                     && str_contains($kategoriPageRes['body'], 'Rekap Kategori CSV')
                     && str_contains($kategoriPageRes['body'], 'Terjual &amp; Omzet')
+                    && str_contains($kategoriPageRes['body'], 'sort=terlaris')
                     && $kategoriCsvRes['status'] === 200
                     && str_starts_with($kategoriCsvRes['body'], "\xEF\xBB\xBF")
                     && str_contains($kategoriCsvRes['body'], '"ID Kategori","Kategori Makanan","Total Menu","Menu Tersedia","Terjual (Porsi)","Total Penjualan (Rp)"')
@@ -3054,8 +3063,13 @@ try {
                     && str_contains($formCssRes['body'], '.admin-nav .nav-link:focus-visible')
                     && str_contains($formCssRes['body'], '.modal-content .btn-close:focus-visible')
                     && str_contains($formCssRes['body'], '.checkbox-card input:focus-visible')
+                    && str_contains($formCssRes['body'], '.review-dist-item:focus-visible')
+                    && str_contains($formCssRes['body'], '.form-control:focus-visible')
+                    && str_contains($styleCssRes['body'], '.status-badge-dikirim')
+                    && str_contains($styleCssRes['body'], '.review-write-link:focus-visible')
                     && str_contains($styleCssRes['body'], '.quick-order-input:focus-visible')
-                    && str_contains($loginCssRes['body'], '.form-control-kustom:focus-visible'),
+                    && str_contains($loginCssRes['body'], '.form-control-kustom:focus-visible')
+                    && str_contains($loginCssRes['body'], '.password-toggle-btn:focus-visible'),
                 'pesanan renders AOV/cancel pills, kategori exports CSV, receipt hides auto-refresh when terminal, and CSS defines extended focus-visible rings'
             );
         } finally {

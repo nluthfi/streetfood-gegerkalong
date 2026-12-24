@@ -4775,6 +4775,15 @@ for (const rel of [
             assert.equal(cappedOrders.length, 8);
             assert.equal(cappedOrders[0].id, 209);
             assert.equal(cappedOrders[7].id, 202);
+            recentWin.streetfoodClearRecentOrders();
+            assert.equal(recentWin.streetfoodReadRecentOrders().length, 0);
+            assert.equal(recentStorage.getItem('streetfood_recent_orders'), null);
+
+            // Verify unified receipt.js favorite-stores helpers sanitize invalid IDs
+            recentStorage.setItem('streetfood_favorite_stores', JSON.stringify(['abc', '12', 0, '4']));
+            assert.equal([...recentWin.streetfoodReadFavoriteStores()].join(','), '12,4');
+            recentWin.streetfoodWriteFavoriteStores(new Set(['9', 'bad', '15']));
+            assert.equal(recentStorage.getItem('streetfood_favorite_stores'), JSON.stringify(['9', '15']));
 
             // Verify toggleReviewsBtn aria-expanded sync in page_menu.php and CSS print/focus rules
             const toggleRevBtn = makeElement({ id: 'toggleReviewsBtn', dataset: { expanded: '0', defaultExpanded: '0' } });
@@ -4820,7 +4829,11 @@ for (const rel of [
             const formCssText = fs.readFileSync(path.join(rootDir, 'public/assets/css/form.css'), 'utf8');
             assert.match(styleCssText, /\.success-icon\s*\{[\s\S]*?#166534/);
             assert.match(styleCssText, /\.success-icon\.is-cancelled\s*\{[\s\S]*?#991b1b/);
+            assert.match(styleCssText, /\.status-badge-dikirim,\s*\.order-status-dikirim\s*\{[\s\S]*?#075985/);
+            assert.match(styleCssText, /\.review-write-link:focus-visible/);
             assert.match(formCssText, /\.custom-badge:focus-visible/);
+            assert.match(formCssText, /\.review-dist-item:focus-visible/);
+            assert.match(formCssText, /\.form-control:focus-visible/);
         }
     }
 }
