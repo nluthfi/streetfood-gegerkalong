@@ -14,7 +14,7 @@ if (!$idToko || $idToko < 1 || $rawCart === '') {
 $storeExists = false;
 try {
     $storeStmt = $koneksi->prepare(
-        'SELECT id_toko, nama_toko, lokasi, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1'
+        'SELECT id_toko, nama_toko, lokasi, no_telepon, jam_buka, jam_tutup, is_paused, catatan_toko FROM toko WHERE id_toko = ? LIMIT 1'
     );
     $storeStmt->bind_param('i', $idToko);
     $storeStmt->execute();
@@ -57,6 +57,7 @@ try {
     $totalQty = 0;
     $storeName = $storeRow['nama_toko'] ?? 'Toko';
     $storeLokasi = $storeRow['lokasi'] ?? '';
+    $storePhone = trim((string) ($storeRow['no_telepon'] ?? ''));
     $storeNotice = trim((string) ($storeRow['catatan_toko'] ?? ''));
     $hoursLabel = format_operating_hours($storeRow['jam_buka'] ?? null, $storeRow['jam_tutup'] ?? null);
 
@@ -152,13 +153,20 @@ try {
     <div class="checkout-card">
         <h1>Checkout</h1>
         <p><?= e($storeName) ?></p>
-        <?php if ($storeLokasi !== '' || $hoursLabel !== ''):
-            $checkoutStoreMapsUrl = $storeLokasi !== '' ? google_maps_search_url($storeLokasi) : null;
+        <?php
+        $checkoutStoreMapsUrl = $storeLokasi !== '' ? google_maps_search_url($storeLokasi) : null;
+        $checkoutStoreTelUrl = tel_url($storePhone);
+        $checkoutStoreWaUrl = whatsapp_url(
+            $storePhone,
+            "Halo *{$storeName}*, saya ingin bertanya sebelum checkout di Street Food Gegerkalong."
+        );
+        if ($storeLokasi !== '' || $hoursLabel !== '' || $checkoutStoreTelUrl !== null || $checkoutStoreWaUrl !== null):
         ?>
         <div class="checkout-store-meta">
             <?php if ($storeLokasi !== ''): ?>
             <span>
                 <i class="fas fa-map-marker-alt" style="color:var(--accent2)" aria-hidden="true"></i> <?= e($storeLokasi) ?>
+                <button type="button" id="copyCheckoutStoreAddressBtn" class="btn-copy-code" data-copy-text="<?= e($storeLokasi) ?>">Salin</button>
                 <?php if ($checkoutStoreMapsUrl !== null): ?>
                 <a class="courier-map-link" href="<?= e($checkoutStoreMapsUrl) ?>" target="_blank" rel="noopener">
                     <i class="fas fa-location-dot" aria-hidden="true"></i> Maps
@@ -168,6 +176,19 @@ try {
             <?php endif; ?>
             <?php if ($hoursLabel !== ''): ?>
             <span><i class="fas fa-clock" style="color:var(--blue)" aria-hidden="true"></i> <?= e($hoursLabel) ?></span>
+            <?php endif; ?>
+            <?php if ($checkoutStoreTelUrl !== null || $checkoutStoreWaUrl !== null): ?>
+            <span>
+                <i class="fas fa-phone" style="color:var(--green)" aria-hidden="true"></i>
+                <?php if ($checkoutStoreTelUrl !== null): ?>
+                <a href="<?= e($checkoutStoreTelUrl) ?>" class="hero-tel-link"><?= e($storePhone) ?></a>
+                <?php endif; ?>
+                <?php if ($checkoutStoreWaUrl !== null): ?>
+                <a href="<?= e($checkoutStoreWaUrl) ?>" target="_blank" rel="noopener" class="hero-wa-link">
+                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat WA
+                </a>
+                <?php endif; ?>
+            </span>
             <?php endif; ?>
         </div>
         <?php endif; ?>
