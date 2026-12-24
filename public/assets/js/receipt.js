@@ -89,6 +89,39 @@
         } catch (_) {}
     };
 
+    const CUSTOMER_PROFILE_KEY = 'streetfood_customer_profile';
+    const readCustomerProfile = () => {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY) || 'null');
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+            const profile = {
+                nama: typeof parsed.nama === 'string' ? parsed.nama.trim() : '',
+                telepon: typeof parsed.telepon === 'string' ? parsed.telepon.trim() : '',
+                alamat: typeof parsed.alamat === 'string' ? parsed.alamat.trim() : '',
+            };
+            return (profile.nama || profile.telepon || profile.alamat) ? profile : null;
+        } catch (_) {
+            return null;
+        }
+    };
+    const writeCustomerProfile = (profile) => {
+        if (!profile || typeof profile !== 'object') return null;
+        const normalized = {
+            nama: typeof profile.nama === 'string' ? profile.nama.trim() : '',
+            telepon: typeof profile.telepon === 'string' ? profile.telepon.trim() : '',
+            alamat: typeof profile.alamat === 'string' ? profile.alamat.trim() : '',
+        };
+        try {
+            localStorage.setItem(CUSTOMER_PROFILE_KEY, JSON.stringify(normalized));
+        } catch (_) {}
+        return normalized;
+    };
+    const clearCustomerProfile = () => {
+        try {
+            localStorage.removeItem(CUSTOMER_PROFILE_KEY);
+        } catch (_) {}
+    };
+
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
         window.streetfoodReadRecentOrders = readRecentOrders;
@@ -97,6 +130,9 @@
         window.streetfoodFavoriteStoresKey = FAV_STORES_KEY;
         window.streetfoodReadFavoriteStores = readFavoriteStores;
         window.streetfoodWriteFavoriteStores = writeFavoriteStores;
+        window.streetfoodReadCustomerProfile = readCustomerProfile;
+        window.streetfoodWriteCustomerProfile = writeCustomerProfile;
+        window.streetfoodClearCustomerProfile = clearCustomerProfile;
         window.streetfoodSyncNonBlankValidity = (input, message) => {
             if (!input || typeof input.setCustomValidity !== 'function') return true;
             const raw = input.value || '';

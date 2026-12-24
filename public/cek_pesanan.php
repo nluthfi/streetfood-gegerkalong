@@ -537,12 +537,12 @@ $statusMeta = [
         };
 
         if (phoneInput && !phoneInput.value) {
-            try {
-                const savedProfile = JSON.parse(localStorage.getItem('streetfood_customer_profile') || 'null');
-                if (savedProfile && typeof savedProfile.telepon === 'string' && savedProfile.telepon.trim() !== '') {
-                    phoneInput.value = savedProfile.telepon.trim();
-                }
-            } catch (_) {}
+            const savedProfile = typeof window.streetfoodReadCustomerProfile === 'function'
+                ? window.streetfoodReadCustomerProfile()
+                : null;
+            if (savedProfile && savedProfile.telepon) {
+                phoneInput.value = savedProfile.telepon;
+            }
         }
 
         const syncLookupPhoneValidity = () =>

@@ -1543,15 +1543,15 @@ $storeMetaDescription = implode(' · ', $metaParts);
         });
     }
 
-    try {
-        const reviewerInput = document.getElementById('nama_pengulas');
-        if (reviewerInput && !reviewerInput.value) {
-            const savedProfile = JSON.parse(localStorage.getItem('streetfood_customer_profile') || 'null');
-            if (savedProfile && typeof savedProfile.nama === 'string' && savedProfile.nama.trim() !== '') {
-                reviewerInput.value = savedProfile.nama.trim();
-            }
+    const reviewerInput = document.getElementById('nama_pengulas');
+    if (reviewerInput && !reviewerInput.value) {
+        const savedProfile = typeof window !== 'undefined' && typeof window.streetfoodReadCustomerProfile === 'function'
+            ? window.streetfoodReadCustomerProfile()
+            : null;
+        if (savedProfile && savedProfile.nama) {
+            reviewerInput.value = savedProfile.nama;
         }
-    } catch (_) {}
+    }
 
     if (typeof window.addEventListener === 'function') {
         const syncCartFromExternalChange = () => {

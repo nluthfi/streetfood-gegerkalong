@@ -303,22 +303,21 @@ try {
     const namaInput = document.getElementById('nama');
     const telInput = document.getElementById('telepon');
     const rememberBox = document.getElementById('rememberCustomerProfile');
-    const PROFILE_KEY = 'streetfood_customer_profile';
 
-    try {
-        const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-        if (saved && typeof saved === 'object') {
-            if (namaInput && !namaInput.value && typeof saved.nama === 'string') namaInput.value = saved.nama;
-            if (telInput && !telInput.value && typeof saved.telepon === 'string') telInput.value = saved.telepon;
-            if (addressInput && !addressInput.value && typeof saved.alamat === 'string') addressInput.value = saved.alamat;
-            if (rememberBox) rememberBox.checked = true;
-        }
-    } catch (_) {}
+    const saved = typeof window.streetfoodReadCustomerProfile === 'function'
+        ? window.streetfoodReadCustomerProfile()
+        : null;
+    if (saved) {
+        if (namaInput && !namaInput.value && saved.nama) namaInput.value = saved.nama;
+        if (telInput && !telInput.value && saved.telepon) telInput.value = saved.telepon;
+        if (addressInput && !addressInput.value && saved.alamat) addressInput.value = saved.alamat;
+        if (rememberBox) rememberBox.checked = true;
+    }
 
     if (rememberBox) {
         rememberBox.addEventListener('change', () => {
-            if (!rememberBox.checked) {
-                try { localStorage.removeItem(PROFILE_KEY); } catch (_) {}
+            if (!rememberBox.checked && typeof window.streetfoodClearCustomerProfile === 'function') {
+                window.streetfoodClearCustomerProfile();
             }
         });
     }
@@ -354,17 +353,15 @@ try {
             },
             onSubmit: () => {
                 if (rememberBox) {
-                    try {
-                        if (rememberBox.checked) {
-                            localStorage.setItem(PROFILE_KEY, JSON.stringify({
-                                nama: (namaInput ? namaInput.value : '').trim(),
-                                telepon: (telInput ? telInput.value : '').trim(),
-                                alamat: (addressInput ? addressInput.value : '').trim(),
-                            }));
-                        } else {
-                            localStorage.removeItem(PROFILE_KEY);
-                        }
-                    } catch (_) {}
+                    if (rememberBox.checked && typeof window.streetfoodWriteCustomerProfile === 'function') {
+                        window.streetfoodWriteCustomerProfile({
+                            nama: namaInput ? namaInput.value : '',
+                            telepon: telInput ? telInput.value : '',
+                            alamat: addressInput ? addressInput.value : '',
+                        });
+                    } else if (!rememberBox.checked && typeof window.streetfoodClearCustomerProfile === 'function') {
+                        window.streetfoodClearCustomerProfile();
+                    }
                 }
             },
             onPageshow: () => {
