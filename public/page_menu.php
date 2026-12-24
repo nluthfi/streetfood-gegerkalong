@@ -746,16 +746,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         sort: <?= json_encode($sort_menu, JSON_UNESCAPED_UNICODE) ?>,
     };
 
-    const FAV_STORES_KEY = 'streetfood_favorite_stores';
-    function loadFavoriteStores() {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(FAV_STORES_KEY) || '[]');
-            if (Array.isArray(parsed)) {
-                return new Set(parsed.map(String).filter(id => /^\d+$/.test(id)));
-            }
-        } catch (_) {}
-        return new Set();
-    }
+    const FAV_STORES_KEY = (typeof window !== 'undefined' && window.streetfoodFavoriteStoresKey) || 'streetfood_favorite_stores';
+    const loadFavoriteStores = () =>
+        typeof window.streetfoodReadFavoriteStores === 'function' ? window.streetfoodReadFavoriteStores() : new Set();
 
     function syncStoreFavoriteBtn() {
         const btn = document.getElementById('storeFavBtn');
@@ -772,7 +765,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         const key = String(STORE_ID);
         if (favs.has(key)) favs.delete(key);
         else favs.add(key);
-        try { localStorage.setItem(FAV_STORES_KEY, JSON.stringify([...favs])); } catch (_) {}
+        if (typeof window.streetfoodWriteFavoriteStores === 'function') {
+            window.streetfoodWriteFavoriteStores(favs);
+        }
         syncStoreFavoriteBtn();
     }
 

@@ -488,7 +488,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
 
     <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
     <script>
-    const FAV_STORES_KEY = 'streetfood_favorite_stores';
+    const FAV_STORES_KEY = (typeof window !== 'undefined' && window.streetfoodFavoriteStoresKey) || 'streetfood_favorite_stores';
     // simpan state filter
     const state = {
         search: '',
@@ -508,23 +508,16 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         sort: '',
     };
 
-    function loadFavoriteStores() {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(FAV_STORES_KEY) || '[]');
-            if (Array.isArray(parsed)) {
-                return new Set(parsed.map(String).filter(id => /^\d+$/.test(id)));
-            }
-        } catch (_) {}
-        return new Set();
-    }
+    const loadFavoriteStores = () =>
+        typeof window.streetfoodReadFavoriteStores === 'function' ? window.streetfoodReadFavoriteStores() : new Set();
 
     let favoriteStores = loadFavoriteStores();
 
-    function saveFavoriteStores() {
-        try {
-            localStorage.setItem(FAV_STORES_KEY, JSON.stringify([...favoriteStores]));
-        } catch (_) {}
-    }
+    const saveFavoriteStores = () => {
+        if (typeof window.streetfoodWriteFavoriteStores === 'function') {
+            window.streetfoodWriteFavoriteStores(favoriteStores);
+        }
+    };
 
     function syncFavoriteUI() {
         document.querySelectorAll('.store-fav-btn[data-fav-id]').forEach(btn => {

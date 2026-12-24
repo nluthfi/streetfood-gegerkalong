@@ -66,11 +66,37 @@
         } catch (_) {}
         return next;
     };
+    const clearRecentOrders = () => {
+        try {
+            localStorage.removeItem(RECENT_ORDERS_KEY);
+        } catch (_) {}
+    };
+
+    const FAV_STORES_KEY = 'streetfood_favorite_stores';
+    const readFavoriteStores = () => {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(FAV_STORES_KEY) || '[]');
+            if (Array.isArray(parsed)) {
+                return new Set(parsed.map(String).filter(id => /^\d+$/.test(id)));
+            }
+        } catch (_) {}
+        return new Set();
+    };
+    const writeFavoriteStores = (favs) => {
+        try {
+            const normalized = [...favs].map(String).filter(id => /^\d+$/.test(id));
+            localStorage.setItem(FAV_STORES_KEY, JSON.stringify(normalized));
+        } catch (_) {}
+    };
 
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
         window.streetfoodReadRecentOrders = readRecentOrders;
         window.streetfoodRememberRecentOrder = rememberRecentOrder;
+        window.streetfoodClearRecentOrders = clearRecentOrders;
+        window.streetfoodFavoriteStoresKey = FAV_STORES_KEY;
+        window.streetfoodReadFavoriteStores = readFavoriteStores;
+        window.streetfoodWriteFavoriteStores = writeFavoriteStores;
         window.streetfoodSyncNonBlankValidity = (input, message) => {
             if (!input || typeof input.setCustomValidity !== 'function') return true;
             const raw = input.value || '';

@@ -677,7 +677,8 @@ for (const rel of [
             addEventListener() {},
         },
     };
-    vm.runInNewContext(indexScript, ctx);
+    const receiptBundleForIndex = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInNewContext(receiptBundleForIndex + '\n' + indexScript, ctx);
     assert.equal(cartPill1.hidden, true);
     assert.equal(cartPill2.hidden, false);
     assert.equal(cartPill2.textContent, '3 item di keranjang');
@@ -720,7 +721,8 @@ for (const rel of [
         window: { location: { pathname: '/public/index.php', search: '' }, history: { replaceState() {} }, addEventListener() {} },
         document: { getElementById: id => midnightIds[id] || null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
     };
-    vm.runInNewContext(indexScript, midnightCtx);
+    const receiptBundleForMidnight = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInNewContext(receiptBundleForMidnight + '\n' + indexScript, midnightCtx);
     assert.equal(midnightCtx.nowMin(), 5);
     assert.equal(midnightCtx.isTokoOpen('00:00:00', '02:00:00', false), true);
     const indexPhpHtml = fs.readFileSync(path.join(rootDir, 'public/index.php'), 'utf8');
@@ -2255,7 +2257,8 @@ for (const rel of [
             addEventListener() {},
         },
     };
-    vm.runInNewContext(extPmRaw, sortCtx);
+    const favReceiptJs = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8');
+    vm.runInNewContext(favReceiptJs + '\n' + extPmRaw, sortCtx);
     assert.equal(storeFavBtn.classList.contains('active'), false);
     favStorage.setItem('streetfood_favorite_stores', JSON.stringify(['2']));
     sortWinListeners.storage.forEach(fn => fn({ key: 'streetfood_favorite_stores' }));
@@ -2325,7 +2328,7 @@ for (const rel of [
             addEventListener() {},
         },
     };
-    vm.runInNewContext(extractScripts('public/index.php')[0], idxFavCtx);
+    vm.runInNewContext(favReceiptJs + '\n' + extractScripts('public/index.php')[0], idxFavCtx);
     assert.equal(idxFavIds.statBuka.textContent, 1);
     idxFavIds.sortSelect.value = 'nama_az';
     idxFavCtx.applyFilters(false);

@@ -506,7 +506,6 @@ $statusMeta = [
     <script src="assets/js/receipt.js?v=<?= asset_version() ?>"></script>
     <script>
     (() => {
-        const RECENT_KEY = 'streetfood_recent_orders';
         const verifiedOrder = <?= $order ? json_encode([
             'id' => (int) $order['id_pesanan'],
             'toko' => (string) $order['nama_toko'],
@@ -643,7 +642,9 @@ $statusMeta = [
 
         if (clearBtn) {
             clearBtn.addEventListener('click', () => {
-                try { localStorage.removeItem(RECENT_KEY); } catch (_) {}
+                if (typeof window.streetfoodClearRecentOrders === 'function') {
+                    window.streetfoodClearRecentOrders();
+                }
                 hideRecentHint();
                 renderRecentOrders();
             });
