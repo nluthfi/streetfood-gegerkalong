@@ -200,7 +200,7 @@ $storeWaUrl = $storeWaCta['url'];
         <div class="success-items">
             <?php foreach ($details as $d): ?>
             <div class="success-item">
-                <span><?= e($d['nama_menu']) ?> × <?= (int)$d['jumlah'] ?></span>
+                <span><?= e($d['nama_menu']) ?> × <?= (int)$d['jumlah'] ?><?php if ((int)$d['jumlah'] > 1 && (int)($d['harga_satuan'] ?? 0) > 0): ?> <small class="item-unit-price">(@ Rp <?= number_format((int)$d['harga_satuan'], 0, ',', '.') ?>)</small><?php endif; ?></span>
                 <strong>Rp <?= number_format((int)$d['subtotal'], 0, ',', '.') ?></strong>
             </div>
             <?php endforeach; ?>

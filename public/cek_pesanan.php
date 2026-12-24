@@ -418,7 +418,7 @@ $statusMeta = [
                 <h3>Rincian Menu (<?= number_format($totalTrackQty) ?> porsi)</h3>
                 <?php foreach ($details as $item): ?>
                 <div class="track-item-row">
-                    <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?></span>
+                    <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?><?php if ((int) $item['jumlah'] > 1 && (int) ($item['harga_satuan'] ?? 0) > 0): ?> <small class="item-unit-price">(@ Rp <?= number_format((int) $item['harga_satuan'], 0, ',', '.') ?>)</small><?php endif; ?></span>
                     <strong>Rp <?= number_format((int) $item['subtotal'], 0, ',', '.') ?></strong>
                 </div>
                 <?php endforeach; ?>

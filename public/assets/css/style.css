@@ -3337,6 +3337,7 @@ body {
     .success-header p,
     .track-meta-row span:first-child,
     .track-items h3,
+    .item-unit-price,
     .track-date,
     .track-updated-at,
     .track-status-desc,
@@ -4073,6 +4074,12 @@ a.meta-item.rating-item:hover {
 .review-trend-delta.is-down {
     background: rgba(239, 68, 68, 0.16);
     color: #fca5a5;
+}
+
+.item-unit-price {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-muted);
 }
 
 .logo:focus-visible,
