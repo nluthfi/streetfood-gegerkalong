@@ -1148,25 +1148,20 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
         searchInputEl.focus();
     });
 
+    const CART_KEY_PREFIX = (typeof window !== 'undefined' && window.streetfoodCartKeyPrefix) || 'streetfood_cart_toko_';
+
     function syncStoreCartBadges() {
         document.querySelectorAll('.store-cart-pill[data-cart-store]').forEach(el => {
             const storeId = el.dataset.cartStore || '';
+            const parsed = typeof window.streetfoodReadStoreCart === 'function'
+                ? window.streetfoodReadStoreCart(storeId)
+                : {};
             let totalQty = 0;
             let totalAmount = 0;
-            try {
-                const parsed = JSON.parse(localStorage.getItem('streetfood_cart_toko_' + storeId) || '{}');
-                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                    Object.values(parsed).forEach(item => {
-                        const qty = parseInt(item && item.qty, 10) || 0;
-                        const harga = parseInt(item && item.harga, 10) || 0;
-                        if (qty > 0) {
-                            const capped = Math.min(99, qty);
-                            totalQty += capped;
-                            if (harga > 0) totalAmount += harga * capped;
-                        }
-                    });
-                }
-            } catch (_) {}
+            Object.values(parsed).forEach(item => {
+                totalQty += item.qty;
+                if (item.harga > 0) totalAmount += item.harga * item.qty;
+            });
             el.hidden = totalQty === 0;
             el.textContent = totalQty > 0
                 ? totalQty + ' item di keranjang' + (totalAmount > 0 ? ' · Rp ' + totalAmount.toLocaleString('id-ID') : '')
@@ -1208,7 +1203,7 @@ $homeDescription = 'Direktori ' . count($rows) . ' UMKM kuliner Street Food Gege
             }
         });
         window.addEventListener('storage', (e) => {
-            if (!e || !e.key || e.key.startsWith('streetfood_cart_toko_')) {
+            if (!e || !e.key || e.key.startsWith(CART_KEY_PREFIX)) {
                 syncStoreCartBadges();
             }
             if (!e || !e.key || e.key === FAV_STORES_KEY) {

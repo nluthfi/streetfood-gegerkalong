@@ -1322,7 +1322,7 @@ for (const rel of [
             addEventListener() {},
         },
     });
-    vm.runInContext(pageMenuRaw, emptySyncCtx);
+    vm.runInContext(receiptJs + '\n' + pageMenuRaw, emptySyncCtx);
     assert.equal(emptySyncOverlay.classList.contains('show'), true);
     assert.equal(emptySyncDrawer.classList.contains('show'), true);
     assert.equal(emptySyncNotice.hidden, false);
@@ -2184,7 +2184,7 @@ for (const rel of [
             addEventListener() {},
         },
     };
-    vm.runInNewContext(extPmRaw, extCtx);
+    vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + extPmRaw, extCtx);
     extNotice.hidden = false;
     extWinListeners.storage.forEach(fn => fn({ key: 'streetfood_cart_toko_2' }));
     assert.equal(extNotice.hidden, true);
@@ -2575,7 +2575,7 @@ for (const rel of [
                 addEventListener() {},
             },
         };
-        vm.runInNewContext(shareScript, cartCtx);
+        vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8') + '\n' + shareScript, cartCtx);
         cartCtx.renderCartDrawer();
         assert.ok(cartListEl.innerHTML.includes('<div class="cart-item-img"><i class="fas fa-utensils" aria-hidden="true"></i></div>'));
         assert.ok(cartListEl.innerHTML.includes('onerror="this.parentElement.innerHTML='));
@@ -2906,7 +2906,8 @@ for (const rel of [
                 addEventListener() {},
             },
         };
-        const cartPmSrc = extractScripts('public/page_menu.php')[0]
+        const cartPmSrc = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/page_menu.php')[0]
             .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 2;')
             .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
             .replace(/search: [^\n]*/, 'search: "",')
@@ -3541,7 +3542,8 @@ for (const rel of [
         cartDrawerEl2.querySelectorAll = () => [cartCloseBtn, cartCheckoutBtn];
         const cartFloatEl2 = makeElement({ id: 'cartFloat' });
         const emptyPmDocListeners = {};
-        const emptyPmSrc = extractScripts('public/page_menu.php')[0]
+        const emptyPmSrc = fs.readFileSync(path.join(rootDir, 'public/assets/js/receipt.js'), 'utf8')
+            + '\n' + extractScripts('public/page_menu.php')[0]
             .replace(/const STORE_ID = [^\n]*;/, 'const STORE_ID = 5;')
             .replace(/const STORE_CAN_ORDER = [^\n]*;/, 'const STORE_CAN_ORDER = true;')
             .replace(/search: [^\n]*/, 'search: "",')

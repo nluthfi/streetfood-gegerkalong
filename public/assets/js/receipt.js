@@ -122,6 +122,54 @@
         } catch (_) {}
     };
 
+    const CART_KEY_PREFIX = 'streetfood_cart_toko_';
+    const normalizeStoreId = (storeId) => {
+        const key = String(storeId || '').trim();
+        return /^[1-9]\d*$/.test(key) ? key : '';
+    };
+    const normalizeStoreCart = (rawCart) => {
+        const next = {};
+        if (!rawCart || typeof rawCart !== 'object' || Array.isArray(rawCart)) return next;
+        Object.entries(rawCart).forEach(([id, item]) => {
+            if (!/^[1-9]\d*$/.test(id) || !item || typeof item !== 'object') return;
+            const qty = parseInt(item.qty, 10);
+            const harga = item.harga == null || item.harga === '' ? 0 : parseInt(item.harga, 10);
+            if (!Number.isFinite(qty) || qty < 1 || !Number.isFinite(harga) || harga < 0) return;
+            next[id] = {
+                nama: String(item.nama || ''),
+                harga,
+                foto: String(item.foto || ''),
+                qty: Math.min(99, qty),
+            };
+        });
+        return next;
+    };
+    const readStoreCart = (storeId) => {
+        const sid = normalizeStoreId(storeId);
+        if (!sid) return {};
+        try {
+            return normalizeStoreCart(JSON.parse(localStorage.getItem(CART_KEY_PREFIX + sid) || '{}'));
+        } catch (_) {
+            return {};
+        }
+    };
+    const writeStoreCart = (storeId, cart) => {
+        const sid = normalizeStoreId(storeId);
+        if (!sid) return {};
+        const normalized = normalizeStoreCart(cart);
+        try {
+            localStorage.setItem(CART_KEY_PREFIX + sid, JSON.stringify(normalized));
+        } catch (_) {}
+        return normalized;
+    };
+    const clearStoreCart = (storeId) => {
+        const sid = normalizeStoreId(storeId);
+        if (!sid) return;
+        try {
+            localStorage.removeItem(CART_KEY_PREFIX + sid);
+        } catch (_) {}
+    };
+
     if (typeof window !== 'undefined') {
         window.streetfoodCopyText = copyTextWithFallback;
         window.streetfoodReadRecentOrders = readRecentOrders;
@@ -133,6 +181,10 @@
         window.streetfoodReadCustomerProfile = readCustomerProfile;
         window.streetfoodWriteCustomerProfile = writeCustomerProfile;
         window.streetfoodClearCustomerProfile = clearCustomerProfile;
+        window.streetfoodCartKeyPrefix = CART_KEY_PREFIX;
+        window.streetfoodReadStoreCart = readStoreCart;
+        window.streetfoodWriteStoreCart = writeStoreCart;
+        window.streetfoodClearStoreCart = clearStoreCart;
         window.streetfoodSyncNonBlankValidity = (input, message) => {
             if (!input || typeof input.setCustomValidity !== 'function') return true;
             const raw = input.value || '';
@@ -410,22 +462,21 @@
             if (!storeId) return;
             try {
                 const incoming = JSON.parse(reorderBtn.dataset.items || '{}');
-                const key = 'streetfood_cart_toko_' + storeId;
-                const existing = JSON.parse(localStorage.getItem(key) || '{}');
-                const merged = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? { ...existing } : {};
+                const merged = { ...readStoreCart(storeId) };
                 Object.entries(incoming).forEach(([id, item]) => {
-                    const qty = parseInt(item && item.qty, 10) || 0;
+                    if (!/^[1-9]\d*$/.test(id) || !item || typeof item !== 'object') return;
+                    const qty = parseInt(item.qty, 10) || 0;
                     if (qty < 1) return;
-                    const prev = merged[id] && typeof merged[id] === 'object' ? (parseInt(merged[id].qty, 10) || 0) : 0;
-                    const existingFoto = merged[id] && typeof merged[id] === 'object' ? String(merged[id].foto || '') : '';
+                    const prev = merged[id] ? (parseInt(merged[id].qty, 10) || 0) : 0;
+                    const existingFoto = merged[id] ? String(merged[id].foto || '') : '';
                     merged[id] = {
                         nama: String(item.nama || ''),
-                        harga: parseInt(item.harga, 10) || 0,
+                        harga: Math.max(0, parseInt(item.harga, 10) || 0),
                         foto: String(item.foto || '') || existingFoto,
                         qty: Math.min(99, prev + qty),
                     };
                 });
-                localStorage.setItem(key, JSON.stringify(merged));
+                writeStoreCart(storeId, merged);
             } catch (_) {}
             window.location.href = 'page_menu.php?id_toko=' + storeId + '#cart';
         });

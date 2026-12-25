@@ -250,7 +250,9 @@ try {
         alreadyCleared = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(clearedKey) === '1';
     } catch (_) {}
     if (!alreadyCleared) {
-        localStorage.removeItem('streetfood_cart_toko_<?= (int)$toko ?>');
+        if (typeof window !== 'undefined' && typeof window.streetfoodClearStoreCart === 'function') {
+            window.streetfoodClearStoreCart(<?= (int)$toko ?>);
+        }
         try {
             if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(clearedKey, '1');
         } catch (_) {}

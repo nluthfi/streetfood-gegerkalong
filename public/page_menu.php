@@ -811,27 +811,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
         }
     }
 
-    const CART_KEY = 'streetfood_cart_toko_' + STORE_ID;
+    const CART_KEY = ((typeof window !== 'undefined' && window.streetfoodCartKeyPrefix) || 'streetfood_cart_toko_') + STORE_ID;
     function loadCartFromStorage() {
-        const next = {};
-        try {
-            const parsed = JSON.parse(localStorage.getItem(CART_KEY) || '{}');
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                Object.entries(parsed).forEach(([id, item]) => {
-                    const qty = parseInt(item?.qty, 10);
-                    const harga = parseInt(item?.harga, 10);
-                    if (/^\d+$/.test(id) && item && qty > 0 && Number.isFinite(harga) && harga >= 0) {
-                        next[id] = {
-                            nama: String(item.nama || ''),
-                            harga,
-                            foto: String(item.foto || ''),
-                            qty: Math.min(qty, 99)
-                        };
-                    }
-                });
-            }
-        } catch (_) {}
-        return next;
+        return typeof window.streetfoodReadStoreCart === 'function' ? window.streetfoodReadStoreCart(STORE_ID) : {};
     }
     let cart = loadCartFromStorage();
 
@@ -1005,7 +987,9 @@ $storeMetaDescription = implode(' · ', $metaParts);
     }
 
     function persistCart() {
-        try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (_) {}
+        if (typeof window.streetfoodWriteStoreCart === 'function') {
+            window.streetfoodWriteStoreCart(STORE_ID, cart);
+        }
     }
 
     function goCheckout() {
