@@ -88,7 +88,7 @@ if ($isPost) {
 }
 
 $detailStmt = $koneksi->prepare(
-    'SELECT nama_menu, jumlah, subtotal
+    'SELECT nama_menu, harga_satuan, jumlah, subtotal
      FROM detail_pesanan
      WHERE id_pesanan = ?
      ORDER BY id_detail ASC'
@@ -304,7 +304,7 @@ $customerWaHref = whatsapp_url($order['no_telepon'] ?? '', $customerWaText);
             <h3>Daftar Item (<?= number_format($totalCourierQty) ?> porsi)</h3>
             <?php foreach ($details as $item): ?>
             <div class="track-item-row">
-                <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?></span>
+                <span><?= e($item['nama_menu']) ?> × <?= (int) $item['jumlah'] ?><?php if ((int) $item['jumlah'] > 1 && (int) ($item['harga_satuan'] ?? 0) > 0): ?> <small class="item-unit-price">(@ Rp <?= number_format((int) $item['harga_satuan'], 0, ',', '.') ?>)</small><?php endif; ?></span>
                 <strong>Rp <?= number_format((int) $item['subtotal'], 0, ',', '.') ?></strong>
             </div>
             <?php endforeach; ?>
