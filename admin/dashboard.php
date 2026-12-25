@@ -300,7 +300,7 @@ include '../app/views/layout/sidebar.php';
                     </a>
                     <?php endif; ?>
                     <?php if ($totalMetodeCount === 0): ?>
-                    <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId) ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                    <a href="<?= app_url('admin/toko/edit_toko.php?id=' . (int) $storeScopeId . '#metodeSection') ?>" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
                         <span>Belum ada metode bayar</span>
                     </a>
@@ -322,12 +322,20 @@ include '../app/views/layout/sidebar.php';
                     <input id="quickCatatanToko" type="text" name="catatan_toko" maxlength="255" class="form-control form-control-sm dashboard-notice-input" value="<?= e($storeNotice) ?>" placeholder="Info singkat toko (opsional: antrean/promo)..." aria-label="Info operasional toko">
                     <button type="submit" class="btn btn-sm btn-outline-warning">Simpan Jam &amp; Info</button>
                 </form>
-                <?php elseif ((int) ($stats['setup_toko'] ?? 0) > 0): ?>
+                <?php elseif ((int) ($stats['paused_toko'] ?? 0) > 0 || (int) ($stats['setup_toko'] ?? 0) > 0): ?>
                 <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
+                    <?php if ((int) ($stats['paused_toko'] ?? 0) > 0): ?>
+                    <a href="<?= app_url('admin/toko/toko.php?status=tutup') ?>" class="usage-pill usage-pill-warn text-decoration-none">
+                        <i class="fa-solid fa-pause" aria-hidden="true"></i>
+                        <span><?= number_format((int) $stats['paused_toko']) ?> toko tutup sementara</span>
+                    </a>
+                    <?php endif; ?>
+                    <?php if ((int) ($stats['setup_toko'] ?? 0) > 0): ?>
                     <a href="<?= app_url('admin/toko/toko.php?status=setup') ?>" class="usage-pill usage-pill-warn text-decoration-none">
                         <i class="fa-solid fa-wrench" aria-hidden="true"></i>
                         <span><?= number_format((int) $stats['setup_toko']) ?> toko perlu setup</span>
                     </a>
+                    <?php endif; ?>
                 </div>
                 <?php endif; ?>
             </div>

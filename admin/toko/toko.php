@@ -186,6 +186,8 @@ if (($_GET['export'] ?? '') === 'csv') {
                 static fn(array $o): string => (string) $o['username'] . ((int) ($o['is_active'] ?? 0) === 1 ? '' : ' (nonaktif)'),
                 $owners
             ));
+        $mitraText = implode(', ', $exportMeta['mitraByToko'][$tid] ?? []) ?: '-';
+        $metodeText = implode(', ', $exportMeta['metodeByToko'][$tid] ?? []) ?: '-';
         return [
             '#' . $tid,
             (string) $tRow['nama_toko'],
@@ -198,6 +200,8 @@ if (($_GET['export'] ?? '') === 'csv') {
             (string) ($exportMeta['orderCounts'][$tid] ?? 0),
             (string) ($exportMeta['orderBaruCounts'][$tid] ?? 0),
             (string) ($exportMeta['reviewCounts'][$tid] ?? 0),
+            $mitraText,
+            $metodeText,
             $ownerText,
             (string) ($tRow['no_telepon'] ?? ''),
             (string) ($tRow['lokasi'] ?? ''),
@@ -206,7 +210,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     }, $exportToko);
     output_csv_download(
         'daftar-toko-' . date('Ymd-His') . '.csv',
-        ['ID Toko', 'Nama Toko', 'Operasional', 'Jam Operasional', 'Status Halal', 'Rating', 'Menu', 'Menu Habis', 'Pesanan', 'Pesanan Baru', 'Ulasan', 'Akun Pemilik', 'Telepon', 'Lokasi', 'Info Toko'],
+        ['ID Toko', 'Nama Toko', 'Operasional', 'Jam Operasional', 'Status Halal', 'Rating', 'Menu', 'Menu Habis', 'Pesanan', 'Pesanan Baru', 'Ulasan', 'Mitra', 'Metode Pembayaran', 'Akun Pemilik', 'Telepon', 'Lokasi', 'Info Toko'],
         $rows
     );
 }
@@ -466,7 +470,7 @@ include '../../app/views/layout/sidebar.php';
                                     </a>
                                     <?php endif; ?>
                                     <?php if (empty($metodeByToko[$tid])): ?>
-                                    <a href="<?= e('edit_toko.php?' . http_build_query(array_merge(['id' => $tid], $activeTokoFilters))) ?>" class="usage-pill usage-pill-warn" title="Atur metode pembayaran toko ini">
+                                    <a href="<?= e('edit_toko.php?' . http_build_query(array_merge(['id' => $tid], $activeTokoFilters)) . '#metodeSection') ?>" class="usage-pill usage-pill-warn" title="Atur metode pembayaran toko ini">
                                         Belum ada bayar
                                     </a>
                                     <?php endif; ?>
