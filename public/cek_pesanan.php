@@ -186,7 +186,7 @@ $statusMeta = [
         <a href="index.php" class="back-btn"><i class="fas fa-arrow-left" aria-hidden="true"></i> Daftar Toko</a>
         <?php if (!empty($_SESSION['login'])): ?>
         <div class="topbar-right">
-            <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+            <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>" aria-label="Buka Dashboard">
                 <i class="fa-solid fa-gauge" aria-hidden="true"></i>
                 <span>Dashboard</span>
             </a>

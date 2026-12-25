@@ -252,16 +252,16 @@ $storeMetaDescription = implode(' · ', $metaParts);
             <?php $sessionOrderCount = session_recent_order_count(); ?>
             <form action="cek_pesanan.php" method="GET" class="quick-order-form" role="search" aria-label="Cek pesanan cepat">
                 <input type="text" name="id" inputmode="numeric" maxlength="15" pattern="\s*#?[1-9]\d*\s*" title="Masukkan ID pesanan berupa angka positif (contoh: 12 atau #12)" placeholder="#ID Pesanan" aria-label="Kode pesanan" class="quick-order-input">
-                <button type="submit" class="btn-nav-link" title="Cek Status Pesanan">
+                <button type="submit" class="btn-nav-link" title="Cek Status Pesanan" aria-label="<?= $sessionOrderCount > 0 ? 'Cek Status Pesanan (' . $sessionOrderCount . ' pesanan di sesi ini)' : 'Cek Status Pesanan' ?>">
                     <i class="fas fa-receipt" aria-hidden="true"></i>
                     <span>Cek Pesanan</span>
                     <?php if ($sessionOrderCount > 0): ?>
-                    <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
+                    <span class="nav-order-badge" aria-hidden="true"><?= $sessionOrderCount ?></span>
                     <?php endif; ?>
                 </button>
             </form>
             <?php if (!empty($_SESSION['login'])): ?>
-            <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+            <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>" aria-label="Buka Dashboard">
                 <i class="fa-solid fa-gauge" aria-hidden="true"></i>
                 <span>Dashboard</span>
             </a>

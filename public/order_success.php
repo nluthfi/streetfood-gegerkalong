@@ -82,15 +82,16 @@ $storeWaUrl = $storeWaCta['url'];
     </a>
     <div class="topbar-right">
         <?php $sessionOrderCount = session_recent_order_count(); ?>
-        <a class="btn-nav-link" href="cek_pesanan.php">
+        <a class="btn-nav-link" href="cek_pesanan.php" aria-label="<?= $sessionOrderCount > 0 ? 'Cek Status Pesanan (' . $sessionOrderCount . ' pesanan di sesi ini)' : 'Cek Status Pesanan' ?>">
             <span aria-hidden="true">🧾</span>
             <span>Cek Pesanan</span>
             <?php if ($sessionOrderCount > 0): ?>
-            <span class="nav-order-badge" aria-label="<?= $sessionOrderCount ?> pesanan di sesi ini"><?= $sessionOrderCount ?></span>
+            <span class="nav-order-badge" aria-hidden="true"><?= $sessionOrderCount ?></span>
             <?php endif; ?>
         </a>
         <?php if (!empty($_SESSION['login'])): ?>
-        <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>">
+        <a class="btn-login" href="<?= app_url('admin/dashboard.php') ?>" aria-label="Buka Dashboard">
+            <i aria-hidden="true" style="font-style:normal">📊</i>
             <span>Dashboard</span>
         </a>
         <?php endif; ?>
