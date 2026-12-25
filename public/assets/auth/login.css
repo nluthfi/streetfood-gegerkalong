@@ -112,9 +112,6 @@ body {
 /* Pewarnaan Teks Tambahan */
 .text-light-gray { color: #cbd5e1; }
 .text-secondary-gray { color: #94a3b8; }
-.text-accent { color: var(--color-accent); transition: opacity 0.2s; }
-.text-accent:hover { opacity: 0.85; }
-.cursor-pointer { cursor: pointer; }
 
 /* Tombol Solid Berwarna Kuning Mengikuti Tema Gambar */
 .btn-accent-kustom {
@@ -137,25 +134,7 @@ body {
 .btn-accent-kustom:focus-visible,
 .text-secondary-gray:focus-visible,
 .form-control-kustom:focus-visible,
-.password-toggle-btn:focus-visible,
-.kustom-checkbox:focus-visible {
+.password-toggle-btn:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-}
-
-/* Merapikan Desain Checkbox Bawaan Browser */
-.kustom-checkbox {
-    border: 1px solid #475569;
-    background-color: var(--bg-input);
-    cursor: pointer;
-    width: 16px;
-    height: 16px;
-}
-.kustom-checkbox:checked {
-    background-color: var(--color-accent);
-    border-color: var(--color-accent);
-}
-.kustom-checkbox:focus {
-    box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.1);
-    border-color: var(--color-accent);
 }

@@ -4452,7 +4452,7 @@ for (const rel of [
             assert.match(styleCssFull, /\.quick-order-input:focus-visible/);
             assert.match(styleCssFull, /\.sort-select:focus-visible/);
             assert.match(loginCssFull, /\.form-control-kustom:focus-visible/);
-            assert.match(loginCssFull, /\.kustom-checkbox:focus-visible/);
+            assert.doesNotMatch(loginCssFull, /\.kustom-checkbox/);
 
             // streetfoodBindSubmitGuard locks after valid submit and restores HTML/text on pageshow
             const guardWinListeners = {};

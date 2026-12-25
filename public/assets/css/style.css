@@ -3060,6 +3060,7 @@ body {
     color: var(--text);
     font-family: inherit;
     font-size: 12px;
+    text-decoration: none;
     cursor: pointer;
     transition: 0.16s ease;
 }
@@ -3627,10 +3628,6 @@ body {
     margin-top: 18px;
     padding-top: 16px;
     border-top: 1px solid var(--border);
-}
-
-.recent-order-chip {
-    text-decoration: none;
 }
 
 .recent-order-chip.is-active {
