@@ -647,7 +647,7 @@ check_true(
 
 check_true(
     normalized_phone_sql('t.no_telepon') === "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(t.no_telepon), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')"
-        && asset_version() === '20261224c',
+        && asset_version() === '20261225a',
     'normalized_phone_sql is centralized in security.php and asset_version is updated'
 );
 

@@ -244,6 +244,7 @@ try {
         $receiptRes['status'] === 200
             && str_contains($receiptRes['body'], 'Pelanggan E2E')
             && str_contains($receiptRes['body'], 'Cek Pesanan')
+            && str_contains($receiptRes['body'], 'aria-label="Cek Status Pesanan (1 pesanan di sesi ini)"')
             && str_contains($receiptRes['body'], 'nav-order-badge')
             && str_contains($receiptRes['body'], 'streetfoodRememberRecentOrder')
             && str_contains($receiptRes['body'], 'copyOrderCodeBtn')
@@ -733,8 +734,9 @@ try {
     e2e_true(
         $pausedDashCheck['status'] === 200
             && str_contains($pausedDashCheck['body'], 'admin/toko/toko.php?status=tutup')
+            && str_contains($pausedDashCheck['body'], 'toko tutup sementara')
             && str_contains($pausedDashCheck['body'], 'tutup sementara'),
-        'admin/dashboard.php surfaces paused store count and links to filtered toko list'
+        'admin/dashboard.php surfaces paused store count in hero and links to filtered toko list'
     );
     $unpauseFromList = http_request(
         $baseUrl . '/admin/toko/toggle_pause.php',
@@ -1478,6 +1480,7 @@ try {
                 && str_contains($courierGet['body'], 'id="copyOrderCodeBtn"')
                 && str_contains($courierGet['body'], 'Pesanan Tiba')
                 && str_contains($courierGet['body'], 'Muat Ulang')
+                && str_contains($courierGet['body'], 'aria-label="Muat ulang status pengiriman"')
                 && str_contains($courierGet['body'], 'courierAutoRefreshBar')
                 && str_contains($courierGet['body'], 'data-refresh-url="kurir.php?token=' . $courierToken . '"')
                 && (!empty($menuRow['lokasi']) ? str_contains($courierGet['body'], 'copyCourierStoreAddressBtn') : true)
@@ -1486,8 +1489,9 @@ try {
                 && str_contains($courierGet['body'], rawurlencode('Alamat antar'))
                 && str_contains($courierGet['body'], 'https://www.google.com/maps/search/')
                 && str_contains($courierGet['body'], 'Daftar Item (2 porsi)')
+                && str_contains($courierGet['body'], '(@ Rp ' . number_format((int) $menuRow['harga'], 0, ',', '.') . ')')
                 && str_contains($courierGet['body'], 'copyCourierAddressBtn'),
-            'kurir.php renders order details, completion button, auto-refresh bar, store address copy, refresh link, status-aware WhatsApp link, Maps link, and copy address button'
+            'kurir.php renders order details, item unit prices, completion button, auto-refresh bar, store address copy, refresh link with aria-label, status-aware WhatsApp link, Maps link, and copy address button'
         );
         $courierCsrf = extract_csrf($courierGet['body'], 'kurir.php');
 
@@ -2284,8 +2288,10 @@ try {
         $tokoCsvRes['status'] === 200
             && str_contains($tokoCsvRes['headers'], 'text/csv')
             && str_contains($tokoCsvRes['body'], 'ID Toko')
+            && str_contains($tokoCsvRes['body'], 'Mitra')
+            && str_contains($tokoCsvRes['body'], 'Metode Pembayaran')
             && str_contains($tokoCsvRes['body'], (string) $storeName),
-        'super-admin can export filtered toko list as CSV'
+        'super-admin can export filtered toko list with Mitra and Metode Pembayaran columns as CSV'
     );
 
     // Out-of-range pagination clamp preserves success/error flash query params
@@ -2575,13 +2581,23 @@ try {
     );
     e2e_true($emptyLoginPost['status'] === 302, 'empty owner login succeeds');
     $emptyDashRes = http_request($baseUrl . '/admin/dashboard.php', null, $emptyOwnerJar);
+    $emptyTokoAdminRowRes = http_request($baseUrl . '/admin/toko/toko.php?q=' . rawurlencode((string) $emptyStoreName), null, $adminJar);
+    $anonHomeA11yRes = http_request($baseUrl . '/public/index.php', null, $anonJar);
+    $adminTrackA11yRes = http_request($baseUrl . '/public/cek_pesanan.php', null, $adminJar);
     e2e_true(
         $emptyDashRes['status'] === 200
             && str_contains($emptyDashRes['body'], 'Belum ada menu')
             && str_contains($emptyDashRes['body'], 'Belum ada metode bayar')
+            && str_contains($emptyDashRes['body'], 'edit_toko.php?id=' . $emptyStoreId . '#metodeSection')
             && str_contains($emptyDashRes['body'], 'Belum ada menu ditambahkan')
-            && !str_contains($emptyDashRes['body'], 'Semua menu tersedia'),
-        'owner dashboard.php shows readiness warnings and accurate empty-menu subtext'
+            && !str_contains($emptyDashRes['body'], 'Semua menu tersedia')
+            && $emptyTokoAdminRowRes['status'] === 200
+            && str_contains($emptyTokoAdminRowRes['body'], '#metodeSection')
+            && $anonHomeA11yRes['status'] === 200
+            && str_contains($anonHomeA11yRes['body'], 'aria-label="Login ke Panel Admin"')
+            && $adminTrackA11yRes['status'] === 200
+            && str_contains($adminTrackA11yRes['body'], 'aria-label="Buka Dashboard"'),
+        'owner dashboard.php and toko.php link missing payment alerts to #metodeSection and public topbars include accessible mobile labels'
     );
 
     $emptyEditTokoRes = http_request($baseUrl . '/admin/toko/edit_toko.php?id=' . $emptyStoreId, null, $emptyOwnerJar);

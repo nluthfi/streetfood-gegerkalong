@@ -4799,6 +4799,31 @@ for (const rel of [
             recentWin.streetfoodClearCustomerProfile();
             assert.equal(recentWin.streetfoodReadCustomerProfile(), null);
 
+            // Verify unified receipt.js per-store cart helpers sanitize invalid keys/values & clamp qty
+            recentStorage.setItem('streetfood_cart_toko_12', JSON.stringify({
+                '0': { nama: 'Invalid Zero', harga: 5000, qty: 2 },
+                '-5': { nama: 'Invalid Neg', harga: 5000, qty: 1 },
+                'abc': { nama: 'Invalid Alpha', harga: 5000, qty: 1 },
+                '8': { nama: 'Negative Price', harga: -100, qty: 1 },
+                '9': { nama: 'Zero Qty', harga: 5000, qty: 0 },
+                '10': { nama: 'Mie Yamin', harga: 15000, foto: 'a.jpg', qty: 150 },
+                '11': { qty: 2 },
+            }));
+            assert.deepEqual(JSON.parse(JSON.stringify(recentWin.streetfoodReadStoreCart(12))), {
+                '10': { nama: 'Mie Yamin', harga: 15000, foto: 'a.jpg', qty: 99 },
+                '11': { nama: '', harga: 0, foto: '', qty: 2 },
+            });
+            recentWin.streetfoodWriteStoreCart(12, {
+                '0': { nama: 'Skip Zero', harga: 5000, qty: 1 },
+                '15': { nama: 'Bakso', harga: 12000, qty: 3 },
+            });
+            assert.deepEqual(JSON.parse(JSON.stringify(recentWin.streetfoodReadStoreCart(12))), {
+                '15': { nama: 'Bakso', harga: 12000, foto: '', qty: 3 },
+            });
+            recentWin.streetfoodClearStoreCart(12);
+            assert.deepEqual(JSON.parse(JSON.stringify(recentWin.streetfoodReadStoreCart(12))), {});
+            assert.equal(recentStorage.getItem('streetfood_cart_toko_12'), null);
+
             // Verify toggleReviewsBtn aria-expanded sync in page_menu.php and CSS print/focus rules
             const toggleRevBtn = makeElement({ id: 'toggleReviewsBtn', dataset: { expanded: '0', defaultExpanded: '0' } });
             const revCards = Array.from({ length: 7 }, (_, i) => makeElement({
@@ -4854,6 +4879,7 @@ for (const rel of [
             assert.match(formCssText, /\.custom-badge:focus-visible/);
             assert.match(formCssText, /\.review-dist-item:focus-visible/);
             assert.match(formCssText, /\.form-control:focus-visible/);
+            assert.match(styleCssText, /\.recent-order-chip\s*\{[\s\S]*?text-decoration:\s*none;/);
         }
     }
 }
